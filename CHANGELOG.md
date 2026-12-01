@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The serial console and VNC proxy work with client-certificate kubeconfigs (including EC keys): the websocket connection to the API server now uses the kube client's rustls configuration instead of failing with 401.
 - Signed-out visitors can open the public pages: the web app asks for `/api/capabilities` only after sign-in, so its 401 no longer redirects them to `/sign-in`.
 - Tables embedded without a border keep their cell spacing and scroll horizontally instead of rendering cramped.
+- Docs site accessibility: readable contrast on the active product-tour tab, underlined links in running text, and no duplicate alt text on the navbar logo.
 
 ### Dependencies
 - 2026-12: `cargo update` (clears RUSTSEC-2026-0600 in kube-client and RUSTSEC-2026-0620 in curve25519-dalek), `guestkit` rev moved to current HEAD, unused `rustyline` removed; web, website and desktop npm updates (website advisory overrides raised); Setura 0.7.0 to 0.9.1 and Gateway API 1.4.0 to 1.7.0 in `remote-deploy.sh`; GitHub Action pins refreshed.

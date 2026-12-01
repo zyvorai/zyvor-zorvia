@@ -76,7 +76,8 @@ const config: Config = {
     navbar: {
       title: 'Zorvia',
       logo: {
-        alt: 'Zorvia',
+        // Decorative: the navbar title beside it already says "Zorvia".
+        alt: '',
         src: 'img/favicon.svg',
       },
       hideOnScroll: false,

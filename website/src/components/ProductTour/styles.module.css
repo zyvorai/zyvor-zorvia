@@ -4,7 +4,8 @@
 .tab { border: 1px solid var(--ifm-color-emphasis-300); background: transparent; color: inherit; border-radius: 999px; padding: 0.5rem 1.25rem; font: inherit; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s; min-height: 44px; }
 .tab:hover { border-color: var(--ifm-color-primary); }
 .tab:focus-visible { outline: 2px solid var(--ifm-color-primary); outline-offset: 2px; }
-.tabActive { background: var(--ifm-color-primary); border-color: var(--ifm-color-primary); color: #fff; }
+/* The darker shade keeps white text above 4.5:1 contrast in both themes. */
+.tabActive { background: var(--ifm-color-primary-darker); border-color: var(--ifm-color-primary-darker); color: #fff; }
 .panel { display: grid; grid-template-columns: 1fr 1.6fr; gap: 2.5rem; align-items: center; }
 .copy p { color: var(--ifm-color-emphasis-700); font-size: 1.05rem; }
 .shot { width: 100%; border-radius: 16px; border: 1px solid var(--ifm-color-emphasis-200); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25); animation: tourIn 0.35s ease both; }

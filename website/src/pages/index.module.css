@@ -67,6 +67,11 @@
   align-items: center;
 }
 
+/* Links inside running text must not rely on colour alone. */
+.trustGrid p a {
+  text-decoration: underline;
+}
+
 @media screen and (max-width: 768px) {
   .trustGrid {
     grid-template-columns: 1fr;
