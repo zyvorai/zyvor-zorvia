@@ -107,7 +107,7 @@ export function DataTable<T>({
   const allSelected = selectable && rows.length > 0 && rows.every((r) => selectedKeys!.has(getRowKey(r)))
 
   return (
-    <div className={bordered ? `table-wrap ${className}` : className}>
+    <div className={bordered ? `table-wrap ${className}` : `table-embedded ${className}`}>
       <table>
         <thead>
           <tr className={stickyHeader ? 'zf-table-header-row' : ''}>

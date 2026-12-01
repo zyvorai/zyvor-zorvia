@@ -7,6 +7,7 @@
 //! agent is connected. Zorvia turns that low-level status into an operator-
 //! friendly readiness report without shelling into the guest.
 
+use crate::kube::guest_ready::agent_connected_from_status;
 use crate::kube::{VirtualMachineInstanceStatus, VmiInterface};
 use serde::{Deserialize, Serialize};
 
@@ -91,9 +92,11 @@ impl GuestInsightReport {
         let is_running = phase.eq_ignore_ascii_case("running");
         let guest = status.guest_os_info.as_ref();
 
+        let connected = agent_connected_from_status(status);
+
         let agent_state = if !is_running {
             GuestAgentState::NotRunning
-        } else if guest.is_some() {
+        } else if connected {
             GuestAgentState::Connected
         } else {
             GuestAgentState::NotDetected
@@ -118,7 +121,7 @@ impl GuestInsightReport {
         {
             score = score.saturating_add(20);
         }
-        if guest.is_some() {
+        if connected {
             score = score.saturating_add(30);
         }
         if guest
@@ -305,5 +308,35 @@ mod tests {
         let report = GuestInsightReport::from_status("vm", "default", Some(&status));
         let value = serde_json::to_value(report).unwrap();
         assert_eq!(value["agent_state"], "connected");
+    }
+
+    #[test]
+    fn empty_guest_os_info_is_not_a_connected_agent() {
+        // KubeVirt reports `guestOSInfo: {}` for a guest that has no agent at all.
+        let mut status = running_status(false);
+        status.guest_os_info = Some(GuestOsInfo {
+            name: None,
+            id: None,
+            version: None,
+            kernel_release: None,
+        });
+        let report = GuestInsightReport::from_status("vm", "default", Some(&status));
+        assert_eq!(report.agent_state, GuestAgentState::NotDetected);
+        assert!(!report.healthy());
+    }
+
+    #[test]
+    fn agent_connected_condition_counts_before_guest_info_arrives() {
+        let mut status = running_status(false);
+        status.conditions = Some(vec![crate::kube::types::Condition {
+            type_: "AgentConnected".to_string(),
+            status: "True".to_string(),
+            reason: None,
+            message: None,
+            last_probe_time: None,
+            last_transition_time: None,
+        }]);
+        let report = GuestInsightReport::from_status("vm", "default", Some(&status));
+        assert_eq!(report.agent_state, GuestAgentState::Connected);
     }
 }

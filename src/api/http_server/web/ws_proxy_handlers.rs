@@ -153,26 +153,15 @@ pub(crate) fn authorize_permission(
     Ok(identity)
 }
 
-/// TLS connector that trusts the Kubernetes API server CA from kubeconfig / in-cluster config.
+/// TLS for the Kubernetes API server, built by kube itself so the console, VNC and SSH
+/// sockets authenticate and verify exactly like the REST client: cluster CA (and
+/// `insecure-skip-tls-verify`), plus the client certificate that k3s and kubeadm
+/// kubeconfigs use instead of a bearer token.
 fn kube_tls_connector(config: &kube::Config) -> anyhow::Result<tokio_tungstenite::Connector> {
-    let mut builder = native_tls::TlsConnector::builder();
-    if let Some(certs) = &config.root_cert {
-        for der in certs {
-            match native_tls::Certificate::from_der(der) {
-                Ok(cert) => {
-                    builder.add_root_certificate(cert);
-                }
-                Err(e) => log::warn!("skipping kube CA cert: {e}"),
-            }
-        }
-    }
-    // In-cluster cluster_url is often an IP (e.g. 10.43.0.1); the API CA CN/SAN
-    // may not match. Trust the kube CA above, but skip hostname checks for WS.
-    builder.danger_accept_invalid_hostnames(true);
-    if config.accept_invalid_certs {
-        builder.danger_accept_invalid_certs(true);
-    }
-    Ok(tokio_tungstenite::Connector::NativeTls(builder.build()?))
+    use kube::client::ConfigExt;
+    Ok(tokio_tungstenite::Connector::Rustls(std::sync::Arc::new(
+        config.rustls_client_config()?,
+    )))
 }
 
 async fn build_kubevirt_ws(
@@ -537,5 +526,49 @@ mod gate_tests {
         assert!(origin_allowed(&h));
         h.insert(http::header::ORIGIN, "https://evil.test".parse().unwrap());
         assert!(!origin_allowed(&h));
+    }
+}
+
+#[cfg(test)]
+mod kube_tls_tests {
+    use super::*;
+    use openssl::{asn1::Asn1Time, ec, hash::MessageDigest, nid::Nid, pkey::PKey, x509};
+
+    /// A self-signed certificate with a SEC1 ("EC PRIVATE KEY") key, as k3s issues them.
+    fn ec_pair() -> (String, String) {
+        use base64::Engine;
+        let group = ec::EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
+        let ec_key = ec::EcKey::generate(&group).unwrap();
+        let sec1 = ec_key.private_key_to_pem().unwrap();
+        let key = PKey::from_ec_key(ec_key).unwrap();
+        let mut name = x509::X509NameBuilder::new().unwrap();
+        name.append_entry_by_text("CN", "system:admin").unwrap();
+        let name = name.build();
+        let mut cert = x509::X509Builder::new().unwrap();
+        cert.set_version(2).unwrap();
+        cert.set_subject_name(&name).unwrap();
+        cert.set_issuer_name(&name).unwrap();
+        cert.set_pubkey(&key).unwrap();
+        cert.set_not_before(&Asn1Time::days_from_now(0).unwrap())
+            .unwrap();
+        cert.set_not_after(&Asn1Time::days_from_now(1).unwrap())
+            .unwrap();
+        cert.sign(&key, MessageDigest::sha256()).unwrap();
+        let b64 = |v: Vec<u8>| base64::engine::general_purpose::STANDARD.encode(v);
+        (b64(cert.build().to_pem().unwrap()), b64(sec1))
+    }
+
+    #[test]
+    fn client_certificate_kubeconfig_gets_client_authentication() {
+        crate::tls_provider::install_default();
+        let (cert, key) = ec_pair();
+        let mut config = kube::Config::new("https://127.0.0.1:6443".parse().unwrap());
+        config.accept_invalid_certs = true;
+        config.auth_info.client_certificate_data = Some(cert);
+        config.auth_info.client_key_data = Some(key.into());
+        let tokio_tungstenite::Connector::Rustls(tls) = kube_tls_connector(&config).unwrap() else {
+            panic!("expected a rustls connector");
+        };
+        assert!(tls.client_auth_cert_resolver.has_certs());
     }
 }

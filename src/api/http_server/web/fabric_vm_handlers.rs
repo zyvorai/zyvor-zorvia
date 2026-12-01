@@ -1219,7 +1219,7 @@ pub async fn fabric_create_snapshot(
         "vm",
         &vm,
         result.is_ok(),
-        result.as_ref().err().map(|e| sanitize_error(e)),
+        result.as_ref().err().map(client_error_message),
     )
     .await;
     match result {
@@ -1247,7 +1247,7 @@ pub async fn fabric_create_snapshot(
                     "SNAPSHOT_REJECTED",
                     &format!("Cluster rejected the snapshot: {reason}"),
                 ),
-                None => err_json(500, "SNAPSHOT_FAILED", &sanitize_error(&e)),
+                None => vm_action_error("SNAPSHOT_FAILED", &e),
             };
             (st, j).into_response()
         }
@@ -1610,12 +1610,25 @@ pub async fn fabric_vm_logs(
 
 pub async fn fabric_pause_vm(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
     let namespace = s.namespace.clone();
     let client = s.client();
-    match client.pause_vm(&namespace, &name).await {
+    drop(s);
+    let result = client.pause_vm(&namespace, &name).await;
+    record_audit(
+        &state,
+        &headers,
+        crate::audit_trail::AuditAction::Pause,
+        "vm",
+        &name,
+        result.is_ok(),
+        result.as_ref().err().map(client_error_message),
+    )
+    .await;
+    match result {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => {
             // classify_lifecycle_error is the sanitizer here; it needs raw
@@ -1633,12 +1646,25 @@ pub async fn fabric_pause_vm(
 
 pub async fn fabric_resume_vm(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
     let namespace = s.namespace.clone();
     let client = s.client();
-    match client.resume_vm(&namespace, &name).await {
+    drop(s);
+    let result = client.resume_vm(&namespace, &name).await;
+    record_audit(
+        &state,
+        &headers,
+        crate::audit_trail::AuditAction::Resume,
+        "vm",
+        &name,
+        result.is_ok(),
+        result.as_ref().err().map(client_error_message),
+    )
+    .await;
+    match result {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => {
             let raw = e.to_string();

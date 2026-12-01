@@ -13,7 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The Gateway API front door is now Setura instead of Envoy Gateway: chart `httpRoute.gateway.className` defaults to `setura`, `remote-deploy.sh --bootstrap` installs Setura (`setura gateway install`) and the `setura` GatewayClass, and the chart README documents it. Envoy used as a workload inside example VMs and blueprints is unchanged.
 
+### Fixed
+- `remote-deploy.sh --bootstrap` installs KubeVirt and CDI with server-side apply (the KubeVirt v1.10 CRD exceeds the client-side annotation limit), retries downloads, and treats a component as installed only when its custom resource exists, so an interrupted run can be repeated.
+- `remote-deploy.sh --bootstrap` installs Setura again (the binary sits in a subdirectory of the release tarball), and no longer installs a second k3s or Cilium over a working cluster that runs k3s under another unit name or uses another CNI.
+- Snapshotting a VM that does not exist returns 404 and creates nothing, instead of 201 and a `VirtualMachineSnapshot` stuck `InProgress`.
+- Start, stop, restart and delete of a missing VM return 404 instead of 500 (both `/api/vms` and `/api/v1/vms`).
+- The audit trail records pause and resume (new `Pause` / `Resume` actions), CPU, memory, disk and NIC hotplug, the `/api/v1/vms` lifecycle routes, user administration, API tokens, password changes and logout.
+- Guest insight no longer reports the guest agent as connected for KubeVirt's empty `guestOSInfo: {}`.
+- `deny.toml` uses the current cargo-deny schema.
+- The serial console and VNC proxy work with client-certificate kubeconfigs (including EC keys): the websocket connection to the API server now uses the kube client's rustls configuration instead of failing with 401.
+- Signed-out visitors can open the public pages: the web app asks for `/api/capabilities` only after sign-in, so its 401 no longer redirects them to `/sign-in`.
+- Tables embedded without a border keep their cell spacing and scroll horizontally instead of rendering cramped.
+
 ### Dependencies
+- 2026-12: `cargo update` (clears RUSTSEC-2026-0600 in kube-client and RUSTSEC-2026-0620 in curve25519-dalek), `guestkit` rev moved to current HEAD, unused `rustyline` removed; web, website and desktop npm updates (website advisory overrides raised); Setura 0.7.0 to 0.9.1 and Gateway API 1.4.0 to 1.7.0 in `remote-deploy.sh`; GitHub Action pins refreshed.
 - Rust: `cargo update` (all semver-compatible updates incl. kube 5.1) and compatible requirement bumps (clap 4.6, clap_complete 4.6, tokio 1.54, once_cell 1.21, regex 1.13, miette 7.6, pty-process 5.4).
 - Major bumps (Rust): `jsonwebtoken` 11 to 12 (HMAC key constructors are now fallible, so an empty JWT secret is rejected), `rusqlite` 0.41 to 0.43, `reqwest` 0.12 to 0.13 (built with `rustls-no-provider` plus the `query` and `form` features, so aws-lc-rs stays out of the tree; the ring crypto provider is installed at startup by `zorvia::tls_provider`; TLS roots now come from the platform verifier, i.e. the system CA store, which the container image already ships), desktop `rand` 0.9 to 0.10. The `guestkit` git rev was moved to the current HEAD of zyvorai/guestkit.
 - Major bumps (npm): `typescript` 5.9 to 6.0 in `web/`; in-range updates for eslint, vitest, @vitest/coverage-v8, @playwright/test, typescript-eslint, lucide-react, react-router, recharts, `@tauri-apps/cli` and the website tree.

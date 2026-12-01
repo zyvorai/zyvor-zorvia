@@ -33,10 +33,10 @@ controller with a built-in proxy) using the Gateway API (`HTTPRoute` + `Gateway`
 
 ```bash
 # Gateway API CRDs (Setura does not ship them; skip if the cluster already has them)
-kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.0/standard-install.yaml
+kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
 
 # Controller, ServiceAccount/RBAC and the `setura` GatewayClass (controller zyvor.dev/setura-gateway)
-setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.7.0 \
+setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.9.1 \
   --namespace setura-system | kubectl apply -f -
 ```
 

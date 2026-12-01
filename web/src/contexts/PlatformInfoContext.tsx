@@ -3,6 +3,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getCapabilities, type Capabilities } from '../api/capabilities'
+import { useAuth } from './AuthContext'
 
 export interface PlatformInfoContextValue {
   capabilities: Capabilities | null
@@ -19,6 +20,8 @@ const DEFAULT: PlatformInfoContextValue = {
 const PlatformInfoContext = createContext<PlatformInfoContextValue>(DEFAULT)
 
 export function PlatformInfoProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const signedIn = Boolean(user)
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -33,14 +36,20 @@ export function PlatformInfoProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    // /api/capabilities needs a session: its 401 would send public-page visitors to sign-in.
+    if (!signedIn) return
     refresh()
     const interval = setInterval(refresh, 30_000)
     return () => clearInterval(interval)
-  }, [refresh])
+  }, [signedIn, refresh])
 
   const value = useMemo(
-    () => ({ capabilities, loading, refresh }),
-    [capabilities, loading, refresh],
+    () => ({
+      capabilities: signedIn ? capabilities : null,
+      loading: signedIn && loading,
+      refresh,
+    }),
+    [signedIn, capabilities, loading, refresh],
   )
 
   return <PlatformInfoContext.Provider value={value}>{children}</PlatformInfoContext.Provider>

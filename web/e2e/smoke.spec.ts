@@ -14,6 +14,16 @@ test.describe('console smoke', () => {
     await expect(page.getByText(/zorvia|zyvor|sign in|continue/i).first()).toBeVisible()
   })
 
+  test('public pages stay public when signed out', async ({ page }) => {
+    // The API rejects anonymous calls; that must not bounce visitors to sign-in.
+    await page.route('**/api/**', (route) => route.fulfill({ status: 401, body: '{}' }))
+    for (const path of ['/', '/product', '/platform', '/security']) {
+      await page.goto(path)
+      await page.waitForLoadState('networkidle')
+      expect(new URL(page.url()).pathname).toBe(path)
+    }
+  })
+
   test('unauthenticated API health is reachable via same origin proxy only when API up', async ({
     request,
   }) => {

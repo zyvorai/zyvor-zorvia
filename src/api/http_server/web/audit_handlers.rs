@@ -20,6 +20,8 @@ fn action_str(a: &crate::audit_trail::AuditAction) -> &'static str {
         Start => "start",
         Stop => "stop",
         Restart => "restart",
+        Pause => "pause",
+        Resume => "resume",
         Migrate => "migrate",
         Clone => "clone",
         Snapshot => "snapshot",

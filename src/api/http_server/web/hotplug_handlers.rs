@@ -59,6 +59,33 @@ pub struct HotplugNicBody {
     pub model: Option<String>,
 }
 
+/// Record a hotplug change, successful or not.
+async fn audit_hotplug<T, E: std::fmt::Display>(
+    state: &SharedState,
+    headers: &HeaderMap,
+    vm: &str,
+    what: &str,
+    result: &Result<T, E>,
+) {
+    let (success, detail) = match result {
+        Ok(_) => (true, what.to_string()),
+        Err(e) => {
+            let (_, _, msg) = crate::kube::lifecycle::classify_hotplug_error(what, &e.to_string());
+            (false, msg)
+        }
+    };
+    record_audit(
+        state,
+        headers,
+        crate::audit_trail::AuditAction::ConfigChange,
+        "vm",
+        vm,
+        success,
+        Some(detail),
+    )
+    .await;
+}
+
 fn hotplug_error_response(action: &str, e: impl std::fmt::Display) -> axum::response::Response {
     // classify_hotplug_error is itself the sanitizer here — it inspects the
     // raw error text and returns an already-safe message. Running the
@@ -81,6 +108,7 @@ fn hotplug_error_response(action: &str, e: impl std::fmt::Display) -> axum::resp
 
 pub async fn fabric_hotplug_cpu(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path(name): Path<String>,
     AxumJson(body): AxumJson<HotplugCpuBody>,
 ) -> impl IntoResponse {
@@ -88,7 +116,9 @@ pub async fn fabric_hotplug_cpu(
     let namespace = s.namespace.clone();
     let client = s.client();
     drop(s);
-    match client.hotplug_cpu(&namespace, &name, body.count).await {
+    let result = client.hotplug_cpu(&namespace, &name, body.count).await;
+    audit_hotplug(&state, &headers, &name, "hotplug CPU", &result).await;
+    match result {
         Ok((vm, outcome)) => {
             let vm_json = fabric_vm_json(&VmInfo::from_vm_with_ip(&vm, None));
             with_hotplug_outcome(vm_json, outcome)
@@ -99,6 +129,7 @@ pub async fn fabric_hotplug_cpu(
 
 pub async fn fabric_hotplug_memory(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path(name): Path<String>,
     AxumJson(body): AxumJson<HotplugMemoryBody>,
 ) -> impl IntoResponse {
@@ -128,7 +159,9 @@ pub async fn fabric_hotplug_memory(
         format!("{target_mib}Mi")
     };
 
-    match client.hotplug_memory(&namespace, &name, &target).await {
+    let result = client.hotplug_memory(&namespace, &name, &target).await;
+    audit_hotplug(&state, &headers, &name, "hotplug memory", &result).await;
+    match result {
         Ok((vm, outcome)) => {
             let vm_json = fabric_vm_json(&VmInfo::from_vm_with_ip(&vm, None));
             with_hotplug_outcome(vm_json, outcome)
@@ -139,6 +172,7 @@ pub async fn fabric_hotplug_memory(
 
 pub async fn fabric_hotplug_disk(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path(name): Path<String>,
     AxumJson(body): AxumJson<HotplugDiskBody>,
 ) -> impl IntoResponse {
@@ -151,7 +185,7 @@ pub async fn fabric_hotplug_disk(
         "hotplug-{}",
         body.path.trim().trim_start_matches('/').replace('/', "-")
     );
-    match client
+    let result = client
         .add_volume(
             &namespace,
             &name,
@@ -160,8 +194,9 @@ pub async fn fabric_hotplug_disk(
             body.bus.as_deref(),
             false,
         )
-        .await
-    {
+        .await;
+    audit_hotplug(&state, &headers, &name, "hotplug disk", &result).await;
+    match result {
         Ok(()) => Json(json!({ "device_id": volume_name, "claim": body.path })).into_response(),
         Err(e) => hotplug_error_response("hotplug disk", e),
     }
@@ -169,13 +204,16 @@ pub async fn fabric_hotplug_disk(
 
 pub async fn fabric_hotunplug_disk(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path((name, device_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
     let namespace = s.namespace.clone();
     let client = s.client();
     drop(s);
-    match client.remove_volume(&namespace, &name, &device_id).await {
+    let result = client.remove_volume(&namespace, &name, &device_id).await;
+    audit_hotplug(&state, &headers, &name, "hot-remove disk", &result).await;
+    match result {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => hotplug_error_response("hot-remove disk", e),
     }
@@ -183,6 +221,7 @@ pub async fn fabric_hotunplug_disk(
 
 pub async fn fabric_hotplug_nic(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path(name): Path<String>,
     AxumJson(body): AxumJson<HotplugNicBody>,
 ) -> impl IntoResponse {
@@ -192,10 +231,11 @@ pub async fn fabric_hotplug_nic(
     drop(s);
 
     let iface_name = format!("hotplug-{}", body.bridge.trim());
-    match client
+    let result = client
         .add_interface(&namespace, &name, &iface_name, body.bridge.trim())
-        .await
-    {
+        .await;
+    audit_hotplug(&state, &headers, &name, "hotplug NIC", &result).await;
+    match result {
         Ok(()) => Json(json!({ "device_id": iface_name, "network": body.bridge })).into_response(),
         Err(e) => hotplug_error_response("hotplug NIC", e),
     }
@@ -203,13 +243,16 @@ pub async fn fabric_hotplug_nic(
 
 pub async fn fabric_hotunplug_nic(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path((name, device_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
     let namespace = s.namespace.clone();
     let client = s.client();
     drop(s);
-    match client.remove_interface(&namespace, &name, &device_id).await {
+    let result = client.remove_interface(&namespace, &name, &device_id).await;
+    audit_hotplug(&state, &headers, &name, "hot-remove NIC", &result).await;
+    match result {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => hotplug_error_response("hot-remove NIC", e),
     }
