@@ -57,7 +57,8 @@ const REDIRECTS: Record<string, RegExp> = {
   '/create': /\/app\/create$/,
   '/favorites': /\/app\/favorites$/,
   '/snapshots': /\/app\/snapshots$/,
-  '/login': /\/sign-in$/,
+  // The crawl is signed in, so /login goes to /sign-in and on to the console.
+  '/login': /\/app$/,
 }
 
 const MARKETING_PATHS = ['/', '/product', '/platform', '/security', '/sign-in']

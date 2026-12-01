@@ -328,7 +328,7 @@ fn inspect(g: &mut Guestfs, root: &str) -> anyhow::Result<serde_json::Value> {
         let listed: Vec<String> = apps
             .iter()
             .take(logic::MAX_LIST_ITEMS)
-            .map(|a| clip(&format!("{} {}", a.name, a.version).trim().to_string()))
+            .map(|a| clip(format!("{} {}", a.name, a.version).trim()))
             .collect();
         out.insert("applications_total".into(), total.into());
         out.insert("applications".into(), listed.into());

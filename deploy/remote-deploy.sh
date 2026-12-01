@@ -163,11 +163,32 @@ if $BOOTSTRAP_MODE; then
 set -euo pipefail
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 k() { $SUDO -E kubectl "$@"; }
-latest_tag() { curl -sIL -o /dev/null -w '%{url_effective}' "$1" | sed 's#.*/##'; }
+# Release hosts fail now and then; retry instead of leaving a half-built cluster.
+dl() { curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "$@"; }
+latest_tag() {
+    local tag
+    tag=$(dl -I -o /dev/null -w '%{url_effective}' "$1" | sed 's#.*/##')
+    case "$tag" in v[0-9]*) echo "$tag" ;; *) echo "ERROR: no release tag at $1 (got '$tag')" >&2; return 1 ;; esac
+}
+# Download first, then apply server-side: the KubeVirt CRDs are larger than the
+# 262144-byte annotation that client-side `kubectl apply` writes.
+apply_url() {
+    local f
+    f=$(mktemp)
+    dl -o "$f" "$1"
+    k apply --server-side --force-conflicts -f - <"$f" >/dev/null
+    rm -f "$f"
+}
 
 # 1. k3s server without flannel (Cilium is the CNI)
-if [ -f /etc/rancher/k3s/k3s.yaml ] && $SUDO systemctl is-active --quiet k3s; then
+FRESH_K3S=
+# Ask the cluster, not the unit name: other distributions of k3s run it under their own.
+if [ -f /etc/rancher/k3s/k3s.yaml ] && k get --raw /readyz >/dev/null 2>&1; then
     echo "k3s: server already running (kept)"
+elif pgrep -f '(^|/)k3s server' >/dev/null 2>&1 && ! $SUDO systemctl cat k3s.service >/dev/null 2>&1; then
+    echo "ERROR: a k3s server is already running under another service name, and its API is not ready." >&2
+    echo "       Refusing to install a second k3s over it. Fix that cluster first." >&2
+    exit 1
 else
     if systemctl list-unit-files 2>/dev/null | grep -q '^k3s-agent.service'; then
         if [ "${BOOTSTRAP_FORCE:-}" != "1" ]; then
@@ -181,35 +202,41 @@ else
     fi
     curl -sfL https://get.k3s.io | $SUDO INSTALL_K3S_EXEC="server --flannel-backend=none --disable-network-policy --disable=traefik" sh - >/dev/null
     for _ in $(seq 1 30); do k get nodes >/dev/null 2>&1 && break; sleep 2; done
+    FRESH_K3S=1
     echo "k3s: server installed"
 fi
 
 # 2. Cilium
 if k -n kube-system get ds cilium >/dev/null 2>&1; then
     echo "cilium: already installed (kept)"
+elif [ -z "$FRESH_K3S" ] && k wait --for=condition=Ready node --all --timeout=10s >/dev/null 2>&1; then
+    echo "cni: nodes are Ready with another CNI (kept; Cilium not installed)"
 else
-    CLI=$(curl -sL https://raw.githubusercontent.com/cilium/cilium-cli/main/stable.txt)
-    curl -sL --fail -o /tmp/cilium.tgz "https://github.com/cilium/cilium-cli/releases/download/$CLI/cilium-linux-amd64.tar.gz"
+    CLI=$(dl https://raw.githubusercontent.com/cilium/cilium-cli/main/stable.txt)
+    dl -o /tmp/cilium.tgz "https://github.com/cilium/cilium-cli/releases/download/$CLI/cilium-linux-amd64.tar.gz"
     $SUDO tar -xzf /tmp/cilium.tgz -C /usr/local/bin cilium && rm -f /tmp/cilium.tgz
     $SUDO env KUBECONFIG="$KUBECONFIG" cilium install --wait --wait-duration 8m >/dev/null
     echo "cilium: installed"
 fi
 
 # 3. KubeVirt + CDI
-if k get crd kubevirts.kubevirt.io >/dev/null 2>&1; then
+# "Installed" means the custom resource exists: a CRD alone is what an interrupted run leaves.
+if [ -n "$(k get kubevirts.kubevirt.io -A -o name 2>/dev/null)" ]; then
     echo "kubevirt: already installed (kept)"
 else
-    KV=$(curl -sL https://storage.googleapis.com/kubevirt-prow/release/kubevirt/kubevirt/stable.txt)
-    k apply -f "https://github.com/kubevirt/kubevirt/releases/download/$KV/kubevirt-operator.yaml" >/dev/null
-    k apply -f "https://github.com/kubevirt/kubevirt/releases/download/$KV/kubevirt-cr.yaml" >/dev/null
+    KV=$(dl https://storage.googleapis.com/kubevirt-prow/release/kubevirt/kubevirt/stable.txt)
+    apply_url "https://github.com/kubevirt/kubevirt/releases/download/$KV/kubevirt-operator.yaml"
+    k wait --for=condition=Established crd/kubevirts.kubevirt.io --timeout=60s >/dev/null
+    apply_url "https://github.com/kubevirt/kubevirt/releases/download/$KV/kubevirt-cr.yaml"
     echo "kubevirt: $KV applied"
 fi
-if k get crd cdis.cdi.kubevirt.io >/dev/null 2>&1; then
+if [ -n "$(k get cdis.cdi.kubevirt.io -o name 2>/dev/null)" ]; then
     echo "cdi: already installed (kept)"
 else
     CV=$(latest_tag https://github.com/kubevirt/containerized-data-importer/releases/latest)
-    k apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/$CV/cdi-operator.yaml" >/dev/null
-    k apply -f "https://github.com/kubevirt/containerized-data-importer/releases/download/$CV/cdi-cr.yaml" >/dev/null
+    apply_url "https://github.com/kubevirt/containerized-data-importer/releases/download/$CV/cdi-operator.yaml"
+    k wait --for=condition=Established crd/cdis.cdi.kubevirt.io --timeout=60s >/dev/null
+    apply_url "https://github.com/kubevirt/containerized-data-importer/releases/download/$CV/cdi-cr.yaml"
     echo "cdi: $CV applied"
 fi
 
@@ -217,21 +244,23 @@ fi
 if k get gatewayclass setura >/dev/null 2>&1; then
     echo "setura: GatewayClass setura present (kept)"
 else
-    SETURA_VERSION="${SETURA_VERSION:-0.7.0}"
+    SETURA_VERSION="${SETURA_VERSION:-0.9.1}"
     SETURA_IMAGE="${SETURA_IMAGE:-ghcr.io/zyvorai/zyvor-setura-gateway:$SETURA_VERSION}"
     SETURA_BIN="$(command -v setura || true)"
     if [ -z "$SETURA_BIN" ]; then
         case "$(uname -m)" in x86_64|amd64) SA=amd64 ;; aarch64|arm64) SA=arm64 ;; *) SA=amd64 ;; esac
         STMP=$(mktemp -d)
-        if curl -fsSL "https://github.com/zyvorai/zyvor-setura-gateway/releases/download/v$SETURA_VERSION/setura_${SETURA_VERSION}_linux_${SA}.tar.gz" \
-            | tar -xz -C "$STMP" setura 2>/dev/null; then
+        # The release tarball keeps the binary in a directory named after the archive.
+        SDIR="setura_${SETURA_VERSION}_linux_${SA}"
+        if dl -o "$STMP/setura.tar.gz" "https://github.com/zyvorai/zyvor-setura-gateway/releases/download/v$SETURA_VERSION/$SDIR.tar.gz" \
+            && tar -xzf "$STMP/setura.tar.gz" -C "$STMP" --strip-components=1 "$SDIR/setura"; then
             SETURA_BIN="$STMP/setura"
         fi
     fi
     if [ -n "$SETURA_BIN" ]; then
         # The Gateway API CRDs are not shipped by Setura (or k3s): apply the standard channel when missing.
         if ! k get crd gateways.gateway.networking.k8s.io >/dev/null 2>&1; then
-            k apply -f "https://github.com/kubernetes-sigs/gateway-api/releases/download/${GATEWAY_API_VERSION:-v1.4.0}/standard-install.yaml" >/dev/null
+            apply_url "https://github.com/kubernetes-sigs/gateway-api/releases/download/${GATEWAY_API_VERSION:-v1.7.0}/standard-install.yaml"
         fi
         "$SETURA_BIN" gateway install --image "$SETURA_IMAGE" --namespace setura-system | k apply -f - >/dev/null
         k -n setura-system rollout status deploy/setura-gateway --timeout=180s >/dev/null

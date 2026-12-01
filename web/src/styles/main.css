@@ -1727,12 +1727,17 @@ textarea.input-field {
   background: var(--zf-tile);
   box-shadow: var(--zf-card-shadow);
 }
-.table-wrap table {
+.table-embedded {
+  overflow-x: auto;
+}
+.table-wrap table,
+.table-embedded table {
   width: 100%;
   border-collapse: collapse;
   font-size: 14px;
 }
-.table-wrap th {
+.table-wrap th,
+.table-embedded th {
   padding: 14px 16px 10px;
   text-align: left;
   font-size: 12px;
@@ -1742,12 +1747,14 @@ textarea.input-field {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.table-wrap td {
+.table-wrap td,
+.table-embedded td {
   height: 52px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--zf-hairline);
 }
-.table-wrap tr:last-child td {
+.table-wrap tr:last-child td,
+.table-embedded tr:last-child td {
   border-bottom: 0;
 }
 .table-wrap tbody tr {

@@ -572,6 +572,28 @@ pub mod web {
     }
 
     #[cfg(test)]
+    mod vm_action_error_tests {
+        use super::{vm_action_error, StatusCode};
+        use crate::utils::ZorviaError;
+
+        #[test]
+        fn a_missing_vm_is_404_and_names_the_vm() {
+            let err = anyhow::Error::from(ZorviaError::VmNotFound("web-1".into()));
+            let (status, body) = vm_action_error("START_FAILED", &err);
+            assert_eq!(status, StatusCode::NOT_FOUND);
+            assert!(body.0.to_string().contains("VM 'web-1' not found"));
+        }
+
+        #[test]
+        fn an_unknown_failure_stays_an_opaque_500() {
+            let err = anyhow::anyhow!("token abc123 rejected by 10.0.0.1");
+            let (status, body) = vm_action_error("STOP_FAILED", &err);
+            assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+            assert!(!body.0.to_string().contains("abc123"));
+        }
+    }
+
+    #[cfg(test)]
     mod public_path_tests {
         use super::is_public_path;
 
@@ -1896,8 +1918,25 @@ pub mod web {
         Json(body): Json<crate::api::auth::ChangePasswordRequest>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::change_password_handler(axum::extract::State(auth), headers, Json(body))
-            .await
+        let user = audit_username(&headers, &auth);
+        let target = user.clone();
+        let response = crate::api::auth::change_password_handler(
+            axum::extract::State(auth),
+            headers,
+            Json(body),
+        )
+        .await
+        .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Update,
+            "user",
+            &target,
+            "change own password",
+            response,
+        )
+        .await
     }
 
     async fn auth_logout(
@@ -1905,7 +1944,21 @@ pub mod web {
         headers: HeaderMap,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::logout_handler(axum::extract::State(auth), headers).await
+        let user = audit_username(&headers, &auth);
+        let target = user.clone();
+        let response = crate::api::auth::logout_handler(axum::extract::State(auth), headers)
+            .await
+            .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Logout,
+            "session",
+            &target,
+            "logout",
+            response,
+        )
+        .await
     }
 
     async fn auth_totp_verify(
@@ -1941,24 +1994,73 @@ pub mod web {
         Json(body): Json<crate::api::auth::handlers::CreateApiTokenRequest>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::create_api_token_handler(axum::extract::State(auth), headers, Json(body))
-            .await
+        let user = audit_username(&headers, &auth);
+        let target = body.name.clone();
+        let response = crate::api::auth::create_api_token_handler(
+            axum::extract::State(auth),
+            headers,
+            Json(body),
+        )
+        .await
+        .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Create,
+            "api-token",
+            &target,
+            "create API token",
+            response,
+        )
+        .await
     }
 
     async fn api_tokens_revoke(
         State(state): State<SharedState>,
+        headers: HeaderMap,
         Path(id): Path<String>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::revoke_api_token_handler(axum::extract::State(auth), Path(id)).await
+        let user = audit_username(&headers, &auth);
+        let target = id.clone();
+        let response =
+            crate::api::auth::revoke_api_token_handler(axum::extract::State(auth), Path(id))
+                .await
+                .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Update,
+            "api-token",
+            &target,
+            "revoke API token",
+            response,
+        )
+        .await
     }
 
     async fn api_tokens_delete(
         State(state): State<SharedState>,
+        headers: HeaderMap,
         Path(id): Path<String>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::delete_api_token_handler(axum::extract::State(auth), Path(id)).await
+        let user = audit_username(&headers, &auth);
+        let target = id.clone();
+        let response =
+            crate::api::auth::delete_api_token_handler(axum::extract::State(auth), Path(id))
+                .await
+                .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Delete,
+            "api-token",
+            &target,
+            "delete API token",
+            response,
+        )
+        .await
     }
 
     // ── Admin-only user management ──────────────────────────────────────
@@ -2016,10 +2118,23 @@ pub mod web {
         Json(body): Json<crate::api::auth::handlers::CreateUserRequest>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::handlers::create_user_handler(
+        let user = audit_username(&headers, &auth);
+        let target = body.username.clone();
+        let response = crate::api::auth::handlers::create_user_handler(
             axum::extract::State(auth),
             headers,
             Json(body),
+        )
+        .await
+        .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Create,
+            "user",
+            &target,
+            "create user",
+            response,
         )
         .await
     }
@@ -2030,10 +2145,23 @@ pub mod web {
         Path(id): Path<String>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::handlers::delete_user_handler(
+        let user = audit_username(&headers, &auth);
+        let target = id.clone();
+        let response = crate::api::auth::handlers::delete_user_handler(
             axum::extract::State(auth),
             headers,
             Path(id),
+        )
+        .await
+        .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Delete,
+            "user",
+            &target,
+            "delete user",
+            response,
         )
         .await
     }
@@ -2045,35 +2173,78 @@ pub mod web {
         Json(body): Json<crate::api::auth::handlers::UpdateRoleRequest>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::handlers::update_role_handler(
+        let user = audit_username(&headers, &auth);
+        let target = id.clone();
+        let response = crate::api::auth::handlers::update_role_handler(
             axum::extract::State(auth),
             headers,
             Path(id),
             Json(body),
         )
         .await
+        .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Update,
+            "user",
+            &target,
+            "change role",
+            response,
+        )
+        .await
     }
 
     async fn users_set_namespaces(
         State(state): State<SharedState>,
+        headers: HeaderMap,
         Path(id): Path<String>,
         Json(body): Json<crate::api::auth::handlers::SetNamespacesRequest>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::handlers::set_namespaces_handler(
+        let user = audit_username(&headers, &auth);
+        let target = id.clone();
+        let response = crate::api::auth::handlers::set_namespaces_handler(
             axum::extract::State(auth),
             Path(id),
             Json(body),
+        )
+        .await
+        .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Update,
+            "user",
+            &target,
+            "change namespace allow-list",
+            response,
         )
         .await
     }
 
     async fn users_reset_totp(
         State(state): State<SharedState>,
+        headers: HeaderMap,
         Path(id): Path<String>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::handlers::reset_totp_handler(axum::extract::State(auth), Path(id)).await
+        let user = audit_username(&headers, &auth);
+        let target = id.clone();
+        let response =
+            crate::api::auth::handlers::reset_totp_handler(axum::extract::State(auth), Path(id))
+                .await
+                .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Update,
+            "user",
+            &target,
+            "reset second factor",
+            response,
+        )
+        .await
     }
 
     async fn users_get_namespaces(
@@ -2092,11 +2263,24 @@ pub mod web {
         Json(body): Json<crate::api::auth::handlers::SetEnabledRequest>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
-        crate::api::auth::handlers::set_enabled_handler(
+        let user = audit_username(&headers, &auth);
+        let target = id.clone();
+        let response = crate::api::auth::handlers::set_enabled_handler(
             axum::extract::State(auth),
             headers,
             Path(id),
             Json(body),
+        )
+        .await
+        .into_response();
+        audit_response(
+            &state,
+            user,
+            crate::audit_trail::AuditAction::Update,
+            "user",
+            &target,
+            "enable or disable user",
+            response,
         )
         .await
     }
@@ -2293,7 +2477,7 @@ pub mod web {
             "vm",
             &name,
             result.is_ok(),
-            result.as_ref().err().map(|e| sanitize_error(e)),
+            result.as_ref().err().map(client_error_message),
         )
         .await;
         webhook_handlers::dispatch_webhook_event(WebhookEvent::VMStarted, &name, result.is_ok())
@@ -2301,7 +2485,7 @@ pub mod web {
         match result {
             Ok(_) => StatusCode::NO_CONTENT.into_response(),
             Err(e) => {
-                let (st, j) = err_json(500, "START_FAILED", &sanitize_error(&e));
+                let (st, j) = vm_action_error("START_FAILED", &e);
                 (st, j).into_response()
             }
         }
@@ -2324,7 +2508,7 @@ pub mod web {
             "vm",
             &name,
             result.is_ok(),
-            result.as_ref().err().map(|e| sanitize_error(e)),
+            result.as_ref().err().map(client_error_message),
         )
         .await;
         webhook_handlers::dispatch_webhook_event(WebhookEvent::VMStopped, &name, result.is_ok())
@@ -2332,7 +2516,7 @@ pub mod web {
         match result {
             Ok(_) => StatusCode::NO_CONTENT.into_response(),
             Err(e) => {
-                let (st, j) = err_json(500, "STOP_FAILED", &sanitize_error(&e));
+                let (st, j) = vm_action_error("STOP_FAILED", &e);
                 (st, j).into_response()
             }
         }
@@ -2355,7 +2539,7 @@ pub mod web {
             "vm",
             &name,
             result.is_ok(),
-            result.as_ref().err().map(|e| sanitize_error(e)),
+            result.as_ref().err().map(client_error_message),
         )
         .await;
         webhook_handlers::dispatch_webhook_event(WebhookEvent::VMRestarted, &name, result.is_ok())
@@ -2363,7 +2547,7 @@ pub mod web {
         match result {
             Ok(_) => StatusCode::NO_CONTENT.into_response(),
             Err(e) => {
-                let (st, j) = err_json(500, "RESTART_FAILED", &sanitize_error(&e));
+                let (st, j) = vm_action_error("RESTART_FAILED", &e);
                 (st, j).into_response()
             }
         }
@@ -2387,7 +2571,7 @@ pub mod web {
             "vm",
             &name,
             result.is_ok(),
-            result.as_ref().err().map(|e| sanitize_error(e)),
+            result.as_ref().err().map(client_error_message),
         )
         .await;
         webhook_handlers::dispatch_webhook_event(WebhookEvent::VMDeleted, &name, result.is_ok())
@@ -2395,7 +2579,7 @@ pub mod web {
         match result {
             Ok(_) => StatusCode::NO_CONTENT.into_response(),
             Err(e) => {
-                let (st, j) = err_json(500, "DELETE_FAILED", &sanitize_error(&e));
+                let (st, j) = vm_action_error("DELETE_FAILED", &e);
                 (st, j).into_response()
             }
         }
@@ -2701,6 +2885,32 @@ pub mod web {
         }
     }
 
+    /// The part of a Kubernetes or Zorvia error that is safe to show a client.
+    fn client_error_message(e: &anyhow::Error) -> String {
+        match e.downcast_ref::<crate::utils::ZorviaError>() {
+            // Our own wording, not raw apiserver text.
+            Some(own) => own.to_string(),
+            None => sanitize_error(e),
+        }
+    }
+
+    /// Error response for an action on one VM: a missing VM is a 404 and a
+    /// concurrent change a 409, not an internal error.
+    fn vm_action_error(code: &str, e: &anyhow::Error) -> (StatusCode, Json<serde_json::Value>) {
+        if matches!(
+            e.downcast_ref::<crate::utils::ZorviaError>(),
+            Some(crate::utils::ZorviaError::VmNotFound(_))
+        ) {
+            return err_json(404, "NOT_FOUND", &client_error_message(e));
+        }
+        let status = match e.downcast_ref::<::kube::Error>() {
+            Some(::kube::Error::Api(ae)) if ae.code == 404 => 404,
+            Some(::kube::Error::Api(ae)) if ae.code == 409 => 409,
+            _ => 500,
+        };
+        err_json(status, code, &client_error_message(e))
+    }
+
     // ── VM Endpoints ──────────────────────────────────────────────
 
     #[derive(Deserialize)]
@@ -2773,16 +2983,29 @@ pub mod web {
 
     async fn start_vm_handler(
         State(state): State<SharedState>,
+        headers: HeaderMap,
         Path((ns, name)): Path<(String, String)>,
     ) -> impl IntoResponse {
         if let Some(resp) = validate_k8s_params(&[("namespace", &ns), ("name", &name)]) {
             return resp;
         }
 
-        let s = state.read().await;
-        let client = s.client();
+        let client = state.read().await.client();
 
-        match client.start_vm(&ns, &name).await {
+        let result = client.start_vm(&ns, &name).await;
+        let user = audit_username(&headers, &state.read().await.auth);
+        record_audit_as(
+            &state,
+            user,
+            ns.clone(),
+            crate::audit_trail::AuditAction::Start,
+            "vm",
+            &name,
+            result.is_ok(),
+            result.as_ref().err().map(client_error_message),
+        )
+        .await;
+        match result {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::POST, "/api/v1/vms/{ns}/{name}/start");
                 ok_json(&ApiResponse::success(
@@ -2790,22 +3013,35 @@ pub mod web {
                     &ctx.request_id,
                 ))
             }
-            Err(e) => err_json(500, "START_FAILED", &sanitize_error(&e)),
+            Err(e) => vm_action_error("START_FAILED", &e),
         }
     }
 
     async fn stop_vm_handler(
         State(state): State<SharedState>,
+        headers: HeaderMap,
         Path((ns, name)): Path<(String, String)>,
     ) -> impl IntoResponse {
         if let Some(resp) = validate_k8s_params(&[("namespace", &ns), ("name", &name)]) {
             return resp;
         }
 
-        let s = state.read().await;
-        let client = s.client();
+        let client = state.read().await.client();
 
-        match client.stop_vm(&ns, &name).await {
+        let result = client.stop_vm(&ns, &name).await;
+        let user = audit_username(&headers, &state.read().await.auth);
+        record_audit_as(
+            &state,
+            user,
+            ns.clone(),
+            crate::audit_trail::AuditAction::Stop,
+            "vm",
+            &name,
+            result.is_ok(),
+            result.as_ref().err().map(client_error_message),
+        )
+        .await;
+        match result {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::POST, "/api/v1/vms/{ns}/{name}/stop");
                 ok_json(&ApiResponse::success(
@@ -2813,22 +3049,35 @@ pub mod web {
                     &ctx.request_id,
                 ))
             }
-            Err(e) => err_json(500, "STOP_FAILED", &sanitize_error(&e)),
+            Err(e) => vm_action_error("STOP_FAILED", &e),
         }
     }
 
     async fn restart_vm_handler(
         State(state): State<SharedState>,
+        headers: HeaderMap,
         Path((ns, name)): Path<(String, String)>,
     ) -> impl IntoResponse {
         if let Some(resp) = validate_k8s_params(&[("namespace", &ns), ("name", &name)]) {
             return resp;
         }
 
-        let s = state.read().await;
-        let client = s.client();
+        let client = state.read().await.client();
 
-        match client.restart_vm(&ns, &name).await {
+        let result = client.restart_vm(&ns, &name).await;
+        let user = audit_username(&headers, &state.read().await.auth);
+        record_audit_as(
+            &state,
+            user,
+            ns.clone(),
+            crate::audit_trail::AuditAction::Restart,
+            "vm",
+            &name,
+            result.is_ok(),
+            result.as_ref().err().map(client_error_message),
+        )
+        .await;
+        match result {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::POST, "/api/v1/vms/{ns}/{name}/restart");
                 ok_json(&ApiResponse::success(
@@ -2836,22 +3085,35 @@ pub mod web {
                     &ctx.request_id,
                 ))
             }
-            Err(e) => err_json(500, "RESTART_FAILED", &sanitize_error(&e)),
+            Err(e) => vm_action_error("RESTART_FAILED", &e),
         }
     }
 
     async fn delete_vm_handler(
         State(state): State<SharedState>,
+        headers: HeaderMap,
         Path((ns, name)): Path<(String, String)>,
     ) -> impl IntoResponse {
         if let Some(resp) = validate_k8s_params(&[("namespace", &ns), ("name", &name)]) {
             return resp;
         }
 
-        let s = state.read().await;
-        let client = s.client();
+        let client = state.read().await.client();
 
-        match client.delete_vm(&ns, &name).await {
+        let result = client.delete_vm(&ns, &name).await;
+        let user = audit_username(&headers, &state.read().await.auth);
+        record_audit_as(
+            &state,
+            user,
+            ns.clone(),
+            crate::audit_trail::AuditAction::Delete,
+            "vm",
+            &name,
+            result.is_ok(),
+            result.as_ref().err().map(client_error_message),
+        )
+        .await;
+        match result {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::DELETE, "/api/v1/vms/{ns}/{name}");
                 ok_json(&ApiResponse::success(
@@ -2859,7 +3121,7 @@ pub mod web {
                     &ctx.request_id,
                 ))
             }
-            Err(e) => err_json(500, "DELETE_FAILED", &sanitize_error(&e)),
+            Err(e) => vm_action_error("DELETE_FAILED", &e),
         }
     }
 
@@ -3545,8 +3807,35 @@ pub mod web {
         let s = state.read().await;
         let user = audit_username(headers, &s.auth);
         let namespace = s.namespace.clone();
-        let audit = s.audit.clone();
         drop(s);
+        record_audit_as(
+            state,
+            user,
+            namespace,
+            action,
+            resource_type,
+            resource_name,
+            success,
+            message,
+        )
+        .await;
+    }
+
+    /// Like `record_audit`, for callers that must resolve the user before the request
+    /// runs (logout revokes the very token that names them) or that act on another
+    /// namespace than the server's own.
+    #[allow(clippy::too_many_arguments)]
+    async fn record_audit_as(
+        state: &SharedState,
+        user: String,
+        namespace: String,
+        action: crate::audit_trail::AuditAction,
+        resource_type: &str,
+        resource_name: &str,
+        success: bool,
+        message: Option<String>,
+    ) {
+        let audit = state.read().await.audit.clone();
         let entry = crate::audit_trail::AuditEntry {
             id: crate::utils::generate_id("audit", resource_name),
             timestamp: chrono::Utc::now(),
@@ -3563,6 +3852,32 @@ pub mod web {
             severity: crate::audit_trail::AuditSeverity::Info,
         };
         audit.write().await.record(entry);
+    }
+
+    /// Audit a user, token or session change by its HTTP outcome. `user` is resolved by
+    /// the caller before the change runs.
+    async fn audit_response(
+        state: &SharedState,
+        user: String,
+        action: crate::audit_trail::AuditAction,
+        resource_type: &str,
+        resource_name: &str,
+        detail: &str,
+        response: axum::response::Response,
+    ) -> axum::response::Response {
+        let namespace = state.read().await.namespace.clone();
+        record_audit_as(
+            state,
+            user,
+            namespace,
+            action,
+            resource_type,
+            resource_name,
+            response.status().is_success(),
+            Some(detail.to_string()),
+        )
+        .await;
+        response
     }
 
     fn parse_memory(s: &str) -> u64 {

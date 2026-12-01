@@ -7,6 +7,8 @@
 use super::crds::{SnapshotSource, VirtualMachineSnapshot, VirtualMachineSnapshotSpec};
 use super::types::{SnapshotInfo, SnapshotStatus};
 use super::SnapshotConfig;
+use crate::kube::VirtualMachine;
+use crate::utils::ZorviaError;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
@@ -47,6 +49,18 @@ impl SnapshotManager {
     pub async fn create_snapshot(&self, config: &SnapshotConfig) -> Result<SnapshotInfo> {
         let snapshots: Api<VirtualMachineSnapshot> =
             Api::namespaced(self.client.clone(), &self.namespace);
+
+        // KubeVirt accepts a snapshot whose source does not exist and leaves it
+        // InProgress until the failure deadline, so reject it here.
+        let vms: Api<VirtualMachine> = Api::namespaced(self.client.clone(), &self.namespace);
+        if vms
+            .get_opt(&config.vm_name)
+            .await
+            .context("Failed to look up the VirtualMachine to snapshot")?
+            .is_none()
+        {
+            return Err(ZorviaError::VmNotFound(config.vm_name.clone()).into());
+        }
 
         // Build labels
         let mut labels = BTreeMap::new();
@@ -394,5 +408,45 @@ mod tests {
         let result = SnapshotManager::new("default").await;
         // Will fail without cluster access, which is expected
         assert!(result.is_err() || result.is_ok());
+    }
+}
+
+#[cfg(all(test, feature = "web"))]
+mod missing_source_tests {
+    use super::*;
+    use axum::http::{Request, Response, StatusCode};
+    use std::sync::{Arc, Mutex};
+
+    #[tokio::test]
+    async fn snapshot_of_a_missing_vm_is_rejected_without_creating_anything() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        let apiserver = tower::service_fn(move |req: Request<kube::client::Body>| {
+            log.lock().unwrap().push(req.method().to_string());
+            async {
+                let body = serde_json::json!({
+                    "kind": "Status", "apiVersion": "v1", "status": "Failure",
+                    "message": "not found", "reason": "NotFound", "code": 404
+                });
+                Ok::<_, std::convert::Infallible>(
+                    Response::builder()
+                        .status(StatusCode::NOT_FOUND)
+                        .body(kube::client::Body::from(body.to_string().into_bytes()))
+                        .unwrap(),
+                )
+            }
+        });
+        let manager = SnapshotManager::from_client(Client::new(apiserver, "default"), "default");
+
+        let err = manager
+            .create_snapshot(&SnapshotConfig::new("ghost", "ghost-s1"))
+            .await
+            .unwrap_err();
+
+        assert!(matches!(
+            err.downcast_ref::<ZorviaError>(),
+            Some(ZorviaError::VmNotFound(name)) if name == "ghost"
+        ));
+        assert_eq!(*seen.lock().unwrap(), ["GET"]);
     }
 }

@@ -64,7 +64,6 @@ colored = "3.1"
 miette = { version = "7.6", features = ["fancy"] }
 toml = "1"
 dirs = "7.0"
-rustyline = "19.0"
 
 # Web dashboard dependencies
 axum = { version = "0.8", optional = true, features = ["ws"] }
@@ -86,7 +85,7 @@ sha2 = { version = "0.11", optional = true }
 subtle = { version = "2.6", optional = true }
 urlencoding = { version = "2", optional = true }
 futures-util = { version = "0.3", optional = true }
-tokio-tungstenite = { version = "0.30", optional = true, default-features = false, features = ["connect", "native-tls"] }
+tokio-tungstenite = { version = "0.30", optional = true, default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 native-tls = { version = "0.2", optional = true }
 tokio-postgres = { version = "0.7", optional = true }
 postgres-native-tls = { version = "0.5", optional = true }
@@ -110,7 +109,7 @@ pty-process = { version = "0.5.4", features = ["async"], optional = true }
 # `guestkit` crate (0.3.x) is stale, from a different repo, and licensed
 # LGPL-3.0-or-later -- the current zyvorai/guestkit source (this pinned
 # commit) is under the Zyvor Production Licence v2.0. Repin to a real crates.io release once one exists.
-guestkit = { git = "https://github.com/zyvorai/guestkit", rev = "ede1827b1e1ae0528c439e8710562069f1d9d444", default-features = false, features = ["guest-inspect"], optional = true }
+guestkit = { git = "https://github.com/zyvorai/guestkit", rev = "5b8edc3247f311880b8d109098d0f2a6d7ace7fa", default-features = false, features = ["guest-inspect"], optional = true }
 
 [features]
 default = ["web"]

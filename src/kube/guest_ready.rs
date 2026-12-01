@@ -36,6 +36,17 @@ fn cond_true(status: &VirtualMachineInstanceStatus, ty: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// True when a guest agent is really talking to KubeVirt.
+///
+/// `guestOSInfo: {}` (present but empty) is what KubeVirt reports for a guest with no
+/// agent, so only count it when it actually carries data.
+pub fn agent_connected_from_status(status: &VirtualMachineInstanceStatus) -> bool {
+    cond_true(status, "AgentConnected")
+        || status.guest_os_info.as_ref().is_some_and(|g| {
+            g.name.is_some() || g.id.is_some() || g.version.is_some() || g.kernel_release.is_some()
+        })
+}
+
 pub fn guest_ready_from_status(status: Option<&VirtualMachineInstanceStatus>) -> GuestReadyReport {
     let Some(status) = status else {
         return GuestReadyReport {
@@ -53,12 +64,7 @@ pub fn guest_ready_from_status(status: Option<&VirtualMachineInstanceStatus>) ->
         .map(|p| p.eq_ignore_ascii_case("running"))
         .unwrap_or(false);
     let ready = cond_true(status, "Ready");
-    // `guestOSInfo: {}` (present but empty) is what KubeVirt reports for a guest
-    // with no agent, so only count it when it actually carries data.
-    let agent = cond_true(status, "AgentConnected")
-        || status.guest_os_info.as_ref().is_some_and(|g| {
-            g.name.is_some() || g.id.is_some() || g.version.is_some() || g.kernel_release.is_some()
-        });
+    let agent = agent_connected_from_status(status);
     let has_ip = status.interfaces.iter().any(|i| {
         i.ip_address
             .as_ref()

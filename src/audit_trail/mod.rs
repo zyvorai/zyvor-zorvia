@@ -62,6 +62,8 @@ pub enum AuditAction {
     Start,
     Stop,
     Restart,
+    Pause,
+    Resume,
     Migrate,
     Clone,
     Snapshot,
@@ -395,7 +397,11 @@ impl AuditTrail {
             AuditAction::Create | AuditAction::Update | AuditAction::ConfigChange => {
                 AuditSeverity::Medium
             }
-            AuditAction::Start | AuditAction::Stop | AuditAction::Restart => AuditSeverity::Low,
+            AuditAction::Start
+            | AuditAction::Stop
+            | AuditAction::Restart
+            | AuditAction::Pause
+            | AuditAction::Resume => AuditSeverity::Low,
             _ => AuditSeverity::Info,
         };
         self.record(AuditEntry {
@@ -532,6 +538,8 @@ fn action_to_str(a: &AuditAction) -> &'static str {
         AuditAction::Start => "Start",
         AuditAction::Stop => "Stop",
         AuditAction::Restart => "Restart",
+        AuditAction::Pause => "Pause",
+        AuditAction::Resume => "Resume",
         AuditAction::Migrate => "Migrate",
         AuditAction::Clone => "Clone",
         AuditAction::Snapshot => "Snapshot",
@@ -560,6 +568,8 @@ fn action_from_str(s: &str) -> AuditAction {
         "Start" => AuditAction::Start,
         "Stop" => AuditAction::Stop,
         "Restart" => AuditAction::Restart,
+        "Pause" => AuditAction::Pause,
+        "Resume" => AuditAction::Resume,
         "Migrate" => AuditAction::Migrate,
         "Clone" => AuditAction::Clone,
         "Snapshot" => AuditAction::Snapshot,
@@ -709,5 +719,17 @@ mod tests {
         assert_eq!(fresh.import_from_sqlite(path.to_str().unwrap()).unwrap(), 0);
         assert_eq!(fresh.entries[0].resource_name, "legacy");
         reset();
+    }
+}
+
+#[cfg(test)]
+mod power_action_tests {
+    use super::*;
+
+    #[test]
+    fn pause_and_resume_survive_the_database_round_trip() {
+        for action in [AuditAction::Pause, AuditAction::Resume] {
+            assert_eq!(action_from_str(action_to_str(&action)), action);
+        }
     }
 }
