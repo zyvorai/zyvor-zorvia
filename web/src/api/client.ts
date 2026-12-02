@@ -3,6 +3,7 @@
 
 import { formatHttpErrorBody } from '../utils/apiError'
 import { parseJsonResponse } from '../utils/parseJsonResponse'
+import { signInUrl } from '../utils/returnTo'
 
 const TOKEN_KEY = 'zorvia_token'
 const LEGACY_TOKEN_KEYS = ['zyvor_fabric_token', 'vmspawnd_token'] as const
@@ -50,6 +51,8 @@ async function throwApiError(res: Response): Promise<never> {
   throw new ApiError(res.status, formatHttpErrorBody(res.status, res.statusText, body))
 }
 
+let redirectingToSignIn = false
+
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const token = getToken()
   const headers = new Headers(init?.headers)
@@ -62,8 +65,12 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
   if (response.status === 401) {
     clearToken()
-    if (window.location.pathname !== '/sign-in' && window.location.pathname !== '/login') {
-      window.location.href = '/sign-in'
+    if (!redirectingToSignIn && window.location.pathname !== '/sign-in' && window.location.pathname !== '/login') {
+      // Several in-flight requests can all come back 401; navigate once.
+      redirectingToSignIn = true
+      window.location.href = signInUrl(window.location.pathname + window.location.search, {
+        expired: window.location.pathname.startsWith('/app'),
+      })
     }
   }
 

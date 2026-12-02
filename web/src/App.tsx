@@ -1,6 +1,7 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
+import { signInUrl } from './utils/returnTo'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router'
 import { Suspense, lazy, ReactNode } from 'react'
 import { ThemeProvider } from './contexts/ThemeContext'
@@ -73,6 +74,7 @@ const Certificates = lazy(() => import('./pages/Certificates'))
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, loading, user } = useAuth()
+  const location = useLocation()
 
   if (loading) {
     return (
@@ -86,7 +88,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/sign-in" replace />
+    return <Navigate to={signInUrl(location.pathname + location.search)} replace />
   }
 
   // The generated bootstrap password must be replaced first; the API refuses everything else.
