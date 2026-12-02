@@ -7,7 +7,7 @@ import { Home, ArrowLeft } from 'lucide-react'
 export default function NotFound() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center animate-fade-in px-4">
-      <div className="text-[96px] font-semibold leading-none tracking-[-0.06em] text-[var(--zf-hairline)] select-none mb-4">
+      <div className="text-[96px] font-semibold leading-none tracking-[-0.06em] text-[var(--zf-muted)] select-none mb-4">
         404
       </div>
       <h2 className="text-[22px] font-semibold tracking-[-0.03em] text-[var(--zf-ink)] mb-2">

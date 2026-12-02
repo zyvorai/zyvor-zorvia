@@ -91,6 +91,7 @@ export default function HaPolicy() {
                 render: (row) => (
                   <div className="flex items-center gap-2">
                     <select
+                      aria-label={`Eviction strategy for ${row.vm.name}`}
                       value={row.strategy ?? ''}
                       onChange={(e) => handleChange(row.vm.name, (e.target.value || null) as EvictionStrategy | null)}
                       disabled={row.saving || row.strategy === undefined}
