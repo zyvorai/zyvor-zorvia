@@ -18,7 +18,7 @@ Features: https://<HOST>:30152/api/v1/features
 make deploy-remote H=<host> U=sus ARGS=--quick
 ```
 
-On first apply, remote deploy mints a random admin password into Secret `zorvia-auth` (printed once in deploy logs). Retrieve later:
+On first apply, remote deploy mints a random admin password into Secret `zorvia-auth` (printed once in deploy logs). This is a password you provide (the Secret feeds `ZORVIA_ADMIN_PASSWORD`), so no first-login change is forced; a password the server generates itself is, see [SECURITY.md](../SECURITY.md). Retrieve later:
 
 ```bash
 kubectl -n zorvia-system get secret zorvia-auth \

@@ -9,14 +9,14 @@ Levels used by Zorvia (also exposed at `GET /api/v1/features` when the API is ru
 | **Experimental** | Behind `ZORVIA_EXPERIMENTAL=1` (most also need their own per-feature switch, listed in the row); no production promise |
 | **Model only** | Internal types / demos — not marketed as working |
 
-## Current matrix (0.8.0)
+## Current matrix (0.8.0 plus unreleased changes on `main`)
 
 | ID | Feature | Level | Notes |
 |----|---------|-------|-------|
 | `vm-lifecycle` | VM create/start/stop/delete | GA | KubeVirt + server RBAC |
 | `snapshots-restore` | Snapshots & restore | GA | Empty-disk caveat in docs |
 | `live-migration` | Live migration | GA | Needs shared storage |
-| `web-console` | Web console + auth | GA | JWT + tokens; OIDC opt-in |
+| `web-console` | Web console + auth | GA | JWT + tokens; OIDC opt-in; a generated bootstrap admin password must be changed at first sign-in (unreleased), a provided one is not forced |
 | `audit-trail` | Audit trail | GA | SQLite (or [PostgreSQL](POSTGRES.md)) + `GET /api/audit/export` JSONL; optional `ZORVIA_AUDIT_JSONL` sidecar (per replica) |
 | `pod-ops` | Pods: logs, exec, events, YAML, restart/delete | Beta | `cluster.admin` only; `pods` delete + `pods/log` + `pods/exec` RBAC; exec, restart and delete audited — [PODS.md](PODS.md) |
 | `autoscaler-decisions` | Autoscaler decisions view (API, CLI, web) | Experimental | Read-only `GET /api/v1/autoscaler/status and /decisions` (cluster.admin), `zorvia autoscaler status/decisions`, `/app/autoscaler`; bounded in-memory ring (100 per target), lost on restart, per process; unit/mock-server/component tested, not run against a live cluster — [AUTOSCALER_LOOP.md](AUTOSCALER_LOOP.md) |

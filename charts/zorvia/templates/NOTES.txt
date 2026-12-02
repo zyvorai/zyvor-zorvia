@@ -10,6 +10,10 @@ Zorvia install notes
      --from-literal=admin-password="$(openssl rand -base64 24)" \
      --from-literal=jwt-secret="$(openssl rand -hex 32)"
 
+   The admin password from this Secret is provided by you, so it is not forced to change at first sign-in.
+   If the Secret is missing it, the server generates one (bootstrap-admin-password next to the auth database)
+   and the console forces a change at first sign-in. See SECURITY.md.
+
 {{- if .Values.labMode }}
 
 2. Lab mode is ON (ZORVIA_LAB_MODE=1). Do not use lab values in production.

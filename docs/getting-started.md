@@ -79,3 +79,5 @@ curl -sk -H "Authorization: Bearer $TOKEN" \
 ```
 
 Lab admin password comes from the `zorvia-auth` Secret (printed once on first deploy) — see [docs/LAB.md](LAB.md). Change credentials before anything shared.
+
+That password reaches the server as `ZORVIA_ADMIN_PASSWORD`, so the console does not force a change. Only a password the server generated itself (`ZORVIA_ADMIN_PASSWORD` unset on a fresh database; it is written to `bootstrap-admin-password` next to the auth database) must be changed at first sign-in: every API call except `POST /v1/auth/password`, `POST /v1/auth/logout` and `GET /v1/auth/me` answers `403 PASSWORD_CHANGE_REQUIRED` until then, and the web console shows a change-password page. See [SECURITY.md](../SECURITY.md).
