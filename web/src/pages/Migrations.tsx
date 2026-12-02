@@ -160,6 +160,8 @@ export default function Migrations() {
           <div className="bg-[var(--zf-surface)] rounded-lg border border-[var(--zf-hairline)] overflow-hidden">
             <DataTable
               columns={historyColumns}
+              filterText={(m) => [m.vm_name, m.source_node, m.target_node, m.phase]}
+              filterPlaceholder="Filter by VM or node…"
               rows={completedMigrations}
               getRowKey={(migration) => migration.id}
               bordered={false}
@@ -175,6 +177,7 @@ export default function Migrations() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel}
           variant={confirmState.variant}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />

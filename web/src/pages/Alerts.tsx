@@ -19,6 +19,7 @@ import { listVMs, VM } from '../api/vm'
 import { useToastContext } from '../contexts/ToastContext'
 import { useConfirm } from '../hooks/useConfirm'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { describeCondition } from '../utils/alertCondition'
 import ErrorBanner from '../components/ErrorBanner'
 import { PageHeader, EmptyState, DataTable } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
@@ -347,7 +348,7 @@ export default function Alerts() {
                     header: 'Severity',
                     render: (r) => <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${severityBadge(r.severity)}`}>{r.severity}</span>,
                   },
-                  { key: 'condition', header: 'Condition', render: (r) => <span className="text-xs text-[var(--zf-muted)] font-mono">{JSON.stringify(r.condition)}</span> },
+                  { key: 'condition', header: 'Condition', render: (r) => <span className="text-xs text-[var(--zf-muted)] font-mono">{describeCondition(r.condition)}</span> },
                   {
                     key: 'actions',
                     header: 'Actions',
@@ -375,6 +376,7 @@ export default function Alerts() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel ?? 'Delete'}
           variant={confirmState.variant ?? 'danger'}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />

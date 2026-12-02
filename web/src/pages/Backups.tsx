@@ -13,6 +13,8 @@ import { PageHeader, EmptyState, DataTable, StatusBadge, type DataTableColumn } 
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
+import CopyButton from '../components/CopyButton'
+import RelativeTime from '../components/RelativeTime'
 
 function fmtBytes(n: number): string {
   if (!n) return '—'
@@ -34,6 +36,7 @@ export default function Backups() {
   const [description, setDescription] = useState('')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
+  const retentionInvalid = retentionDays.trim() !== '' && !/^[1-9]\d*$/.test(retentionDays.trim())
   const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const fetchAll = useCallback(async () => {
@@ -80,7 +83,7 @@ export default function Backups() {
   }
 
   const handleDelete = async (backup: Backup) => {
-    if (!await confirm('Delete Backup', `Delete backup "${backup.id}" for "${backup.vm_name}"? This cannot be undone.`, { variant: 'danger', confirmLabel: 'Delete' })) return
+    if (!await confirm('Delete Backup', `Delete backup "${backup.id}" for "${backup.vm_name}"? This cannot be undone.`, { variant: 'danger', confirmLabel: 'Delete', requireText: backup.vm_name })) return
     setDeletingId(backup.id)
     try {
       await deleteBackup(backup.id)
@@ -98,9 +101,12 @@ export default function Backups() {
       key: 'id',
       header: 'Backup',
       className: 'px-5',
+      sortable: true,
+      sortValue: (b) => b.id,
       render: (b) => (
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-xs text-[var(--zf-ink)]">{b.id}</span>
+          <CopyButton iconOnly text={b.id} successMessage="Backup ID copied" />
           {b.warning && (
             <span title={b.warning}>
               <AlertTriangle className="w-3.5 h-3.5 text-[var(--zf-warning)] shrink-0" />
@@ -109,17 +115,17 @@ export default function Backups() {
         </div>
       ),
     },
-    { key: 'vm', header: 'VM', render: (b) => <span className="text-[var(--zf-muted)]">{b.vm_name}</span> },
-    { key: 'status', header: 'Status', render: (b) => <StatusBadge status={b.status} /> },
-    { key: 'size', header: 'Size', render: (b) => <span className="text-[var(--zf-muted)]">{fmtBytes(b.size_bytes)}</span> },
-    { key: 'created', header: 'Created', render: (b) => <span className="text-xs text-[var(--zf-muted)]">{b.created ? new Date(b.created).toLocaleString() : '—'}</span> },
-    { key: 'expires', header: 'Expires', render: (b) => <span className="text-xs text-[var(--zf-muted)]">{b.expires_at ? new Date(b.expires_at).toLocaleDateString() : '—'}</span> },
+    { key: 'vm', header: 'VM', sortable: true, sortValue: (b) => b.vm_name, render: (b) => <span className="text-[var(--zf-muted)]">{b.vm_name}</span> },
+    { key: 'status', header: 'Status', sortable: true, sortValue: (b) => b.status, render: (b) => <StatusBadge status={b.status} /> },
+    { key: 'size', header: 'Size', sortable: true, sortValue: (b) => b.size_bytes || 0, render: (b) => <span className="text-[var(--zf-muted)]">{fmtBytes(b.size_bytes)}</span> },
+    { key: 'created', header: 'Created', sortable: true, sortValue: (b) => (b.created ? Date.parse(b.created) || 0 : 0), render: (b) => <span className="text-xs text-[var(--zf-muted)]">{b.created ? <RelativeTime date={b.created} /> : '—'}</span> },
+    { key: 'expires', header: 'Expires', render: (b) => <span className="text-xs text-[var(--zf-muted)]">{b.expires_at ? <RelativeTime date={b.expires_at} /> : '—'}</span> },
     {
       key: 'actions',
       header: 'Actions',
       className: 'text-right',
       render: (b) => (
-        <button onClick={() => handleDelete(b)} disabled={deletingId === b.id} className="p-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 rounded-lg transition-colors disabled:opacity-50" title="Delete backup">
+        <button onClick={() => handleDelete(b)} disabled={deletingId === b.id} className="p-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 rounded-lg transition-colors disabled:opacity-50" title="Delete backup" aria-label={`Delete backup ${b.id}`}>
           {deletingId === b.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
         </button>
       ),
@@ -160,10 +166,12 @@ export default function Backups() {
                   <select value={vmName} onChange={(e) => setVmName(e.target.value)} className="input-field text-sm w-full">
                     {vms.map(vm => <option key={vm.name} value={vm.name}>{vm.name}</option>)}
                   </select>
+                  {vms.length === 0 && <p className="text-xs text-[var(--zf-muted)] mt-1">There are no VMs to back up yet. Create one first.</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Retention (days)</label>
-                  <input type="number" min={1} value={retentionDays} onChange={(e) => setRetentionDays(e.target.value)} className="input-field text-sm w-full" />
+                  <input type="number" min={1} step={1} value={retentionDays} onChange={(e) => setRetentionDays(e.target.value)} aria-invalid={retentionInvalid} aria-describedby={retentionInvalid ? 'retention-err' : undefined} className="input-field text-sm w-full" />
+                  {retentionInvalid && <p id="retention-err" className="text-xs text-[var(--zf-danger)] mt-1">Enter a whole number of days, 1 or more (leave empty for the default).</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Description (optional)</label>
@@ -172,7 +180,7 @@ export default function Backups() {
               </div>
               {createError && <p className="text-sm text-[var(--zf-danger)]">{createError}</p>}
               <div className="flex gap-2">
-                <button onClick={handleCreate} disabled={creating} className="zf-btn zf-btn-primary zf-btn-sm">
+                <button onClick={handleCreate} disabled={creating || retentionInvalid || !vmName} className="zf-btn zf-btn-primary zf-btn-sm">
                   {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                   {creating ? 'Starting...' : 'Start Backup'}
                 </button>
@@ -187,8 +195,19 @@ export default function Backups() {
               rows={backups}
               getRowKey={(b) => b.id}
               bordered={false}
+              filterText={(b) => [b.id, b.vm_name, b.status]}
+              filterPlaceholder="Filter by backup ID, VM or status…"
               emptyState={
-                <EmptyState icon={<HardDrive className="w-8 h-8" />} title="No backups yet" description="Start a backup to capture a point-in-time VolumeSnapshot of a VM." />
+                <EmptyState
+                  icon={<HardDrive className="w-8 h-8" />}
+                  title="No backups yet"
+                  description="Start a backup to capture a point-in-time VolumeSnapshot of a VM."
+                  action={
+                    <button type="button" onClick={() => setShowCreate(true)} className="zf-btn zf-btn-primary zf-btn-sm">
+                      <Plus className="w-4 h-4" /> New Backup
+                    </button>
+                  }
+                />
               }
             />
           </div>
@@ -201,6 +220,7 @@ export default function Backups() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel ?? 'Delete'}
           variant={confirmState.variant ?? 'danger'}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />

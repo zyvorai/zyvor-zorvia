@@ -22,6 +22,8 @@ export default function TableSearch({ value, onChange, placeholder = 'Search...'
         <input
           type="text"
           placeholder={placeholder}
+          aria-label={placeholder}
+          style={{ paddingLeft: '2.25rem' }}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="w-full bg-[var(--zf-canvas)] border border-[var(--zf-hairline)] rounded-lg py-2 pl-9 pr-8 text-sm text-[var(--zf-ink)] placeholder-[var(--zf-muted)] focus:outline-none focus:border-[var(--zf-link)]/50 focus:ring-1 focus:ring-[var(--zf-link)]/20 transition-colors"
