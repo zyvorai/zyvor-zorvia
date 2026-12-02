@@ -608,6 +608,32 @@ pub mod web {
     }
 
     #[cfg(test)]
+    mod security_header_tests {
+        use super::*;
+
+        #[test]
+        fn sets_baseline_headers_without_hsts_by_default() {
+            let mut h = axum::http::HeaderMap::new();
+            apply_security_headers(&mut h, None);
+            assert_eq!(h["x-content-type-options"], "nosniff");
+            assert_eq!(h["x-frame-options"], "DENY");
+            assert_eq!(h["referrer-policy"], "strict-origin-when-cross-origin");
+            assert!(h["permissions-policy"]
+                .to_str()
+                .unwrap()
+                .contains("camera=()"));
+            assert!(h.get("strict-transport-security").is_none());
+        }
+
+        #[test]
+        fn adds_hsts_when_configured() {
+            let mut h = axum::http::HeaderMap::new();
+            apply_security_headers(&mut h, Some("max-age=31536000"));
+            assert_eq!(h["strict-transport-security"], "max-age=31536000");
+        }
+    }
+
+    #[cfg(test)]
     mod rate_limiter_tests {
         use super::RateLimiterState;
         use std::sync::atomic::Ordering;
@@ -876,12 +902,40 @@ pub mod web {
         next: middleware::Next,
     ) -> impl IntoResponse {
         let mut response = next.run(request).await;
-        let headers = response.headers_mut();
+        apply_security_headers(response.headers_mut(), hsts_header_value().as_deref());
+        response
+    }
+
+    /// `Strict-Transport-Security` value when `ZORVIA_HSTS_MAX_AGE` (seconds)
+    /// is set to a positive number. Off by default: only turn it on when the
+    /// console is always served over HTTPS (a browser pins the host for that long).
+    fn hsts_header_value() -> Option<String> {
+        let secs: u64 = std::env::var("ZORVIA_HSTS_MAX_AGE")
+            .ok()?
+            .trim()
+            .parse()
+            .ok()?;
+        (secs > 0).then(|| format!("max-age={secs}"))
+    }
+
+    fn apply_security_headers(headers: &mut axum::http::HeaderMap, hsts: Option<&str>) {
         headers.insert("x-content-type-options", "nosniff".parse().unwrap());
         headers.insert("x-frame-options", "DENY".parse().unwrap());
         headers.insert("cache-control", "no-store".parse().unwrap());
         headers.insert("x-xss-protection", "0".parse().unwrap());
-        response
+        headers.insert(
+            "referrer-policy",
+            "strict-origin-when-cross-origin".parse().unwrap(),
+        );
+        headers.insert(
+            "permissions-policy",
+            "camera=(), microphone=(), geolocation=(), payment=()"
+                .parse()
+                .unwrap(),
+        );
+        if let Some(v) = hsts.and_then(|v| v.parse().ok()) {
+            headers.insert("strict-transport-security", v);
+        }
     }
 
     // ── CORS configuration ──────────────────────────────────────
