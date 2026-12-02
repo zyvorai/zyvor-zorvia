@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `remote-deploy.sh --bootstrap` installs Setura again (the binary sits in a subdirectory of the release tarball), and no longer installs a second k3s or Cilium over a working cluster that runs k3s under another unit name or uses another CNI.
 - Snapshotting a VM that does not exist returns 404 and creates nothing, instead of 201 and a `VirtualMachineSnapshot` stuck `InProgress`.
 - Start, stop, restart and delete of a missing VM return 404 instead of 500 (both `/api/vms` and `/api/v1/vms`).
+- The web console no longer retries a failing request in a loop. A missing VM on the console page shows "VM not found" instead of fetching it thousands of times (which used to trip the API rate limit and sign the user out), and the dashboard and VM list back off and keep their error banners. A 429, 5xx or network error from `/auth/me` no longer clears the sign-in.
+- `POST /api/v1/auth/login` is no longer counted against the shared API rate limit, which one misbehaving page could exhaust for everyone; it keeps its own per-user lockout. Rate-limited responses carry `Retry-After`.
+- Console accessibility: accessible names for the toast dismiss button and icon-only delete buttons, `<main>` and `<footer>` landmarks, headings on the VM-not-found and pod logs pages, and light-theme text colours (success, danger, warning, tertiary) darkened to WCAG AA contrast.
 - The audit trail records pause and resume (new `Pause` / `Resume` actions), CPU, memory, disk and NIC hotplug, the `/api/v1/vms` lifecycle routes, user administration, API tokens, password changes and logout.
 - Guest insight no longer reports the guest agent as connected for KubeVirt's empty `guestOSInfo: {}`.
 - `deny.toml` uses the current cargo-deny schema.
