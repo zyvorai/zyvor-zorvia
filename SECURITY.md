@@ -106,12 +106,18 @@ When deploying Zorvia:
 - A generated bootstrap admin password (only when `ZORVIA_ADMIN_PASSWORD` is unset on a
   fresh database) is written to `bootstrap-admin-password` (mode 0600) next to the auth
   database instead of the log; read it once and delete the file.
-- **The bootstrap admin password is not forced to change at first sign-in.** Neither a
-  password from `ZORVIA_ADMIN_PASSWORD` nor a generated one is marked as temporary, and
-  nothing blocks the console or the API until it is changed. After the first sign-in,
-  change it with `POST /v1/auth/password` (`{"old_password", "new_password"}`; the web console has
-  no page for this yet), which revokes the existing sessions; for a generated password also delete the `bootstrap-admin-password` file.
-  Where a Secret (`zorvia-auth`, `./scripts/create-auth-secret.sh`) holds the password,
+- **A generated bootstrap admin password must be changed at first sign-in.** The account is
+  flagged `must_change_password` (the login response and `GET /v1/auth/me` report it) and
+  every API call except `POST /v1/auth/password`, `POST /v1/auth/logout` and
+  `GET /v1/auth/me` is refused with `403 PASSWORD_CHANGE_REQUIRED` (including the VM, pod
+  and exec WebSockets) until it is changed. The web console shows a change-password page
+  instead of the app. Changing it (`{"old_password", "new_password"}`) clears the flag and
+  revokes the existing sessions; also delete the `bootstrap-admin-password` file. Existing
+  installations are not flagged (the column defaults to off).
+- **A password you provide is not forced to change.** `ZORVIA_ADMIN_PASSWORD` (and the lab
+  default in `ZORVIA_LAB_MODE=1`) is treated as chosen by the operator, so Helm and Secret
+  flows and scripts that sign in with it keep working; rotate it with `POST /v1/auth/password`
+  after the first sign-in. Where a Secret (`zorvia-auth`, `./scripts/create-auth-secret.sh`) holds the password,
   keep it unique and out of version control. `ZORVIA_ADMIN_PASSWORD` is only read to seed
   the first admin on an empty user database; changing it later does not change an existing
   password.

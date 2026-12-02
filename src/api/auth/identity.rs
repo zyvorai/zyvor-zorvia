@@ -24,6 +24,8 @@ pub struct AuthIdentity {
     pub token_id: Option<String>,
     /// `Some` confines the identity to these namespaces (see `tenancy`).
     pub namespaces: Option<Vec<String>>,
+    /// The local user still has the generated bootstrap password; see `PASSWORD_CHANGE_REQUIRED`.
+    pub must_change_password: bool,
 }
 
 impl AuthIdentity {
@@ -37,6 +39,7 @@ impl AuthIdentity {
             username: Some(username),
             token_id: None,
             namespaces: None,
+            must_change_password: false,
         }
     }
 
@@ -50,6 +53,7 @@ impl AuthIdentity {
             username: Some(name),
             token_id: Some(token_id),
             namespaces: None,
+            must_change_password: false,
         }
     }
 
@@ -65,7 +69,17 @@ impl AuthIdentity {
             username: Some("lab-api-key".into()),
             token_id: None,
             namespaces: None,
+            must_change_password: false,
         }
+    }
+
+    /// While `must_change_password` is set, only these calls are served: changing the
+    /// password, signing out and the `me` probe the console uses to learn the state.
+    pub fn password_gate_allows(method: &str, api_path: &str) -> bool {
+        matches!(
+            (method, api_path),
+            ("POST", "/v1/auth/password") | ("POST", "/v1/auth/logout") | ("GET", "/v1/auth/me")
+        )
     }
 
     pub fn has_permission(&self, required: ApiPermission) -> bool {

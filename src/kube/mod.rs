@@ -62,6 +62,15 @@ impl KubeClient {
         Ok(Self { client })
     }
 
+    /// A client pointed at an unreachable address, for tests that never call the cluster.
+    #[cfg(test)]
+    pub(crate) fn unreachable_for_tests() -> Self {
+        let uri = "https://127.0.0.1:9".parse::<http::Uri>().unwrap();
+        Self {
+            client: Client::try_from(Config::new(uri)).unwrap(),
+        }
+    }
+
     /// Like [`KubeClient::new`], but when no usable kubeconfig exists and
     /// `ZORVIA_ALLOW_NO_CLUSTER=1`, returns a client pointed at an unreachable
     /// address so the web console still starts (every cluster call then fails

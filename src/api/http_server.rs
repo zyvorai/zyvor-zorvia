@@ -526,6 +526,17 @@ pub mod web {
 
         // Path under /api nest: strip /api prefix for permission map
         let api_path = path.strip_prefix("/api").unwrap_or(&path);
+        // Generated bootstrap password not yet replaced: nothing but the change itself.
+        if identity.must_change_password
+            && !crate::api::auth::AuthIdentity::password_gate_allows(method.as_str(), api_path)
+        {
+            let (status, json) = err_json(
+                403,
+                "PASSWORD_CHANGE_REQUIRED",
+                "Change the generated bootstrap password first: POST /api/v1/auth/password",
+            );
+            return (status, json).into_response();
+        }
         if let Some(required) =
             crate::api::auth::permissions::required_permission(method.as_str(), api_path)
         {
@@ -643,6 +654,159 @@ pub mod web {
             let (status, body) = vm_action_error("STOP_FAILED", &err);
             assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
             assert!(!body.0.to_string().contains("abc123"));
+        }
+    }
+
+    #[cfg(test)]
+    mod password_change_gate_tests {
+        use super::*;
+        use axum::body::Body;
+        use axum::http::Request;
+        use tower::ServiceExt;
+
+        async fn state_with(db: crate::api::auth::UserDb) -> SharedState {
+            let kube_client = KubeClient::unreachable_for_tests();
+            let fleet = Arc::new(
+                crate::multi_cluster::fleet::FleetService::from_env(
+                    kube_client.client(),
+                    "default".into(),
+                )
+                .await
+                .unwrap(),
+            );
+            Arc::new(RwLock::new(WebState {
+                namespace: "default".into(),
+                kube_client,
+                fleet,
+                lab_api_key: None,
+                auth: Arc::new(crate::api::auth::AuthState::for_test(db)),
+                kryton: None,
+                atlas: None,
+                audit: Arc::new(RwLock::new(crate::audit_trail::AuditTrail::from_env())),
+                rate_limiter: RateLimiterState::new(10_000, 60),
+            }))
+        }
+
+        async fn call(
+            app: &Router,
+            method: &str,
+            uri: &str,
+            token: Option<&str>,
+            body: Option<serde_json::Value>,
+        ) -> (StatusCode, serde_json::Value) {
+            let mut req = Request::builder().method(method).uri(uri);
+            if let Some(t) = token {
+                req = req.header("authorization", format!("Bearer {t}"));
+            }
+            let req = match body {
+                Some(b) => req
+                    .header("content-type", "application/json")
+                    .body(Body::from(b.to_string())),
+                None => req.body(Body::empty()),
+            }
+            .unwrap();
+            let resp = app.clone().oneshot(req).await.unwrap();
+            let status = resp.status();
+            let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20)
+                .await
+                .unwrap();
+            (
+                status,
+                serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+            )
+        }
+
+        async fn login(app: &Router, pw: &str) -> serde_json::Value {
+            let (st, body) = call(
+                app,
+                "POST",
+                "/api/v1/auth/login",
+                None,
+                Some(serde_json::json!({"username": "admin", "password": pw})),
+            )
+            .await;
+            assert_eq!(st, StatusCode::OK, "{body}");
+            body
+        }
+
+        fn is_gated(body: &serde_json::Value) -> bool {
+            body.to_string().contains("PASSWORD_CHANGE_REQUIRED")
+        }
+
+        #[tokio::test]
+        async fn a_generated_password_gates_everything_until_it_is_changed() {
+            let db = crate::api::auth::UserDb::open(":memory:").unwrap();
+            db.seed_admin_flagged("admin", "Generated-Pass-1", true)
+                .unwrap();
+            let app = build_router(state_with(db).await);
+
+            let body = login(&app, "Generated-Pass-1").await;
+            assert_eq!(body["must_change_password"], true);
+            let token = body["token"].as_str().unwrap().to_string();
+
+            // Everything but the allow-list is refused, whatever the permission.
+            for (m, p) in [
+                ("GET", "/api/v1/vms"),
+                ("GET", "/api/v1/users"),
+                ("POST", "/api/v1/api-tokens"),
+                ("POST", "/api/v1/auth/totp/setup"),
+                ("GET", "/api/v1/auth/password"),
+            ] {
+                let (st, b) = call(&app, m, p, Some(&token), None).await;
+                assert_eq!(st, StatusCode::FORBIDDEN, "{m} {p}");
+                assert!(is_gated(&b), "{m} {p}: {b}");
+            }
+            // The probe and logout stay reachable; `me` reports the state.
+            let (st, me) = call(&app, "GET", "/api/v1/auth/me", Some(&token), None).await;
+            assert_eq!(st, StatusCode::OK);
+            assert_eq!(me["must_change_password"], true);
+
+            // The change itself is allowed, and a wrong old password is a plain 401.
+            let (st, b) = call(
+                &app,
+                "POST",
+                "/api/v1/auth/password",
+                Some(&token),
+                Some(serde_json::json!({"old_password": "nope", "new_password": "Chosen-Pass-2"})),
+            )
+            .await;
+            assert_eq!(st, StatusCode::UNAUTHORIZED, "{b}");
+            let (st, b) = call(
+                &app,
+                "POST",
+                "/api/v1/auth/password",
+                Some(&token),
+                Some(serde_json::json!({
+                    "old_password": "Generated-Pass-1",
+                    "new_password": "Chosen-Pass-2"
+                })),
+            )
+            .await;
+            assert_eq!(st, StatusCode::OK, "{b}");
+
+            // The old session is gone; a fresh login carries no flag and is not gated.
+            let (st, _) = call(&app, "GET", "/api/v1/auth/me", Some(&token), None).await;
+            assert_eq!(st, StatusCode::UNAUTHORIZED);
+            let body = login(&app, "Chosen-Pass-2").await;
+            assert_eq!(body["must_change_password"], false);
+            let token = body["token"].as_str().unwrap();
+            let (_, b) = call(&app, "GET", "/api/v1/users", Some(token), None).await;
+            assert!(!is_gated(&b), "{b}");
+            let (st, me) = call(&app, "GET", "/api/v1/auth/me", Some(token), None).await;
+            assert_eq!(st, StatusCode::OK);
+            assert_eq!(me["must_change_password"], false);
+        }
+
+        #[tokio::test]
+        async fn a_provided_password_is_never_gated() {
+            let db = crate::api::auth::UserDb::open(":memory:").unwrap();
+            db.seed_admin("admin", "Operator-Pass-1").unwrap();
+            let app = build_router(state_with(db).await);
+            let body = login(&app, "Operator-Pass-1").await;
+            assert_eq!(body["must_change_password"], false);
+            let token = body["token"].as_str().unwrap();
+            let (_, b) = call(&app, "GET", "/api/v1/users", Some(token), None).await;
+            assert!(!is_gated(&b), "{b}");
         }
     }
 

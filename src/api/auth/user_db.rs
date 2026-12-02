@@ -18,6 +18,8 @@ pub struct User {
     pub token_version: u32,
     pub created: String,
     pub last_login: Option<String>,
+    /// Set only for the generated bootstrap admin; cleared by a password change.
+    pub must_change_password: bool,
 }
 
 impl User {
@@ -41,7 +43,7 @@ pub struct ApiTokenRecord {
     pub namespaces: Option<Vec<String>>,
 }
 
-const USER_COLS: &str = "id, username, password_hash, role, totp_secret, totp_enabled, enabled, created, last_login, COALESCE(token_version, 0)";
+const USER_COLS: &str = "id, username, password_hash, role, totp_secret, totp_enabled, enabled, created, last_login, COALESCE(token_version, 0), COALESCE(must_change_password, 0)";
 const TOKEN_COLS: &str =
     "id, name, role, scopes, expires_at, created_by, created, last_used, revoked, namespaces";
 
@@ -68,8 +70,11 @@ CREATE TABLE IF NOT EXISTS users (
     token_version BIGINT NOT NULL DEFAULT 0,
     totp_last_step BIGINT,
     totp_pending TEXT,
-    namespaces TEXT
+    namespaces TEXT,
+    must_change_password BIGINT NOT NULL DEFAULT 0
 );
+-- Column added after the table above shipped: existing PostgreSQL stores gain it here.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BIGINT NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS api_tokens (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -135,6 +140,8 @@ impl UserDb {
             "ALTER TABLE users ADD COLUMN totp_pending TEXT;",
             // NULL = unrestricted; otherwise a JSON array of allowed namespaces.
             "ALTER TABLE users ADD COLUMN namespaces TEXT;",
+            // 1 only for the generated bootstrap admin until it changes its password.
+            "ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;",
         ] {
             let _ = db.batch(alter);
         }
@@ -279,12 +286,23 @@ impl UserDb {
     }
 
     pub fn seed_admin(&self, username: &str, password: &str) -> Result<Option<User>> {
+        self.seed_admin_flagged(username, password, false)
+    }
+
+    /// Like `seed_admin`; `must_change` marks a generated password that has to be replaced
+    /// at first login (an operator-chosen `ZORVIA_ADMIN_PASSWORD` passes `false`).
+    pub fn seed_admin_flagged(
+        &self,
+        username: &str,
+        password: &str,
+        must_change: bool,
+    ) -> Result<Option<User>> {
         if self.count_users()? > 0 {
             return Ok(None);
         }
         // Two replicas starting together both see an empty table; the unique username
         // lets exactly one insert win and the other quietly stand down.
-        let user = match self.create_user(username, password, Role::Admin) {
+        let user = match self.insert_user(username, password, Role::Admin, must_change) {
             Ok(u) => u,
             Err(e) if is_unique_violation(&e) => return Ok(None),
             Err(e) => return Err(e),
@@ -294,18 +312,29 @@ impl UserDb {
     }
 
     pub fn create_user(&self, username: &str, password: &str, role: Role) -> Result<User> {
+        self.insert_user(username, password, role, false)
+    }
+
+    fn insert_user(
+        &self,
+        username: &str,
+        password: &str,
+        role: Role,
+        must_change: bool,
+    ) -> Result<User> {
         let id = uuid::Uuid::new_v4().to_string();
         let hash = bcrypt::hash(password, bcrypt::DEFAULT_COST)?;
         let role_str = role_to_str(&role);
         let created = chrono::Utc::now().to_rfc3339();
         self.db.exec(
-            "INSERT INTO users (id, username, password_hash, role, created, token_version) VALUES (?1,?2,?3,?4,?5,0)",
+            "INSERT INTO users (id, username, password_hash, role, created, token_version, must_change_password) VALUES (?1,?2,?3,?4,?5,0,?6)",
             &[
                 id.clone().into(),
                 username.into(),
                 hash.clone().into(),
                 role_str.into(),
                 created.clone().into(),
+                i64::from(must_change).into(),
             ],
         )?;
         Ok(User {
@@ -319,6 +348,7 @@ impl UserDb {
             token_version: 0,
             created,
             last_login: None,
+            must_change_password: must_change,
         })
     }
 
@@ -437,7 +467,7 @@ impl UserDb {
         let hash = bcrypt::hash(password, bcrypt::DEFAULT_COST)?;
         self.db
             .exec(
-                "UPDATE users SET password_hash = ?1, token_version = token_version + 1 WHERE id = ?2",
+                "UPDATE users SET password_hash = ?1, token_version = token_version + 1, must_change_password = 0 WHERE id = ?2",
                 &[hash.into(), id.into()],
             )
             .context("update password")?;
@@ -733,10 +763,10 @@ impl UserDb {
         }
         let src = UserDb::open(path)?;
         let mut n = 0;
-        for r in src.db.query("SELECT id, username, password_hash, role, totp_secret, totp_enabled, created, enabled, last_login, COALESCE(token_version,0), totp_last_step, totp_pending, namespaces FROM users", &[])? {
+        for r in src.db.query("SELECT id, username, password_hash, role, totp_secret, totp_enabled, created, enabled, last_login, COALESCE(token_version,0), totp_last_step, totp_pending, namespaces, COALESCE(must_change_password,0) FROM users", &[])? {
             self.db.exec(
-                "INSERT INTO users (id, username, password_hash, role, totp_secret, totp_enabled, created, enabled, last_login, token_version, totp_last_step, totp_pending, namespaces)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+                "INSERT INTO users (id, username, password_hash, role, totp_secret, totp_enabled, created, enabled, last_login, token_version, totp_last_step, totp_pending, namespaces, must_change_password)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
                 &r.0,
             )?;
             n += 1;
@@ -835,6 +865,7 @@ fn row_to_user(row: &Row) -> Result<User> {
         created: row.text(7)?,
         last_login: row.opt_text(8),
         token_version: row.int(9) as u32,
+        must_change_password: row.int(10) != 0,
         id,
     })
 }
@@ -1113,9 +1144,61 @@ mod tests {
         );
     }
 
+    /// The first-login password flag: only a generated bootstrap password sets it, a password
+    /// change clears it. Run on every backend with an empty users table.
+    fn must_change_conformance(db: &UserDb) {
+        let admin = db
+            .seed_admin_flagged("admin", "Generated-Pass-1", true)
+            .unwrap()
+            .expect("seeded on an empty store");
+        assert!(admin.must_change_password);
+        let stored = db.get_by_username("admin").unwrap().unwrap();
+        assert!(stored.must_change_password, "flag persisted");
+        // Other users are never flagged.
+        let bob = db.create_user("bob", "password123", Role::User).unwrap();
+        assert!(!bob.must_change_password);
+        assert!(!db.get_by_id(&bob.id).unwrap().unwrap().must_change_password);
+        let tv = stored.token_version;
+        db.update_password(&admin.id, "Chosen-Pass-2").unwrap();
+        let after = db.get_by_id(&admin.id).unwrap().unwrap();
+        assert!(!after.must_change_password, "a password change clears it");
+        assert_eq!(after.token_version, tv + 1);
+        assert!(after.verify_password("Chosen-Pass-2").unwrap());
+    }
+
+    #[test]
+    fn seeding_without_the_flag_leaves_it_clear() {
+        let db = UserDb::open(":memory:").unwrap();
+        let u = db.seed_admin("admin", "Operator-Pass-1").unwrap().unwrap();
+        assert!(!u.must_change_password);
+        assert!(!db.get_by_id(&u.id).unwrap().unwrap().must_change_password);
+    }
+
+    #[test]
+    fn sqlite_store_without_the_column_is_upgraded() {
+        let path = std::env::temp_dir().join(format!("zorvia-oldcol-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let c = rusqlite::Connection::open(&path).unwrap();
+            c.execute_batch(
+                "CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL,
+                 password_hash TEXT NOT NULL, role TEXT NOT NULL, totp_secret TEXT,
+                 totp_enabled INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
+                 INSERT INTO users (id, username, password_hash, role, created)
+                 VALUES ('u1', 'old', 'x', 'admin', 'now');",
+            )
+            .unwrap();
+        }
+        let db = UserDb::open(path.to_str().unwrap()).unwrap();
+        let u = db.get_by_username("old").unwrap().unwrap();
+        assert!(!u.must_change_password, "existing accounts are not forced");
+        let _ = std::fs::remove_file(&path);
+    }
+
     #[test]
     fn sqlite_conformance_and_races() {
         conformance(&UserDb::open(":memory:").unwrap());
+        must_change_conformance(&UserDb::open(":memory:").unwrap());
         // An in-memory SQLite is private to its connection; the race test uses a file.
         let path = std::env::temp_dir().join(format!("zorvia-races-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
@@ -1142,13 +1225,37 @@ mod tests {
         let db = reset(&url);
         assert!(db.is_postgres());
         conformance(&db);
+        must_change_conformance(&reset(&url));
+        // A PostgreSQL store created before the column existed gains it on open.
+        {
+            let old = reset(&url);
+            old.db
+                .batch(
+                    "DROP TABLE users;
+                     CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL,
+                     password_hash TEXT NOT NULL, role TEXT NOT NULL, totp_secret TEXT,
+                     totp_enabled BIGINT NOT NULL DEFAULT 0, created TEXT NOT NULL,
+                     enabled BIGINT NOT NULL DEFAULT 1, last_login TEXT,
+                     token_version BIGINT NOT NULL DEFAULT 0, totp_last_step BIGINT,
+                     totp_pending TEXT, namespaces TEXT);
+                     INSERT INTO users (id, username, password_hash, role, created)
+                     VALUES ('u1', 'old', 'x', 'admin', 'now');",
+                )
+                .unwrap();
+            let upgraded = UserDb::open_postgres(&url).unwrap();
+            let u = upgraded.get_by_username("old").unwrap().unwrap();
+            assert!(!u.must_change_password);
+            // Opening twice (a second replica) is a no-op.
+            UserDb::open_postgres(&url).unwrap();
+        }
         replica_races_pg(&url, reset(&url));
         // Importing a SQLite auth database into an empty PostgreSQL store.
         let path = std::env::temp_dir().join(format!("zorvia-import-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let src = UserDb::open(path.to_str().unwrap()).unwrap();
         let u = src
-            .create_user("migrated", "password123", Role::Admin)
+            .seed_admin_flagged("migrated", "password123", true)
+            .unwrap()
             .unwrap();
         src.set_namespaces(&u.id, Some(&["team-a".to_string()]))
             .unwrap();
@@ -1172,6 +1279,7 @@ mod tests {
             fresh.get_namespaces(&m.id).unwrap(),
             Some(vec!["team-a".to_string()])
         );
+        assert!(m.must_change_password, "flag carried over");
         assert_eq!(fresh.pam_not_before("pam-user").unwrap(), 42);
         assert!(fresh.lookup_api_token(&tok).unwrap().is_some());
         assert!(
