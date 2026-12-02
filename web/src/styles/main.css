@@ -829,6 +829,11 @@ a.zf-btn-soft {
   color: var(--zf-link) !important;
   border-color: transparent;
 }
+:root:not([data-theme='dark']) .zf-btn-soft,
+:root:not([data-theme='dark']) a.zf-btn-soft {
+  /* The tinted fill drops link blue below 4.5:1; darken it on light themes. */
+  color: color-mix(in srgb, var(--zf-link) 80%, #000) !important;
+}
 .zf-btn-soft:hover:not(:disabled),
 a.zf-btn-soft:hover {
   background: color-mix(in srgb, var(--zf-cta) 20%, transparent);
@@ -850,6 +855,10 @@ a.zf-btn-success {
   background: color-mix(in srgb, var(--zf-success) 14%, transparent);
   color: var(--zf-success) !important;
   border-color: transparent;
+}
+:root:not([data-theme='dark']) .zf-btn-success,
+:root:not([data-theme='dark']) a.zf-btn-success {
+  color: color-mix(in srgb, var(--zf-success) 80%, #000) !important;
 }
 .zf-btn-success:hover:not(:disabled) {
   background: color-mix(in srgb, var(--zf-success) 22%, transparent);
@@ -1116,6 +1125,49 @@ a.zf-btn-success {
 .console-icon-btn:hover {
   background: var(--zf-hover-tint);
   color: var(--zf-ink);
+}
+.console-menu-toggle {
+  flex: 0 0 auto;
+}
+.console-search-btn kbd {
+  color: var(--zf-ink);
+}
+/* Links inside running text must not rely on colour alone (axe link-in-text-block). */
+.console-main p a.underline,
+.console-main div > a.underline {
+  text-decoration: underline;
+}
+/* Unlayered display rules above beat Tailwind layered hidden and lg:hidden utilities, so these breakpoints live here. */
+@media (min-width: 1024px) {
+  .console-menu-toggle {
+    display: none;
+  }
+}
+.console-search-label {
+  display: none;
+}
+@media (min-width: 640px) {
+  .console-search-label {
+    display: inline;
+  }
+}
+@media (max-width: 639px) {
+  .console-search-btn {
+    width: var(--zf-hit-min);
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .console-nav-actions {
+    gap: 2px;
+  }
+  .console-topbar {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .console-brand-word {
+    display: none;
+  }
 }
 .console-body {
   display: flex;
@@ -1595,7 +1647,7 @@ textarea.input-field {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--zf-cta);
+  color: var(--zf-link);
 }
 :root[data-theme='dark'] .apple-eyebrow {
   color: var(--zf-link);

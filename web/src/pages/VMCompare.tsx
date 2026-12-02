@@ -107,14 +107,14 @@ export default function VMCompare() {
             <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto] gap-4 items-end">
               <div>
                 <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Source VM</label>
-                <select value={sourceName} onChange={(e) => setSourceName(e.target.value)} className="input-field text-sm w-full">
+                <select aria-label="Source VM" value={sourceName} onChange={(e) => setSourceName(e.target.value)} className="input-field text-sm w-full">
                   {vms.map(vm => <option key={vm.name} value={vm.name}>{vm.name}</option>)}
                 </select>
               </div>
               <GitCompare className="hidden md:block w-5 h-5 text-[var(--zf-muted)] mb-2.5" />
               <div>
                 <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Target VM</label>
-                <select value={targetName} onChange={(e) => setTargetName(e.target.value)} className="input-field text-sm w-full">
+                <select aria-label="Target VM" value={targetName} onChange={(e) => setTargetName(e.target.value)} className="input-field text-sm w-full">
                   {vms.map(vm => <option key={vm.name} value={vm.name}>{vm.name}</option>)}
                 </select>
               </div>

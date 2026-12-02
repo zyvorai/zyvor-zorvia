@@ -103,10 +103,11 @@ export default function CostEstimator() {
 
         <div>
           <div className="flex justify-between text-xs mb-1">
-            <label className="text-[var(--zf-muted)]">Number of VMs</label>
+            <label htmlFor="ce-NumberofVMs" className="text-[var(--zf-muted)]">Number of VMs</label>
             <span className="text-[var(--zf-ink)] font-medium">{vmCount}</span>
           </div>
           <input
+            id="ce-NumberofVMs"
             type="range"
             min={1}
             max={1000}
@@ -122,10 +123,11 @@ export default function CostEstimator() {
 
         <div>
           <div className="flex justify-between text-xs mb-1">
-            <label className="text-[var(--zf-muted)]">Average VM Size (GB)</label>
+            <label htmlFor="ce-AverageVMSizeGB" className="text-[var(--zf-muted)]">Average VM Size (GB)</label>
             <span className="text-[var(--zf-ink)] font-medium">{avgSizeGB} GB</span>
           </div>
           <input
+            id="ce-AverageVMSizeGB"
             type="range"
             min={10}
             max={2000}
@@ -142,10 +144,11 @@ export default function CostEstimator() {
 
         <div>
           <div className="flex justify-between text-xs mb-1">
-            <label className="text-[var(--zf-muted)]">Storage Duration (months)</label>
+            <label htmlFor="ce-StorageDurationmonths" className="text-[var(--zf-muted)]">Storage Duration (months)</label>
             <span className="text-[var(--zf-ink)] font-medium">{durationMonths} months</span>
           </div>
           <input
+            id="ce-StorageDurationmonths"
             type="range"
             min={1}
             max={36}

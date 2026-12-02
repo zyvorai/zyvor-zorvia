@@ -28,6 +28,7 @@ export default function Breadcrumb() {
       <Link
         to="/app"
         className="text-[var(--zf-muted)] hover:text-[var(--zf-ink)] transition flex items-center gap-1"
+        aria-label="Dashboard"
       >
         <Home className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">Dashboard</span>

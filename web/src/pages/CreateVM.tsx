@@ -556,6 +556,7 @@ export default function CreateVM() {
                     <div>
                       <label className="block text-xs text-[var(--zf-muted)] mb-1">Hostname</label>
                       <input
+                        aria-label="Cloud-init hostname"
                         value={ciHostname}
                         onChange={(e) => setCiHostname(e.target.value)}
                         placeholder={name || 'hostname'}
@@ -565,6 +566,7 @@ export default function CreateVM() {
                     <div>
                       <label className="block text-xs text-[var(--zf-muted)] mb-1">Username</label>
                       <input
+                        aria-label="Cloud-init username"
                         value={ciUsername}
                         onChange={(e) => setCiUsername(e.target.value)}
                         className="w-full px-3 py-2 border border-[var(--zf-hairline)] rounded-lg text-sm"
@@ -575,6 +577,8 @@ export default function CreateVM() {
                     <label className="block text-xs text-[var(--zf-muted)] mb-1">Password (optional)</label>
                     <input
                       type="password"
+                      aria-label="Cloud-init password (optional)"
+                      autoComplete="new-password"
                       value={ciPassword}
                       onChange={(e) => setCiPassword(e.target.value)}
                       className="w-full px-3 py-2 border border-[var(--zf-hairline)] rounded-lg text-sm"
