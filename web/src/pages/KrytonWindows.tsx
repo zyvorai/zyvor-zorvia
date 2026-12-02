@@ -95,7 +95,7 @@ export default function KrytonWindows() {
   }
 
   const handleDelete = async (machine: KrytonMachine) => {
-    if (!await confirm('Delete Machine', `Delete "${machine.spec.name}"?`, { variant: 'danger', confirmLabel: 'Delete' })) return
+    if (!await confirm('Delete Machine', `Delete "${machine.spec.name}"?`, { variant: 'danger', confirmLabel: 'Delete', requireText: machine.spec.name })) return
     await run(`${machine.id}:delete`, () => deleteKrytonMachine(machine.id, machine.project))
   }
 
@@ -192,6 +192,8 @@ export default function KrytonWindows() {
           <span className="text-xs text-[var(--zf-muted)]">Stable Kryton UUIDs</span>
         </div>
         <DataTable
+          filterText={(m) => [m.spec.name, m.id, m.provider, m.state]}
+          filterPlaceholder="Filter machines…"
           columns={[
             {
               key: 'machine',
@@ -257,6 +259,7 @@ export default function KrytonWindows() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel ?? 'Delete'}
           variant={confirmState.variant ?? 'danger'}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />

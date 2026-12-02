@@ -197,6 +197,13 @@ export default function VMList() {
     const names = Array.from(selectedVMs)
     const results = await Promise.allSettled(names.map((n) => deleteVM(n)))
     const ok = results.filter((r) => r.status === 'fulfilled').length
+    const failed = names.length - ok
+    if (failed > 0) {
+      toast.error(`Deleted ${ok} of ${names.length} VMs; ${failed} failed. They stay selected so you can retry.`)
+      setSelectedVMs(new Set(names.filter((_, i) => results[i].status === 'rejected')))
+      setBulkLoading(false)
+      return
+    }
     toast.success(`Deleted ${ok} VM${ok !== 1 ? 's' : ''}`)
     clearSelection()
     setBulkLoading(false)
@@ -488,6 +495,7 @@ export default function VMList() {
           message={`Are you sure you want to delete ${selectedCount} VM${selectedCount !== 1 ? 's' : ''}? This action cannot be undone.`}
           confirmLabel={`Delete ${selectedCount} VM${selectedCount !== 1 ? 's' : ''}`}
           variant="danger"
+          requireText={selectedCount === 1 ? Array.from(selectedVMs)[0] : `delete ${selectedCount} VMs`}
           onConfirm={bulkDelete}
           onCancel={() => setBulkAction(null)}
         />

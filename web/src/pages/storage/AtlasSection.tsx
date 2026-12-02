@@ -249,6 +249,7 @@ export default function AtlasSection() {
                         if (
                           !(await confirm(`Delete volume '${v.name}'`, 'Delete this volume? Any data on it is destroyed.', {
                             variant: 'danger',
+                            requireText: v.name,
                             confirmLabel: 'Delete',
                           }))
                         ) {
@@ -303,6 +304,7 @@ export default function AtlasSection() {
             message={confirmState.message}
             confirmLabel={confirmState.confirmLabel}
             variant={confirmState.variant}
+            requireText={confirmState.requireText}
             onConfirm={confirmState.onConfirm}
             onCancel={cancel}
           />

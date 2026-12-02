@@ -100,6 +100,7 @@ export default function AtlasRbdSection() {
                 if (
                   !(await confirm(`Delete RBD image '${image}'`, `Delete rbd:${pool}/${image}? Any data on it is destroyed.`, {
                     variant: 'danger',
+                    requireText: image,
                     confirmLabel: 'Delete',
                   }))
                 ) {
@@ -128,6 +129,7 @@ export default function AtlasRbdSection() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel}
           variant={confirmState.variant}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />

@@ -98,8 +98,8 @@ export default function RookStorage() {
     }
   }
 
-  const runDestructive = async (key: string, resourceLabel: string, fn: () => Promise<unknown>, success: string) => {
-    if (!(await confirm(`Delete ${resourceLabel}`, `Delete ${resourceLabel}? Any data on it is destroyed.`, { variant: 'danger', confirmLabel: 'Delete' }))) {
+  const runDestructive = async (key: string, resourceLabel: string, fn: () => Promise<unknown>, success: string, typedName?: string) => {
+    if (!(await confirm(`Delete ${resourceLabel}`, `Delete ${resourceLabel}? Any data on it is destroyed.`, { variant: 'danger', confirmLabel: 'Delete', requireText: typedName }))) {
       return
     }
     await run(key, fn, success)
@@ -203,7 +203,7 @@ export default function RookStorage() {
           phase: p.status?.phase,
         }))}
         onDelete={(name) =>
-          runDestructive(`del-pool-${name}`, `pool '${name}'`, () => deletePool(name, namespace), `Pool '${name}' deleted`)
+          runDestructive(`del-pool-${name}`, `pool '${name}'`, () => deletePool(name, namespace), `Pool '${name}' deleted`, name)
         }
         onCreateStorageClass={(name) =>
           run(
@@ -227,7 +227,7 @@ export default function RookStorage() {
         emptyHint="A shared, POSIX filesystem (CephFS) usable via ReadWriteMany volumes."
         items={filesystems.map((f) => ({ name: f.metadata.name, detail: 'CephFS', phase: f.status?.phase }))}
         onDelete={(name) =>
-          runDestructive(`del-fs-${name}`, `filesystem '${name}'`, () => deleteFilesystem(name, namespace), `Filesystem '${name}' deleted`)
+          runDestructive(`del-fs-${name}`, `filesystem '${name}'`, () => deleteFilesystem(name, namespace), `Filesystem '${name}' deleted`, name)
         }
         onCreateStorageClass={(name) =>
           run(
@@ -254,7 +254,7 @@ export default function RookStorage() {
         emptyHint="S3-compatible object storage (RGW) for application data."
         items={objectStores.map((o) => ({ name: o.metadata.name, detail: 'S3 (RGW)', phase: o.status?.phase }))}
         onDelete={(name) =>
-          runDestructive(`del-os-${name}`, `object store '${name}'`, () => deleteObjectStore(name, namespace), `Object store '${name}' deleted`)
+          runDestructive(`del-os-${name}`, `object store '${name}'`, () => deleteObjectStore(name, namespace), `Object store '${name}' deleted`, name)
         }
         createForm={
           <CreateNamedForm
@@ -275,6 +275,7 @@ export default function RookStorage() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel}
           variant={confirmState.variant}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />
