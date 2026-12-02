@@ -391,23 +391,28 @@ fn err(status: StatusCode, msg: &str) -> (StatusCode, Json<serde_json::Value>) {
 /// keyed by lower-cased username (unknown names are tracked too, so the
 /// response does not reveal whether an account exists).
 mod login_throttle {
-    use std::collections::HashMap;
-    use std::sync::Mutex;
+    use super::super::login_limit::BoundedMap;
+    use std::sync::OnceLock;
     use std::time::{Duration, Instant};
 
     pub const MAX_FAILURES: u32 = 8;
     pub const LOCKOUT: Duration = Duration::from_secs(15 * 60);
-    const MAX_TRACKED: usize = 10_000;
+    const MAX_TRACKED: usize = 16_384;
 
-    static FAILS: Mutex<Option<HashMap<String, (u32, Instant)>>> = Mutex::new(None);
+    /// Sharded and size-bounded: a flood of unique names evicts the oldest entries in
+    /// O(1) instead of scanning the whole map under one lock.
+    fn fails() -> &'static BoundedMap<String, (u32, Instant)> {
+        static FAILS: OnceLock<BoundedMap<String, (u32, Instant)>> = OnceLock::new();
+        FAILS.get_or_init(|| BoundedMap::new(MAX_TRACKED))
+    }
 
     pub fn blocked(user: &str) -> bool {
-        let mut g = FAILS.lock().unwrap_or_else(|e| e.into_inner());
-        let m = g.get_or_insert_with(HashMap::new);
-        match m.get(&user.to_lowercase()) {
-            Some((n, at)) if at.elapsed() < LOCKOUT => *n >= MAX_FAILURES,
+        let key = user.to_lowercase();
+        let state = fails().with_existing(&key, |(n, at)| (*n, at.elapsed()));
+        match state {
+            Some((n, age)) if age < LOCKOUT => n >= MAX_FAILURES,
             Some(_) => {
-                m.remove(&user.to_lowercase());
+                fails().remove(&key);
                 false
             }
             None => false,
@@ -415,25 +420,22 @@ mod login_throttle {
     }
 
     pub fn record_failure(user: &str) {
-        let mut g = FAILS.lock().unwrap_or_else(|e| e.into_inner());
-        let m = g.get_or_insert_with(HashMap::new);
-        if m.len() >= MAX_TRACKED {
-            m.retain(|_, (_, at)| at.elapsed() < LOCKOUT);
-        }
-        let e = m.entry(user.to_lowercase()).or_insert((0, Instant::now()));
-        if e.1.elapsed() >= LOCKOUT {
-            *e = (0, Instant::now());
-        }
-        e.0 += 1;
-        // Every further failure extends the lockout.
-        e.1 = Instant::now();
+        fails().with(
+            &user.to_lowercase(),
+            || (0, Instant::now()),
+            |e| {
+                if e.1.elapsed() >= LOCKOUT {
+                    *e = (0, Instant::now());
+                }
+                e.0 += 1;
+                // Every further failure extends the lockout.
+                e.1 = Instant::now();
+            },
+        );
     }
 
     pub fn clear(user: &str) {
-        let mut g = FAILS.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(m) = g.as_mut() {
-            m.remove(&user.to_lowercase());
-        }
+        fails().remove(&user.to_lowercase());
     }
 
     #[cfg(test)]
@@ -476,10 +478,54 @@ async fn shared_throttle<T: Send + 'static>(
     }
 }
 
+fn login_limiter() -> &'static super::login_limit::LoginLimiter {
+    static L: std::sync::OnceLock<super::login_limit::LoginLimiter> = std::sync::OnceLock::new();
+    L.get_or_init(|| {
+        super::login_limit::LoginLimiter::new(super::login_limit::LoginLimits::from_env())
+    })
+}
+
+fn too_many(msg: &str, retry_after: String) -> axum::response::Response {
+    let mut r = err(StatusCode::TOO_MANY_REQUESTS, msg).into_response();
+    if let Ok(v) = retry_after.parse() {
+        r.headers_mut().insert(header::RETRY_AFTER, v);
+    }
+    r
+}
+
 pub async fn login_handler(
     State(auth): State<SharedAuth>,
     Json(req): Json<LoginRequest>,
 ) -> axum::response::Response {
+    login_handler_from(auth, None, req).await
+}
+
+/// Sign-in with the peer address of the client (the TCP peer; `X-Forwarded-For` is not
+/// trusted). The per-IP and global limiters reject with 429 before any hash or PAM work.
+pub async fn login_handler_from(
+    auth: SharedAuth,
+    peer: Option<std::net::IpAddr>,
+    req: LoginRequest,
+) -> axum::response::Response {
+    let admission = match login_limiter().admit(peer) {
+        Ok(a) => a,
+        Err(wait) => {
+            return too_many(
+                "Too many sign-in attempts. Try again later.",
+                super::login_limit::retry_after_header(wait),
+            );
+        }
+    };
+    let resp = login_throttled(auth, req).await;
+    let failed = matches!(
+        resp.status(),
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+    );
+    login_limiter().finish(admission, failed);
+    resp
+}
+
+async fn login_throttled(auth: SharedAuth, req: LoginRequest) -> axum::response::Response {
     let username = req.username.clone();
     let key = username.to_lowercase();
     let lockout = login_throttle::LOCKOUT.as_secs() as i64;
@@ -493,11 +539,10 @@ pub async fn login_handler(
         .unwrap_or(false)
     };
     if shared_blocked || login_throttle::blocked(&username) {
-        return err(
-            StatusCode::TOO_MANY_REQUESTS,
+        return too_many(
             "Too many failed sign-in attempts. Try again later.",
-        )
-        .into_response();
+            super::login_limit::lockout_retry_after(login_throttle::LOCKOUT),
+        );
     }
     let resp = login_inner(auth.clone(), req).await;
     match resp.status() {

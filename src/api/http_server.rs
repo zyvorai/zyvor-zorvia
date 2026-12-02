@@ -2068,12 +2068,16 @@ pub mod web {
             }
             let addr: std::net::SocketAddr = addr.parse()?;
             axum_server::bind_rustls(addr, rustls_config)
-                .serve(app.into_make_service())
+                .serve(app.into_make_service_with_connect_info::<std::net::SocketAddr>())
                 .await?;
         } else {
             log::info!("Starting HTTP server on {}", addr);
             let listener = tokio::net::TcpListener::bind(&addr).await?;
-            axum::serve(listener, app).await?;
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
+            .await?;
         }
 
         Ok(())
@@ -2085,11 +2089,16 @@ pub mod web {
 
     async fn auth_login(
         State(state): State<SharedState>,
+        exts: axum::http::Extensions,
         Json(body): Json<crate::api::auth::handlers::LoginRequest>,
     ) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
         let username = body.username.clone();
-        let response = crate::api::auth::login_handler(axum::extract::State(auth), Json(body))
+        // Absent when served without connect info (in-process tests).
+        let peer_ip = exts
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|p| p.0.ip());
+        let response = crate::api::auth::handlers::login_handler_from(auth, peer_ip, body)
             .await
             .into_response();
         let success = response.status().is_success();
@@ -2111,7 +2120,7 @@ pub mod web {
             resource_name: "login".to_string(),
             namespace,
             details: serde_json::Value::Null,
-            ip_address: String::new(),
+            ip_address: peer_ip.map(|i| i.to_string()).unwrap_or_default(),
             success,
             severity: crate::audit_trail::AuditSeverity::Medium,
         });
