@@ -4,13 +4,13 @@
 
 Approximate counts from the current tree (regenerate when stats matter):
 
-- **Lines of Code**: ~116,000 (`src/**/*.rs`)
-- **Top-level modules**: 62 `pub mod` entries in `src/lib.rs` (plus nested modules under handlers/API)
-- **Templates**: 43 named OS templates (including aliases)
-- **CLI Commands**: ~178 top-level `Commands` variants
+- **Lines of Code**: ~198,000 (`src/**/*.rs`)
+- **Top-level modules**: 85 `pub mod` entries in `src/lib.rs` (plus nested modules under handlers/API)
+- **Templates**: 38 named OS templates (including aliases)
+- **CLI Commands**: 35 top-level `Commands` variants (nested groups such as `vm`, `template`, `api`), about 213 subcommands under them
 - **Resource Profiles**: 8 built-in
 - **Deployment Blueprints**: 5 built-in
-- **Tests**: ~2,478 `#[test]` / `#[tokio::test]` attributes
+- **Tests**: ~3,275 `#[test]` / `#[tokio::test]` attributes
 - **Compiler Warnings**: 0 on `make ci` when green
 - **Feature flags**: default `web` (Axum SPA/API); `pam` exists but is a placeholder reject
 
@@ -37,7 +37,7 @@ src/
 ├── cli/                (command-line parsing with clap)
 ├── config/             (VM configuration types, builder, validator)
 ├── kube/               (Kubernetes client, CRD types, converter, expose)
-├── templates/          (43 OS templates)
+├── templates/          (38 OS templates)
 ├── tui/                (terminal UI with ratatui)
 ├── profiles/           (resource profile system)
 ├── blueprints/         (multi-VM deployment templates)
@@ -67,8 +67,8 @@ src/
 - [x] VM CRUD operations (create, list, get, delete, start, stop, restart)
 - [x] VM cloning, export, batch operations
 - [x] Interactive creation wizard
-- [x] Configuration validation (46 tests)
-- [x] 43 OS templates (Ubuntu, Fedora, CentOS Stream, Debian, RHEL, Windows, etc.)
+- [x] Configuration validation 
+- [x] 38 OS templates (Ubuntu, Fedora, CentOS Stream, Debian, RHEL, Windows, etc.)
 - [x] Builder pattern for VMConfig
 - [x] YAML/JSON output formatting
 
@@ -185,35 +185,35 @@ cargo build --features web
 cargo test
 
 # List templates
-cargo run -- templates
+cargo run -- template templates
 
 # Show template details
-cargo run -- template ubuntu
+cargo run -- template show ubuntu
 
 # Generate a VM manifest
-cargo run -- generate my-vm --template fedora --cpus 4 --memory 8Gi
+cargo run -- template generate my-vm --template fedora --cpus 4 --memory 8Gi
 
 # Validate a configuration
-cargo run -- validate examples/basic-vm.yaml
+cargo run -- template validate examples/basic-vm.yaml
 
 # Platform status (Cilium-style logo; needs a kubeconfig)
-cargo run -- status
-cargo run -- status my-vm
+cargo run -- vm status
+cargo run -- vm status my-vm
 
 # Create from template (dry-run)
-cargo run -- create test-vm --template ubuntu --dry-run
+cargo run -- vm create test-vm --template ubuntu --dry-run
 
 # List profiles
-cargo run -- profiles
+cargo run -- profile profiles
 
 # List blueprints
-cargo run -- blueprints
+cargo run -- blueprint blueprints
 
 # Launch TUI
-cargo run -- tui --interactive
+cargo run -- api tui --interactive
 
 # Serve API + SPA (local)
-cargo run --features web -- api-serve --host 127.0.0.1 --port 5151
+cargo run --features web -- api api-serve --host 127.0.0.1 --port 5151
 
 # Lab deploy
 ./scripts/deploy-remote.sh <host> sus --quick

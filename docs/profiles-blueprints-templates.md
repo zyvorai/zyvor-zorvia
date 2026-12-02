@@ -42,7 +42,7 @@ zorvia blueprint deploy lamp --prefix demo --dry-run
 zorvia blueprint deploy lamp --prefix demo --start
 ```
 
-**Templates** — 43 named keys (aliases included): Ubuntu, Fedora, CentOS Stream, Debian, RHEL, Alma, Rocky, OpenSUSE, Alpine, Arch, Oracle, FreeBSD, Flatcar, Talos, Windows.
+**Templates** — 38 named keys (aliases included): Ubuntu, Fedora, CentOS Stream, Debian, RHEL, Alma, openSUSE, Arch, Oracle, FreeBSD, Flatcar, Talos, Windows.
 
 ```bash
 zorvia template templates

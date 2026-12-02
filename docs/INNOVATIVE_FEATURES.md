@@ -447,7 +447,7 @@ Custom profile/blueprint CRUD and cost tooling already ship in the CLI (`zorvia 
 ## Documentation
 
 - [INNOVATIVE_FEATURES.md](INNOVATIVE_FEATURES.md) — this file
-- [OS_TEMPLATES.md](OS_TEMPLATES.md) — 43 named OS templates
+- [OS_TEMPLATES.md](OS_TEMPLATES.md) — 38 named OS templates
 - [DRIFT_GUARD.md](DRIFT_GUARD.md) / [CHANGE_PLANNER.md](CHANGE_PLANNER.md) / [GUEST_INSIGHT.md](GUEST_INSIGHT.md)
 - [THEME.md](THEME.md) — theme system
 - [WEB_CONSOLE.md](WEB_CONSOLE.md) — web UI and HTTP/WS API

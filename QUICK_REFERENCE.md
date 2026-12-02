@@ -234,18 +234,16 @@ zorvia api api-serve --tls --port 5151
 
 ---
 
-## OS Templates (43 named keys)
+## OS Templates (38 named keys)
 
 ### Linux
-- **Ubuntu**: 18.04, 20.04, 22.04, 24.04 (`ubuntu` → 22.04)
-- **Fedora**: 39, 40, 41 (`fedora` → 41)
-- **CentOS Stream**: 8, 9 (`centos` → stream-9)
-- **Debian**: 11, 12 (`debian` → 12)
+- **Ubuntu**: 22.04, 24.04, 26.04 (`ubuntu` → 26.04)
+- **Fedora**: 43, 44 (`fedora` → 44)
+- **CentOS Stream**: 9, 10 (`centos` → stream-10)
+- **Debian**: 12, 13 (`debian` → 13)
 - **RHEL**: 8, 9 (`rhel` → 9)
-- **AlmaLinux**: 8, 9 (`almalinux` → 9)
-- **Rocky**: 8, 9 (`rocky` → 9)
-- **OpenSUSE**: leap, tumbleweed (`opensuse` → leap)
-- **Alpine**: 3.19 (`alpine` → 3.19)
+- **AlmaLinux**: 9, 10 (`almalinux` → 10)
+- **openSUSE**: Leap 15.6, Leap 16.0, Tumbleweed (`opensuse` / `opensuse-leap` → Leap 16.0)
 - **Arch**: `arch`
 - **Oracle**: 8, 9 (`oracle` → 9)
 

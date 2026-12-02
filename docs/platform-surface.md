@@ -5,7 +5,7 @@ Advanced operator surfaces: security, cost, tenancy, backup and DR, HA, automati
 [Back to the README](../README.md) · [Docs index](README.md)
 
 The quickstart above is the everyday path. Underneath it, Zorvia's CLI
-carries roughly **178 subcommands** across operator-grade surfaces most teams
+carries roughly **250 commands** (35 top-level groups, about 213 subcommands) across operator-grade surfaces most teams
 grow into over time — security, cost, multi-tenancy, backup/DR, HA,
 automation, observability. Per [DEVELOPMENT.md](../DEVELOPMENT.md)'s own scope
 note, treat these as **advanced surfaces, not every-cluster guarantees**: the

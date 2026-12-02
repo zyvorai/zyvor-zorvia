@@ -9,8 +9,8 @@ Build Zorvia, deploy it with Helm, create a first VM and reach the web console.
 One binary, one Helm chart — bring your own KubeVirt cluster.
 
 ```bash
-git clone https://github.com/zyvorai/zorvia.git
-cd zorvia
+git clone https://github.com/zyvorai/zyvor-zorvia.git
+cd zyvor-zorvia
 cargo install --path . --features web   # `web` is the default feature
 # or: cargo build --release --features web → target/release/zorvia
 ```

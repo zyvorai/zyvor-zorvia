@@ -9,7 +9,7 @@ Start here: root [README.md](../README.md) (hero, gallery, quick start) · live 
 | [getting-started.md](getting-started.md) | Install, Helm, first VM, ports, health/login/audit examples |
 | [whats-inside.md](whats-inside.md) | Why Zorvia and every capability, grouped by job |
 | [console-and-api.md](console-and-api.md) | Web console routes, WebSocket endpoints, Fabric HTTP API |
-| [profiles-blueprints-templates.md](profiles-blueprints-templates.md) | 8 profiles, 5 blueprints, 43 templates |
+| [profiles-blueprints-templates.md](profiles-blueprints-templates.md) | 8 profiles, 5 blueprints, 38 templates |
 | [day-2-ops.md](day-2-ops.md) | The everyday CLI loop |
 | [operator-toolkit.md](operator-toolkit.md) | Drift, change plans, guest insight, golden images, Terraform, placement |
 | [platform-surface.md](platform-surface.md) | Security, cost, tenancy, backup/DR, HA, automation, observability |
@@ -63,7 +63,7 @@ Start here: root [README.md](../README.md) (hero, gallery, quick start) · live 
 | [FEATURE_MATURITY.md](FEATURE_MATURITY.md) | GA / Beta / Experimental / Model-only (`GET /api/v1/features`) |
 | [PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md) | Enterprise plan APIs (S3, Transiva, DR, GPU, fleet) |
 | [UPGRADE.md](UPGRADE.md) | 0.7.4 → 0.8.0 and 0.3.2 → 0.3.3+ operator notes |
-| [OS_TEMPLATES.md](OS_TEMPLATES.md) | 43 OS templates |
+| [OS_TEMPLATES.md](OS_TEMPLATES.md) | 38 OS templates |
 | [INNOVATIVE_FEATURES.md](INNOVATIVE_FEATURES.md) | Profiles, blueprints, health, recommendations |
 | [THEME.md](THEME.md) | CLI/TUI theme |
 

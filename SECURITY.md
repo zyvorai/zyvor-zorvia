@@ -24,7 +24,7 @@ We take the security of Zorvia seriously. If you have discovered a security vuln
 Instead, please report them via one of the following methods:
 
 1. **GitHub Security Advisories** (Preferred)
-   - Go to the [Security tab](https://github.com/zyvorai/zorvia/security/advisories)
+   - Go to the [Security tab](https://github.com/zyvorai/zyvor-zorvia/security/advisories)
    - Click "Report a vulnerability"
    - Fill in the details
 
@@ -93,6 +93,11 @@ When deploying Zorvia:
 - **Brute force.** 8 failed sign-ins for a username lock it for 15 minutes (in-memory,
   per process, plus a shared counter in PostgreSQL when it is configured, so several replicas lock together; see [docs/POSTGRES.md](docs/POSTGRES.md)). A wrong TOTP code counts as a failure. This also means someone who
   knows a username can lock that account out for 15 minutes.
+- **Global rate limit.** Other `/api/*` requests share one per-process bucket (`zorvia api api-serve --rate-limit`,
+  requests per minute; the config default is 1200). Over the limit the API answers `429 RATE_LIMITED` with a
+  `Retry-After` header. Sign-in (`POST /api/v1/auth/login`), health, `readyz`, metrics and the SPA assets are exempt from
+  that bucket, so a busy client cannot stop others from signing in. A locked-out username gets a `429` from sign-in
+  until the 15 minutes end.
 - **JWT secret.** `ZORVIA_JWT_SECRET` must be at least 32 bytes outside lab mode; a
   shorter value is ignored and an ephemeral secret is used (tokens reset on restart).
 - **OIDC.** The flow is bound to the starting browser by an HttpOnly `SameSite=Lax`

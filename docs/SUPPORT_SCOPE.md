@@ -66,7 +66,7 @@ Experimental features ([FEATURE_MATURITY.md](FEATURE_MATURITY.md)) are outside s
 
 - Fixes and security updates are provided for the **latest Zorvia minor release and the one before it**. Older releases get upgrade guidance only.
 - Support applies to Zorvia running against a **supported Kubernetes and KubeVirt version pair** listed in the release notes for that Zorvia version. Unlisted combinations receive best-effort guidance.
-- Security advisories are published through [GitHub Security Advisories](https://github.com/zyvorai/zorvia/security/advisories) ([SECURITY.md](../SECURITY.md)).
+- Security advisories are published through [GitHub Security Advisories](https://github.com/zyvorai/zyvor-zorvia/security/advisories) ([SECURITY.md](../SECURITY.md)).
 
 ## Customer responsibilities
 
