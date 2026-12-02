@@ -2,18 +2,16 @@
 
 ## Supported Versions
 
-We release patches for security vulnerabilities for the following versions:
+We release patches for security vulnerabilities for the following versions
+(the current release is **0.8.0**):
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.3.x   | :white_check_mark: |
-| 0.2.x   | :x:                |
-| 0.1.x   | :x:                |
+| Version | Supported                         |
+| ------- | --------------------------------- |
+| 0.8.x   | :white_check_mark:                |
+| 0.7.x   | :warning: security fixes only     |
+| 0.6.x and older | :x:                       |
 
-**0.3.3** hardens authentication and authorization (server-side RBAC, scoped API
-tokens, JWT revocation, optional secure OIDC (`ZORVIA_OIDC_ENABLED=1`), lab
-credential guards, webhook SSRF hardening). Upgrade from 0.3.2 as soon as
-practical.
+See [docs/UPGRADE.md](docs/UPGRADE.md) for upgrade notes between releases.
 
 ## Reporting a Vulnerability
 
