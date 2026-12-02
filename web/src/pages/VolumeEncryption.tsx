@@ -143,7 +143,7 @@ export default function VolumeEncryption() {
             Key provider <ExperimentalBadge />
           </div>
           {loading ? (
-            <p className="text-sm text-[var(--zf-muted)]">Loading…</p>
+            <p role="status" className="text-sm text-[var(--zf-muted)]">Loading encryption status…</p>
           ) : status ? (
             <div className="flex items-center gap-3 text-sm">
               <StatusBadge status={status.ready ? 'healthy' : 'failed'} label={status.ready ? 'Ready' : 'No key provider'} />

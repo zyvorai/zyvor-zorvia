@@ -113,6 +113,8 @@ export function formatHttpErrorBody(status: number, statusText: string, text: st
   return `Request failed (${statusLabel}): ${raw}`
 }
 
+const UNKNOWN_ERROR = 'Unknown error. Try again, and check the daemon logs if it keeps happening.'
+
 /** Format any thrown value for toasts and banners. */
 export function formatUserError(e: unknown): string {
   if (e instanceof Error) {
@@ -121,9 +123,9 @@ export function formatUserError(e: unknown): string {
     if (m?.[1] && msg.replace(ERROR_CODE_RE, '').trim().length < 8) {
       return friendlyErrorCode(m[1])
     }
-    return msg || 'Unknown error'
+    return msg || UNKNOWN_ERROR
   }
-  return sanitizeErrorText(String(e)) || 'Unknown error'
+  return sanitizeErrorText(String(e)) || UNKNOWN_ERROR
 }
 
 export type ParsedApiError = {

@@ -153,7 +153,7 @@ export default function DrPairs() {
                 Replication pairs <ExperimentalBadge />
               </div>
               {loading ? (
-                <p className="text-sm text-[var(--zf-muted)]">Loading…</p>
+                <p role="status" className="text-sm text-[var(--zf-muted)]">Loading DR pairs…</p>
               ) : (
                 <DrPairsTable pairs={pairs} canAdmin={canAdmin} onFailover={openFailover} onDelete={setRemoving} />
               )}
