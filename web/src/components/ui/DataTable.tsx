@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { MouseEvent, ReactNode, useMemo, useState } from 'react'
-import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
+import { ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { SkeletonTable } from '../Skeleton'
+import TableSearch from '../TableSearch'
+import { filterRows, pageSlice } from '../../utils/listView'
 
 export interface DataTableColumn<T> {
   /** Unique key for the column; also used as the React key for cells. */
@@ -45,6 +47,15 @@ interface DataTableProps<T> {
   /** Renders the default bg/border/rounded-corner wrapper. Set false when embedding inside a caller-owned card (e.g. one with its own header). Default true. */
   bordered?: boolean
   className?: string
+  /**
+   * Adds a search box above the table that filters rows by these fields. Use on any list that can
+   * grow; leave unset for small fixed tables.
+   */
+  filterText?: (row: T) => Array<string | undefined | null>
+  /** Placeholder for the search box. */
+  filterPlaceholder?: string
+  /** Rows per page once the list exceeds it (default 25). Paging happens after filter and sort. */
+  pageSize?: number
 }
 
 type SortDirection = 'asc' | 'desc'
@@ -65,24 +76,33 @@ export function DataTable<T>({
   stickyHeader = false,
   bordered = true,
   className = '',
+  filterText,
+  filterPlaceholder = 'Filter…',
+  pageSize = 25,
 }: DataTableProps<T>) {
   const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(null)
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(0)
   const selectable = selectedKeys !== undefined && onToggleRow !== undefined
 
+  const filteredRows = useMemo(() => filterRows(rows, query, filterText), [rows, query, filterText])
+
   const sortedRows = useMemo(() => {
-    if (!sort) return rows
+    if (!sort) return filteredRows
     const column = columns.find((c) => c.key === sort.key)
-    if (!column?.sortValue) return rows
+    if (!column?.sortValue) return filteredRows
     const { sortValue } = column
     const sign = sort.direction === 'asc' ? 1 : -1
-    return [...rows].sort((a, b) => {
+    return [...filteredRows].sort((a, b) => {
       const av = sortValue(a)
       const bv = sortValue(b)
       if (av < bv) return -1 * sign
       if (av > bv) return 1 * sign
       return 0
     })
-  }, [rows, sort, columns])
+  }, [filteredRows, sort, columns])
+
+  const view = useMemo(() => pageSlice(sortedRows, page, pageSize), [sortedRows, page, pageSize])
 
   const toggleSort = (key: string) => {
     setSort((prev) => {
@@ -108,6 +128,20 @@ export function DataTable<T>({
 
   return (
     <div className={bordered ? `table-wrap ${className}` : `table-embedded ${className}`}>
+      {filterText ? (
+        <div className="px-4 py-3 border-b border-[var(--zf-hairline)]">
+          <TableSearch
+            value={query}
+            onChange={(v) => {
+              setQuery(v)
+              setPage(0)
+            }}
+            placeholder={filterPlaceholder}
+            resultCount={filteredRows.length}
+            totalCount={rows.length}
+          />
+        </div>
+      ) : null}
       <table>
         <thead>
           <tr className={stickyHeader ? 'zf-table-header-row' : ''}>
@@ -158,7 +192,7 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {sortedRows.map((row) => {
+          {view.items.map((row) => {
             const key = getRowKey(row)
             const selected = selectable && selectedKeys!.has(key)
             return (
@@ -202,6 +236,47 @@ export function DataTable<T>({
           })}
         </tbody>
       </table>
+      {filterText && filteredRows.length === 0 ? (
+        <div className="px-4 py-8 text-center text-sm text-[var(--zf-muted)]" role="status">
+          Nothing matches “{query.trim()}”.{' '}
+          <button type="button" className="underline" onClick={() => setQuery('')}>
+            Clear filter
+          </button>
+        </div>
+      ) : null}
+      {view.pageCount > 1 ? (
+        <nav
+          className="flex items-center justify-between gap-3 px-4 py-3 border-t border-[var(--zf-hairline)] text-xs text-[var(--zf-muted)]"
+          aria-label="Table pages"
+        >
+          <span>
+            Showing {view.from}–{view.to} of {view.total}
+          </span>
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              className="zf-btn zf-btn-ghost zf-btn-sm"
+              disabled={view.page === 0}
+              onClick={() => setPage(view.page - 1)}
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span aria-live="polite">
+              {view.page + 1} / {view.pageCount}
+            </span>
+            <button
+              type="button"
+              className="zf-btn zf-btn-ghost zf-btn-sm"
+              disabled={view.page >= view.pageCount - 1}
+              onClick={() => setPage(view.page + 1)}
+              aria-label="Next page"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </span>
+        </nav>
+      ) : null}
     </div>
   )
 }

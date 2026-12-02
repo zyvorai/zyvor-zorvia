@@ -168,6 +168,8 @@ export default function Webhooks() {
 
           <div className="bg-[var(--zf-surface)] rounded-xl border border-[var(--zf-hairline)] overflow-hidden">
             <DataTable
+              filterText={(w) => [w.name, w.url]}
+              filterPlaceholder="Filter webhooks…"
               columns={[
                 { key: 'name', header: 'Name', className: 'px-5', render: (w) => <span className="font-medium text-[var(--zf-ink)]">{w.name}</span> },
                 {
@@ -213,6 +215,7 @@ export default function Webhooks() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel ?? 'Delete'}
           variant={confirmState.variant ?? 'danger'}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />

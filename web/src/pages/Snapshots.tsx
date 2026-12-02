@@ -17,7 +17,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import RelativeTime from '../components/RelativeTime'
-import { PageHeader, DataTable, type DataTableColumn } from '../components/ui'
+import { PageHeader, EmptyState, DataTable, type DataTableColumn } from '../components/ui'
 import { buildSnapshotChain, type SnapshotNode } from '../utils/snapshotChain'
 
 export default function Snapshots() {
@@ -51,9 +51,11 @@ export default function Snapshots() {
   }, [vmName])
 
   const handleDelete = async (id: string) => {
-    if (!await confirm('Delete Snapshot', 'Are you sure you want to delete this snapshot?')) return
+    const snap = snapshots.find((s) => s.id === id)
+    if (!await confirm('Delete Snapshot', `Delete snapshot "${snap?.name ?? id}" of ${vmName}? Reverting to it will no longer be possible.`, { variant: 'danger', confirmLabel: 'Delete' })) return
     try {
       await deleteSnapshot(vmName, id)
+      toast.success('Snapshot deleted')
       await loadSnapshots()
     } catch (error) {
       toastFailure(toast, 'Failed to delete snapshot', error)
@@ -74,6 +76,8 @@ export default function Snapshots() {
     {
       key: 'name',
       header: 'Name',
+      sortable: true,
+      sortValue: (snap) => snap.name,
       render: (snap) => (
         <div className="flex items-center gap-2">
           <Camera className="w-4 h-4 text-[var(--zf-link)]" />
@@ -86,11 +90,13 @@ export default function Snapshots() {
         </div>
       ),
     },
-    { key: 'type', header: 'Type', render: (snap) => <span className="text-sm text-[var(--zf-muted)]">{snap.snapshot_type}</span> },
+    { key: 'type', header: 'Type', sortable: true, sortValue: (snap) => snap.snapshot_type, render: (snap) => <span className="text-sm text-[var(--zf-muted)]">{snap.snapshot_type}</span> },
     { key: 'description', header: 'Description', render: (snap) => <span className="text-sm text-[var(--zf-muted)]">{snap.description || '-'}</span> },
     {
       key: 'created',
       header: 'Created',
+      sortable: true,
+      sortValue: (snap) => (snap.created ? Date.parse(snap.created) || 0 : 0),
       render: (snap) => (
         <span className="text-sm text-[var(--zf-muted)]">
           <RelativeTime date={snap.created} />
@@ -102,10 +108,10 @@ export default function Snapshots() {
       header: 'Actions',
       render: (snap) => (
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void handleRevert(snap.id)} className="p-2 hover:bg-[var(--zf-hover-tint)] rounded transition" title="Revert to snapshot">
+          <button type="button" onClick={() => void handleRevert(snap.id)} className="p-2 hover:bg-[var(--zf-hover-tint)] rounded transition" title="Revert to snapshot" aria-label={`Revert to snapshot ${snap.name}`}>
             <RotateCcw className="w-4 h-4 text-[var(--zf-warning)]" />
           </button>
-          <button type="button" onClick={() => void handleDelete(snap.id)} className="p-2 hover:bg-[var(--zf-hover-tint)] rounded transition" title="Delete snapshot">
+          <button type="button" onClick={() => void handleDelete(snap.id)} className="p-2 hover:bg-[var(--zf-hover-tint)] rounded transition" title="Delete snapshot" aria-label={`Delete snapshot ${snap.name}`}>
             <Trash2 className="w-4 h-4 text-[var(--zf-danger)]" />
           </button>
         </div>
@@ -198,10 +204,21 @@ export default function Snapshots() {
             columns={snapshotColumns}
             rows={snapshots}
             getRowKey={(snap) => snap.id}
+            filterText={(snap) => [snap.name, snap.description, snap.snapshot_type]}
+            filterPlaceholder="Filter snapshots…"
             loading={loading}
             bordered={false}
             emptyState={
-              <div className="p-8 text-center text-[var(--zf-muted)]">No snapshots found for this VM.</div>
+              <EmptyState
+                icon={<Camera className="w-8 h-8" />}
+                title={`No snapshots for ${vmName} yet`}
+                description="A snapshot captures the VM's disk state so you can revert to it later."
+                action={
+                  <button type="button" className="zf-btn zf-btn-primary zf-btn-sm" onClick={() => setShowCreateDialog(true)}>
+                    Create snapshot
+                  </button>
+                }
+              />
             }
           />
         </div>
@@ -213,6 +230,7 @@ export default function Snapshots() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel ?? 'Delete'}
           variant={confirmState.variant ?? 'danger'}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />

@@ -77,7 +77,7 @@ export default function AccessControl() {
   }
 
   const handleDelete = async (id: string, username: string) => {
-    if (!await confirm('Delete User', `Delete user "${username}"?`, { variant: 'danger', confirmLabel: 'Delete' })) return
+    if (!await confirm('Delete User', `Delete user "${username}"? They lose access immediately.`, { variant: 'danger', confirmLabel: 'Delete', requireText: username })) return
     try {
       await deleteUser(id)
       setUsers(prev => prev.filter(u => u.id !== id))
@@ -179,6 +179,8 @@ export default function AccessControl() {
 
       <div className="bg-[var(--zf-surface)] rounded-xl border border-[var(--zf-hairline)] overflow-hidden">
         <DataTable
+          filterText={(u) => [u.username, u.role]}
+          filterPlaceholder="Filter users…"
           columns={[
             {
               key: 'user',
@@ -204,8 +206,8 @@ export default function AccessControl() {
               key: 'status',
               header: 'Status',
               render: (user) => (
-                <button onClick={() => handleToggle(user.id, user.enabled)} disabled={togglingId === user.id} className="flex items-center gap-1.5 disabled:opacity-50" aria-label={`${user.enabled ? 'Disable' : 'Enable'} user ${user.username}`}>
-                  <div className={`relative w-8 h-4 rounded-full transition-colors ${user.enabled ? 'bg-[var(--zf-success)]' : 'bg-[var(--zf-hairline)]'}`} role="switch" aria-checked={user.enabled}><div className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-transform ${user.enabled ? 'translate-x-4' : 'translate-x-0.5'}`} /></div>
+                <button onClick={() => handleToggle(user.id, user.enabled)} disabled={togglingId === user.id} className="flex items-center gap-1.5 disabled:opacity-50" role="switch" aria-checked={user.enabled} aria-label={`User ${user.username} enabled`}>
+                  <div className={`relative w-8 h-4 rounded-full transition-colors ${user.enabled ? 'bg-[var(--zf-success)]' : 'bg-[var(--zf-hairline)]'}`}><div className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white transition-transform ${user.enabled ? 'translate-x-4' : 'translate-x-0.5'}`} /></div>
                   <span className={`text-xs ${user.enabled ? 'text-[var(--zf-success)]' : 'text-[var(--zf-muted)]'}`}>{user.enabled ? 'Active' : 'Disabled'}</span>
                 </button>
               ),
@@ -236,6 +238,7 @@ export default function AccessControl() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel ?? 'Delete'}
           variant={confirmState.variant ?? 'danger'}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />
