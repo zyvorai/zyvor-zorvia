@@ -62,7 +62,7 @@ Start here: root [README.md](../README.md) (hero, gallery, quick start) · live 
 | [OIDC_LAB.md](OIDC_LAB.md) | Lab IdP bake-off (Dex/Keycloak) |
 | [FEATURE_MATURITY.md](FEATURE_MATURITY.md) | GA / Beta / Experimental / Model-only (`GET /api/v1/features`) |
 | [PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md) | Enterprise plan APIs (S3, Transiva, DR, GPU, fleet) |
-| [UPGRADE.md](UPGRADE.md) | 0.7.4 → 0.8.0 and 0.3.2 → 0.3.3+ operator notes |
+| [UPGRADE.md](UPGRADE.md) | Backup and rollback, compatibility policy, 0.7.4 → 0.8.0 and 0.3.2 → 0.3.3+ operator notes |
 | [OS_TEMPLATES.md](OS_TEMPLATES.md) | 38 OS templates |
 | [INNOVATIVE_FEATURES.md](INNOVATIVE_FEATURES.md) | Profiles, blueprints, health, recommendations |
 | [THEME.md](THEME.md) | CLI/TUI theme |
