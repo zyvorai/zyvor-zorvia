@@ -4,6 +4,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
 import { login as apiLogin, getMe, UserInfo } from '../api/auth'
 import { getToken, setToken, clearToken } from '../api/client'
+import { errorStatus, retryWithBackoff } from '../utils/retry'
 
 interface AuthContextType {
   user: UserInfo | null
@@ -23,11 +24,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (token) {
-      getMe()
+      // Only a 401/403 means the session is invalid. 429/5xx/network errors are
+      // transient: back off, and never discard the token because of them.
+      retryWithBackoff(() => getMe(), { attempts: 3 })
         .then(setUser)
-        .catch(() => {
-          clearToken()
-          setTokenState(null)
+        .catch((err) => {
+          const status = errorStatus(err)
+          if (status === 401 || status === 403) {
+            clearToken()
+            setTokenState(null)
+          }
           setUser(null)
         })
         .finally(() => setLoading(false))

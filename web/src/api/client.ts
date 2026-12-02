@@ -35,9 +35,19 @@ export function clearToken(): void {
   }
 }
 
+/** Error for a non-2xx API response; `status` lets callers tell 404/429/5xx apart. */
+export class ApiError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 async function throwApiError(res: Response): Promise<never> {
   const body = await res.text().catch(() => '')
-  throw new Error(formatHttpErrorBody(res.status, res.statusText, body))
+  throw new ApiError(res.status, formatHttpErrorBody(res.status, res.statusText, body))
 }
 
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

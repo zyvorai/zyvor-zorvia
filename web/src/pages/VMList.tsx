@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useEffect, useState, useMemo, useCallback } from 'react'
+import { retryWithBackoff } from '../utils/retry'
 import { Link, useNavigate } from 'react-router'
 import { listVMs, startVM, stopVM, deleteVM, VM } from '../api/vm'
 import { createBackup } from '../api/backup'
@@ -75,7 +76,7 @@ export default function VMList() {
 
   const loadVMs = async () => {
     try {
-      const data = await listVMs()
+      const data = await retryWithBackoff(() => listVMs(), { attempts: 3 })
       setVMs(data)
       setLoadError(null)
       setRefreshError(null)

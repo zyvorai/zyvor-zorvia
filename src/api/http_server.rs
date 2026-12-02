@@ -293,14 +293,39 @@ pub mod web {
             let window_start = self.window_start.load(Ordering::Relaxed);
 
             // Reset window if expired
-            if now - window_start >= self.window_secs {
+            if now.saturating_sub(window_start) >= self.window_secs {
                 self.window_start.store(now, Ordering::Relaxed);
                 self.count.store(1, Ordering::Relaxed);
                 return true;
             }
 
-            let count = self.count.fetch_add(1, Ordering::Relaxed);
-            count < self.max_requests
+            // Rejected requests are not counted, so a client hammering a limited
+            // endpoint cannot push the counter further past the cap.
+            let mut c = self.count.load(Ordering::Relaxed);
+            loop {
+                if c >= self.max_requests {
+                    return false;
+                }
+                match self.count.compare_exchange_weak(
+                    c,
+                    c + 1,
+                    Ordering::Relaxed,
+                    Ordering::Relaxed,
+                ) {
+                    Ok(_) => return true,
+                    Err(cur) => c = cur,
+                }
+            }
+        }
+
+        /// Seconds until the current window ends (for `Retry-After`).
+        fn retry_after_secs(&self) -> u64 {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs();
+            let start = self.window_start.load(Ordering::Relaxed);
+            (start + self.window_secs).saturating_sub(now).max(1)
         }
     }
 
@@ -572,6 +597,34 @@ pub mod web {
     }
 
     #[cfg(test)]
+    mod rate_limiter_tests {
+        use super::RateLimiterState;
+        use std::sync::atomic::Ordering;
+
+        #[test]
+        fn caps_at_max_and_rejections_do_not_inflate_the_count() {
+            let l = RateLimiterState::new(3, 60);
+            assert!(l.check_rate_limit());
+            assert!(l.check_rate_limit());
+            assert!(l.check_rate_limit());
+            for _ in 0..50 {
+                assert!(!l.check_rate_limit());
+            }
+            assert_eq!(l.count.load(Ordering::Relaxed), 3);
+            assert!((1..=60).contains(&l.retry_after_secs()));
+        }
+
+        #[test]
+        fn a_new_window_admits_requests_again() {
+            let l = RateLimiterState::new(1, 60);
+            assert!(l.check_rate_limit());
+            assert!(!l.check_rate_limit());
+            l.window_start.store(0, Ordering::Relaxed);
+            assert!(l.check_rate_limit());
+        }
+    }
+
+    #[cfg(test)]
     mod vm_action_error_tests {
         use super::{vm_action_error, StatusCode};
         use crate::utils::ZorviaError;
@@ -628,15 +681,24 @@ pub mod web {
             || path == "/api/health"
             || path == "/api/readyz"
             || path == "/api/metrics"
+            // Sign-in has its own per-username failed-login throttle. The global
+            // bucket is shared by every client, so one runaway page must not be
+            // able to lock everybody else out of signing in.
+            || path == "/api/v1/auth/login"
         {
             return next.run(request).await.into_response();
         }
 
         let s = state.read().await;
         if !s.rate_limiter.check_rate_limit() {
+            let retry_after = s.rate_limiter.retry_after_secs();
             let (status, json) =
                 err_json(429, "RATE_LIMITED", "Too many requests. Please slow down.");
-            return (status, json).into_response();
+            let mut resp = (status, json).into_response();
+            if let Ok(v) = retry_after.to_string().parse() {
+                resp.headers_mut().insert(header::RETRY_AFTER, v);
+            }
+            return resp;
         }
         drop(s);
         next.run(request).await.into_response()
