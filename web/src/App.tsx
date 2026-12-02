@@ -13,6 +13,7 @@ import PageSkeleton from './components/PageSkeleton'
 import { PageErrorBoundary } from './components/ErrorBoundary'
 import ConsoleLayout from './components/ConsoleLayout'
 import SignIn from './pages/SignIn'
+import ChangePassword from './pages/ChangePassword'
 import NotFound from './pages/NotFound'
 import Home from './pages/marketing/Home'
 import Product from './pages/marketing/Product'
@@ -71,7 +72,7 @@ const Autoscaler = lazy(() => import('./pages/Autoscaler'))
 const Certificates = lazy(() => import('./pages/Certificates'))
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated, loading } = useAuth()
+  const { isAuthenticated, loading, user } = useAuth()
 
   if (loading) {
     return (
@@ -86,6 +87,11 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (!isAuthenticated) {
     return <Navigate to="/sign-in" replace />
+  }
+
+  // The generated bootstrap password must be replaced first; the API refuses everything else.
+  if (user?.must_change_password) {
+    return <ChangePassword />
   }
 
   return <>{children}</>

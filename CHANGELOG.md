@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - VM manifest lint (Beta): `zorvia change lint FILE...`, `POST /api/v1/vm-lint` and `GET /api/v1/vm-lint/rules`. An offline rule engine (13 rules, stable IDs ZL001-ZL013) flags live-migration blockers (bridge binding on the pod network, explicit ports 49152/49153, host devices, host-passthrough, dedicated CPUs), ephemeral disks, missing memory/evictionStrategy, dangling disk/volume/network references, deprecated `spec.running` and credentials in inline cloud-init (located, never echoed), and reports why a node drain would stop the VM. `--fail-on` gates CI. Unit-tested incl. hostile input; no cluster access. See docs/VM_LINT.md and docs/RESEARCH-VM-PLATFORM-2026.md.
 
+### Security
+- The generated bootstrap admin password must be changed at first sign-in. When `ZORVIA_ADMIN_PASSWORD` is unset on a fresh database, the generated admin is flagged `must_change_password` (new `users` column, added to SQLite with `ALTER TABLE` and to PostgreSQL with `ADD COLUMN IF NOT EXISTS`; existing accounts are not flagged). The flag is returned by `POST /v1/auth/login` and `GET /v1/auth/me`; while it is set, `auth_middleware` (and the `/ws/*` authorisation) answers every request except `POST /v1/auth/password`, `POST /v1/auth/logout` and `GET /v1/auth/me` with `403 PASSWORD_CHANGE_REQUIRED`, and a successful password change clears it. A password from `ZORVIA_ADMIN_PASSWORD` (or the lab default) is never flagged. The web console shows a change-password page while the flag is set.
+
 ### Changed
 - The Gateway API front door is now Setura instead of Envoy Gateway: chart `httpRoute.gateway.className` defaults to `setura`, `remote-deploy.sh --bootstrap` installs Setura (`setura gateway install`) and the `setura` GatewayClass, and the chart README documents it. Envoy used as a workload inside example VMs and blueprints is unchanged.
 
@@ -37,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 - SECURITY.md: the supported-versions table now lists 0.8.x (supported) and 0.7.x (security fixes only; proposed window, to be confirmed by the maintainers) instead of 0.3.x and the stale 0.3.3 upgrade note is dropped.
-- SECURITY.md: the bootstrap admin password behaviour (no forced change at first sign-in) and the recommended post-install step are documented.
+- SECURITY.md: the bootstrap admin password behaviour (forced change for a generated password, none for a provided one) and the recommended post-install step are documented.
 - Docs aligned with the 0.8.0 source: `docs/FEATURE_MATURITY.md` (duplicate and stale rows removed, `saml` and `volume-encryption` rows corrected, a note on which rows are not in the `/api/v1/features` registry), `docs/SAML.md` (verification behind the `saml` cargo feature), `docs/UPGRADE.md` (0.7.4 to 0.8.0 notes), `docs/CLI_REMOTE.md` (pool, guest-token and image-upload commands), `docs/roadmap.md`, the docs index and the README. Version strings in `charts/zorvia/values-production.yaml`, `values-openshift.yaml` comment and `docs/social/README.md` now say 0.8.0.
 
 ## [0.8.0] - 2026-11-22

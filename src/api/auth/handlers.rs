@@ -82,6 +82,30 @@ fn write_bootstrap_password(
     Ok(path)
 }
 
+/// Where the bootstrap admin's password comes from.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum BootstrapPassword {
+    /// Lab default or `ZORVIA_ADMIN_PASSWORD`: chosen by the operator, never forced to change.
+    Provided(String),
+    /// Empty database, nothing provided: generate one (and force a change at first login).
+    Generate,
+    /// The database already has users and nothing is provided.
+    Nothing,
+}
+
+pub(crate) fn bootstrap_password_source(
+    lab: bool,
+    env_password: Option<String>,
+    users_empty: bool,
+) -> BootstrapPassword {
+    match env_password {
+        Some(pw) => BootstrapPassword::Provided(pw),
+        None if lab => BootstrapPassword::Provided("Admin@321".to_string()),
+        None if users_empty => BootstrapPassword::Generate,
+        None => BootstrapPassword::Nothing,
+    }
+}
+
 pub struct AuthState {
     pub jwt: JwtConfig,
     pub db: UserDb,
@@ -96,6 +120,20 @@ pub struct AuthState {
 }
 
 impl AuthState {
+    /// An in-memory state for tests: nothing read from the environment.
+    #[cfg(test)]
+    pub(crate) fn for_test(db: UserDb) -> Self {
+        Self {
+            jwt: JwtConfig::new("test-secret-test-secret-test-secret-0123"),
+            db,
+            lab_api_key: None,
+            oidc: None,
+            oidc_groups: None,
+            oidc_pending: Mutex::new(HashMap::new()),
+            saml: None,
+        }
+    }
+
     pub fn from_env() -> anyhow::Result<Self> {
         // Key provider first: it protects the TOTP secrets in the database opened next.
         crate::keys::init_from_env()?;
@@ -119,37 +157,45 @@ impl AuthState {
         }
         let admin_user = std::env::var("ZORVIA_ADMIN_USER").unwrap_or_else(|_| "admin".to_string());
 
-        let admin_password = if lab_mode() {
-            std::env::var("ZORVIA_ADMIN_PASSWORD").unwrap_or_else(|_| "Admin@321".to_string())
-        } else if let Ok(pw) = std::env::var("ZORVIA_ADMIN_PASSWORD") {
-            pw
-        } else if db.count_users()? == 0 {
-            // First boot outside lab: generate a one-time password.
-            let generated = format!("Zv-{}", uuid::Uuid::new_v4());
-            // Not into the log (it is shipped and retained): a 0600 file next to the
-            // auth database, to be read once and deleted.
-            let dir = std::path::Path::new(&UserDb::env_path())
-                .parent()
-                .map(std::path::Path::to_path_buf)
-                .unwrap_or_else(|| std::path::PathBuf::from("."));
-            match write_bootstrap_password(&dir, &admin_user, &generated) {
-                Ok(path) => log::warn!(
-                    "ZORVIA_ADMIN_PASSWORD unset; generated a bootstrap password for '{}' and \
-                     wrote it to {} (mode 0600). Read it once, delete the file, then rotate it.",
-                    admin_user,
-                    path.display()
-                ),
-                Err(e) => log::warn!(
-                    "ZORVIA_ADMIN_PASSWORD unset; generated bootstrap password for '{}': {} \
-                     (could not write it to a file: {e}; shown once, store it and rotate)",
-                    admin_user,
-                    generated
-                ),
+        let source = bootstrap_password_source(
+            lab_mode(),
+            std::env::var("ZORVIA_ADMIN_PASSWORD").ok(),
+            db.count_users()? == 0,
+        );
+        // A generated password is temporary: the account is flagged `must_change_password`.
+        // A password the operator chose (or the lab default) is kept as is.
+        let generated_password = matches!(source, BootstrapPassword::Generate);
+        let admin_password = match source {
+            BootstrapPassword::Provided(pw) => pw,
+            BootstrapPassword::Generate => {
+                // First boot outside lab: generate a one-time password.
+                let generated = format!("Zv-{}", uuid::Uuid::new_v4());
+                // Not into the log (it is shipped and retained): a 0600 file next to the
+                // auth database, to be read once and deleted.
+                let dir = std::path::Path::new(&UserDb::env_path())
+                    .parent()
+                    .map(std::path::Path::to_path_buf)
+                    .unwrap_or_else(|| std::path::PathBuf::from("."));
+                match write_bootstrap_password(&dir, &admin_user, &generated) {
+                    Ok(path) => log::warn!(
+                        "ZORVIA_ADMIN_PASSWORD unset; generated a bootstrap password for '{}' and \
+                         wrote it to {} (mode 0600). Read it once, delete the file; the account \
+                         must change it at first sign-in.",
+                        admin_user,
+                        path.display()
+                    ),
+                    Err(e) => log::warn!(
+                        "ZORVIA_ADMIN_PASSWORD unset; generated bootstrap password for '{}': {} \
+                         (could not write it to a file: {e}; shown once, store it; the account \
+                         must change it at first sign-in)",
+                        admin_user,
+                        generated
+                    ),
+                }
+                generated
             }
-            generated
-        } else {
             // DB already seeded; password only needed for seed.
-            String::new()
+            BootstrapPassword::Nothing => String::new(),
         };
 
         let jwt = JwtConfig::from_env();
@@ -163,7 +209,7 @@ impl AuthState {
         )?;
 
         if !admin_password.is_empty() {
-            db.seed_admin(&admin_user, &admin_password)?;
+            db.seed_admin_flagged(&admin_user, &admin_password, generated_password)?;
         }
 
         let lab_api_key = match std::env::var("ZORVIA_API_KEY") {
@@ -205,6 +251,11 @@ impl AuthState {
     /// from "the user store could not be read" (`Err`), so an outage of the database is not
     /// reported to clients as a revoked session.
     pub fn validate_bearer_checked(&self, token: &str) -> anyhow::Result<Option<Claims>> {
+        Ok(self.validate_session(token)?.map(|(claims, _)| claims))
+    }
+
+    /// Validate a JWT and also report whether the account must change its password first.
+    fn validate_session(&self, token: &str) -> anyhow::Result<Option<(Claims, bool)>> {
         let Ok(claims) = self.jwt.validate(token) else {
             return Ok(None);
         };
@@ -214,7 +265,7 @@ impl AuthState {
             if claims.tv < self.db.pam_not_before(name)? {
                 return Ok(None);
             }
-            return Ok(Some(claims));
+            return Ok(Some((claims, false)));
         }
         let Some(user) = self.db.get_by_id(&claims.sub)? else {
             return Ok(None);
@@ -222,7 +273,7 @@ impl AuthState {
         if !user.enabled || user.token_version != claims.tv {
             return Ok(None);
         }
-        Ok(Some(claims))
+        Ok(Some((claims, user.must_change_password)))
     }
 
     pub fn lab_api_key_ok(&self, provided: &str) -> bool {
@@ -262,7 +313,7 @@ impl AuthState {
                 return CredentialCheck::StoreUnavailable;
             }
         }
-        let claims = match self.validate_bearer_checked(credential) {
+        let (claims, must_change) = match self.validate_session(credential) {
             Ok(Some(c)) => c,
             Ok(None) => return CredentialCheck::Invalid,
             Err(e) => {
@@ -271,6 +322,7 @@ impl AuthState {
             }
         };
         let mut id = AuthIdentity::from_jwt(claims.sub.clone(), claims.username, claims.role);
+        id.must_change_password = must_change;
         if !claims.sub.starts_with("pam:") && !matches!(id.role, Role::Admin) {
             // Fail closed: if the allow-list cannot be read, confine to nothing.
             id.namespaces = match self.db.get_namespaces(&claims.sub) {
@@ -307,6 +359,9 @@ pub struct LoginResponse {
     pub user_id: String,
     pub role: String,
     pub username: String,
+    /// `true` while the generated bootstrap password is still in place: every other
+    /// call is refused with 403 `PASSWORD_CHANGE_REQUIRED` until `POST /v1/auth/password`.
+    pub must_change_password: bool,
 }
 
 fn role_str(r: &Role) -> &'static str {
@@ -510,6 +565,7 @@ async fn login_inner(auth: SharedAuth, req: LoginRequest) -> axum::response::Res
                             user_id: user.id,
                             role: role_str(&user.role).into(),
                             username: user.username,
+                            must_change_password: user.must_change_password,
                         })
                         .into_response()
                     }
@@ -548,6 +604,7 @@ async fn login_inner(auth: SharedAuth, req: LoginRequest) -> axum::response::Res
                 user_id: uid,
                 role: "user".into(),
                 username: req.username,
+                must_change_password: false,
             })
             .into_response(),
             Err(_) => err(StatusCode::INTERNAL_SERVER_ERROR, "Token error").into_response(),
@@ -617,11 +674,12 @@ pub async fn me_handler(State(auth): State<SharedAuth>, headers: HeaderMap) -> i
     let Some(token) = bearer_token(&headers) else {
         return err(StatusCode::UNAUTHORIZED, "Missing bearer token").into_response();
     };
-    match auth.validate_bearer(&token) {
-        Some(c) => Json(serde_json::json!({
+    match auth.validate_session(&token).ok().flatten() {
+        Some((c, must_change)) => Json(serde_json::json!({
             "id": c.sub,
             "username": c.username,
             "role": role_str(&c.role),
+            "must_change_password": must_change,
         }))
         .into_response(),
         None => err(StatusCode::UNAUTHORIZED, "Invalid token").into_response(),
@@ -1477,6 +1535,74 @@ pub async fn logout_handler(
         None => auth.db.bump_token_version(&claims.sub).is_ok(),
     };
     Json(serde_json::json!({ "success": true, "sessions_revoked": revoked })).into_response()
+}
+
+#[cfg(test)]
+mod password_change_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_generated_password_is_flagged() {
+        use BootstrapPassword::*;
+        // Operator-chosen password: kept as is, even on an empty store.
+        assert_eq!(
+            bootstrap_password_source(false, Some("Mine-1".into()), true),
+            Provided("Mine-1".into())
+        );
+        // Lab default: known and intentional, not generated.
+        assert_eq!(
+            bootstrap_password_source(true, None, true),
+            Provided("Admin@321".into())
+        );
+        // Nothing provided on an empty store: generated.
+        assert_eq!(bootstrap_password_source(false, None, true), Generate);
+        // Already seeded: nothing to do.
+        assert_eq!(bootstrap_password_source(false, None, false), Nothing);
+    }
+
+    #[test]
+    fn the_flag_reaches_the_identity_and_clears_on_change() {
+        let db = UserDb::open(":memory:").unwrap();
+        let u = db
+            .seed_admin_flagged("admin", "Generated-Pass-1", true)
+            .unwrap()
+            .unwrap();
+        let auth = AuthState::for_test(db);
+        let token = auth.jwt.generate(&u.id, "admin", Role::Admin, 0).unwrap();
+        let CredentialCheck::Valid(id) = auth.check_credential(&token) else {
+            panic!("token should be valid");
+        };
+        assert!(id.must_change_password);
+        auth.db.update_password(&u.id, "Chosen-Pass-2").unwrap();
+        // The old session is revoked by the password change; a new one is unflagged.
+        assert!(matches!(
+            auth.check_credential(&token),
+            CredentialCheck::Invalid
+        ));
+        let token = auth.jwt.generate(&u.id, "admin", Role::Admin, 1).unwrap();
+        let CredentialCheck::Valid(id) = auth.check_credential(&token) else {
+            panic!("token should be valid");
+        };
+        assert!(!id.must_change_password);
+    }
+
+    #[test]
+    fn the_gate_allow_list_is_exactly_password_logout_and_me() {
+        for (m, p, ok) in [
+            ("POST", "/v1/auth/password", true),
+            ("POST", "/v1/auth/logout", true),
+            ("GET", "/v1/auth/me", true),
+            ("GET", "/v1/auth/password", false),
+            ("POST", "/v1/auth/me", false),
+            ("GET", "/v1/vms", false),
+            ("POST", "/v1/auth/totp/setup", false),
+            ("POST", "/v1/api-tokens", false),
+            ("POST", "/v1/users", false),
+            ("GET", "/v1/auth/password/../users", false),
+        ] {
+            assert_eq!(AuthIdentity::password_gate_allows(m, p), ok, "{m} {p}");
+        }
+    }
 }
 
 #[cfg(test)]

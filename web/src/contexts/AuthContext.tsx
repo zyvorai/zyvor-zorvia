@@ -54,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: response.user_id,
       username: response.username,
       role: response.role,
+      must_change_password: response.must_change_password === true,
     })
   }, [])
 

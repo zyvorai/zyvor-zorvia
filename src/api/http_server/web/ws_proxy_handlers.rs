@@ -142,6 +142,14 @@ pub(crate) fn authorize_permission(
         let (st, j) = err_json(401, "UNAUTHORIZED", "Missing or invalid token");
         return Err(Box::new((st, j).into_response()));
     };
+    if identity.must_change_password {
+        let (st, j) = err_json(
+            403,
+            "PASSWORD_CHANGE_REQUIRED",
+            "Change the generated bootstrap password first",
+        );
+        return Err(Box::new((st, j).into_response()));
+    }
     if !identity.has_permission(required) {
         let (st, j) = err_json(
             403,

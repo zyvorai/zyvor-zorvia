@@ -119,7 +119,7 @@ function PasswordHelp({ instance, open }: { instance: FabricInstanceInfo | null;
           The username is <span className="font-mono">admin</span>. The password is the value of{' '}
           <span className="font-mono">ZORVIA_ADMIN_PASSWORD</span>. If it was not set on a fresh database, a generated one was
           written to <span className="font-mono">bootstrap-admin-password</span> next to the auth database. Read it once, then
-          delete the file.
+          delete the file. A generated password has to be changed at first sign-in.
         </p>
       ) : (
         <>
