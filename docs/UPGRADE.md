@@ -1,5 +1,117 @@
 # Upgrade notes
 
+This page has three parts: [backup before you upgrade](#before-you-upgrade-back-up), [rolling back](#rolling-back), and the
+[compatibility and breaking-change policy](#compatibility-and-breaking-change-policy). Release-specific notes follow, newest first.
+
+Each rollback statement below was checked against the source (file names are given) unless it is marked **not verified**. No
+rollback has been rehearsed on a live cluster, and no older release binary was run against an upgraded database; see
+[SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), which lists upgrades between Zorvia versions as not covered.
+
+## Before you upgrade: back up
+
+Zorvia keeps state in these places. What you back up depends on which you use.
+
+| Store | Where | Back up with |
+|-------|-------|--------------|
+| Users, API tokens, session revocations, TOTP state | `ZORVIA_AUTH_DB` (SQLite, `/data/auth.db` in the chart), or PostgreSQL when `ZORVIA_DATABASE_URL` is set | copy the SQLite files, or `pg_dump` |
+| Operations queue | `ZORVIA_OPS_DB` (`/data/ops.db`), or PostgreSQL | same |
+| Audit trail | `ZORVIA_AUDIT_DB` (`/data/audit.db`), or PostgreSQL; optional JSONL sidecar (per replica) | same |
+| JSON state (schedules, warm pools, alerts, webhooks, migration history) | files under the data dir (`XDG_DATA_HOME=/data` in the chart), or PostgreSQL `state_docs` | same |
+| Commercial-offerings records | `ZORVIA_COMMERCIAL_DB` (default `<data dir>/zorvia/commercial.db`), always local SQLite, never PostgreSQL | copy (see below) |
+| Volume-encryption wrapped keys (Experimental) | Kubernetes Secrets `zorvia-dek-<vm>-<volume>` | `kubectl get secret -o yaml` (store the output as a secret) |
+
+PostgreSQL does not hold everything: with `ZORVIA_DATABASE_URL` set, `commercial.db` and the JSONL audit sidecar still live on the
+data volume ([POSTGRES.md](POSTGRES.md)). Back up both.
+
+Steps (single replica, SQLite on the chart's PersistentVolumeClaim `<release>-data`; the raw manifests use `zorvia-auth-data`):
+
+1. Record what is running: `helm list -n <ns>` (note the chart revision) and `kubectl -n <ns> get deploy -o wide` (note the image tag).
+2. Stop the writer so the files are consistent: `kubectl -n <ns> scale deploy/<release> --replicas=0`. The commercial database runs in
+   WAL mode, so copy every `*.db`, `*.db-wal` and `*.db-shm` file together, or take `sqlite3 commercial.db ".backup 'commercial.pre-upgrade.db'"`
+   ([COMMERCIAL_OFFERINGS.md](COMMERCIAL_OFFERINGS.md)).
+3. Copy the whole data volume off the cluster, for example with a throwaway pod that mounts the claim and streams a tar
+   (`kubectl exec ... -- tar -C /data -cf - . > zorvia-data-pre-upgrade.tar`), or with a CSI VolumeSnapshot of the claim.
+4. PostgreSQL: `pg_dump --format=custom` the Zorvia database (and keep the Secret holding the URL).
+5. Export the Helm values you deployed with: `helm get values <release> -n <ns> -o yaml > values-pre-upgrade.yaml`.
+6. Scale back up (`--replicas=1`, or your value) and upgrade.
+
+The commands above are the generic Kubernetes, SQLite and PostgreSQL ones; they were not run against a live Zorvia install for this page.
+
+## Rolling back
+
+### What is reversible
+
+| Item | Reversible by downgrading the binary or chart? |
+|------|-----------------------------------------------|
+| Container image / binary | Yes: deploy the older tag. |
+| Helm chart templates (Deployment, RBAC, Service, ...) | Yes: `helm rollback <release> <revision> -n <ns>`, or `helm upgrade --version <old> -f values-pre-upgrade.yaml`. |
+| Kubernetes objects created at runtime (VMs, snapshots, `zorvia-dek-*` Secrets, rescue Jobs) | No. They are not touched by Helm or by the binary version. Keep the Secrets: a downgrade must not delete wrapped keys. |
+| Schema of the auth, operations, audit and state stores (SQLite and PostgreSQL) | **No down-migrations exist.** The schema stays as the newer version left it. In the code reviewed, every change to these stores is additive (a new column with a default, or `CREATE TABLE IF NOT EXISTS`), and the older code's statements name their columns, so an older binary can run against the newer schema. See the `must_change_password` case below. |
+| Commercial database (`commercial.db`) | **Forward-only.** Migrations are append-only and recorded in `schema_migrations`; an older build that finds a higher version refuses to open the database (`src/commercial/store.rs`). Restore the pre-upgrade copy to roll back. |
+| Data written after the upgrade | Restoring a backup discards it. A downgrade without restoring keeps it, subject to the caveats here. |
+
+Check the commercial schema version before deciding: `sqlite3 commercial.db "SELECT MAX(version) FROM schema_migrations"`. If the older
+release's `MIGRATIONS` list (in `src/commercial/store.rs` at that tag) ends at a lower number, you must restore the backup.
+
+### Downgrade steps
+
+1. Scale to zero: `kubectl -n <ns> scale deploy/<release> --replicas=0`. With a ReadWriteOnce volume the chart uses the `Recreate`
+   strategy, so the old pod releases the claim before another mounts it.
+2. If you must restore data (the commercial database changed schema, or you want to discard post-upgrade writes), replace the files on
+   the volume from the backup taken above (and `pg_restore` for PostgreSQL). Restore all stores together, not one.
+3. Chart install: `helm rollback <release> <previous-revision> -n <ns>`; this reverts the image tag and the RBAC rules the new chart added. Or
+   `helm upgrade <release> charts/zorvia --version <old> -f values-pre-upgrade.yaml`. Raw manifests: apply the manifests from the older tag
+   (`kubectl apply` does not remove rules or objects the newer manifest added).
+4. Scale back up and check `GET /api/v1/health` and `GET /api/v1/features`.
+
+Do not `helm uninstall` as a way to roll back: the chart's PersistentVolumeClaim template (`charts/zorvia/templates/pvc.yaml`) carries no
+`helm.sh/resource-policy: keep` annotation, so uninstalling the release removes the claim, and with it every store on the volume, unless the
+storage class retains volumes.
+
+### Moving back from PostgreSQL to SQLite
+
+[POSTGRES.md](POSTGRES.md) says rollback is unsetting `ZORVIA_DATABASE_URL`. That returns the server to the old `auth.db`, which holds only what
+it held when you migrated. The code has an import from SQLite to PostgreSQL only (`UserDb::import_from_sqlite`) and no export, so users,
+tokens, password changes and revocations made while on PostgreSQL are not carried back.
+
+### The `must_change_password` column (users table)
+
+Added after 0.8.0: SQLite gets `ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0` (errors are ignored, so it is
+idempotent); PostgreSQL gets `ADD COLUMN IF NOT EXISTS ... BIGINT NOT NULL DEFAULT 0` at start under an advisory lock (`src/api/auth/user_db.rs`).
+Only a generated bootstrap admin on a fresh database is set to 1.
+
+On downgrade to a build without it (checked against the code just before the change, whose schema code is the same as the 0.8.0 tag):
+
+- **The column stays.** Nothing drops it, and the older code never mentions it: its `SELECT` lists name their columns, its `INSERT INTO users` names
+  columns and so takes the default 0, and no statement uses `SELECT *` on `users`. I ran those statement shapes in `sqlite3` against a table with the column
+  and they succeed. PostgreSQL follows from the same column lists and `DEFAULT 0` but was not run.
+- **The older build does not enforce the flag.** An admin still flagged would reach every endpoint without the forced change, and the login response no
+  longer carries the field.
+- **The older build does not clear it.** Its password-change statement does not set the column, so an admin who changes password on the older build
+  stays at 1 and, after you upgrade again, is asked to change the password once more. To clear it by hand after a deliberate change:
+  `UPDATE users SET must_change_password = 0 WHERE username = '<name>'`.
+- **Treat a generated bootstrap password as unchanged.** If you downgrade before the admin has changed it, change it yourself first.
+- Not verified: any release older than 0.8.0 (no 0.7.x schema comparison was made).
+
+Other schema additions already in the code are of the same kind (`users.enabled`, `token_version`, `namespaces`, `totp_*`, `api_tokens.namespaces`,
+`operations.interruptions`).
+
+## Compatibility and breaking-change policy
+
+Only what the repository already commits to is stated here. Anything beyond that is undecided and is not policy.
+
+- **Versioning.** [CHANGELOG.md](../CHANGELOG.md) states that the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and
+  follows Keep a Changelog. Releases are 0.x, and under SemVer 0.y.z anything may change at any time and the public API is not considered stable.
+  Practice so far: required operational changes in a minor release (for example the Kubernetes 1.33 minimum in 0.8.0) are listed in that release's section on this page.
+- **Feature maturity.** Each feature carries a level in [FEATURE_MATURITY.md](FEATURE_MATURITY.md) (also `GET /api/v1/features`): GA has an upgrade path;
+  Beta is operational with documented limits; Experimental has no production promise and sits behind `ZORVIA_EXPERIMENTAL=1`; Model only is not marketed as working.
+- **Security fixes** go to the releases listed in [SECURITY.md](../SECURITY.md); the 0.7.x window there is labelled proposed.
+- **Where changes are announced.** User-visible changes go in [CHANGELOG.md](../CHANGELOG.md) under `[Unreleased]` (Added, Changed, Fixed, Security, Dependencies, Documentation),
+  and operator action goes on this page.
+- **Database changes** have been additive, and there are no down-migrations (see above). The commercial database refuses a schema newer than the build.
+- **Not committed to anywhere in the repository**, so not promised here: API deprecation periods, a stability guarantee for `/api/v1` routes, notice before
+  removing a config or environment variable, CLI flag stability, chart `values.yaml` compatibility, or a supported downgrade path between releases.
+
 ## v0.7.4 -> v0.8.0
 
 Everything new in 0.8.0 is opt-in and Experimental except scheduled snapshots. Nothing changes for an install that sets neither
