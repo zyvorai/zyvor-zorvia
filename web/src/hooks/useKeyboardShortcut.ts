@@ -9,6 +9,8 @@ interface ShortcutOptions {
   meta?: boolean
   handler: (e: KeyboardEvent) => void
   enabled?: boolean
+  /** Leave the key alone (no preventDefault, no handler) while a text field has focus, so users can still type it. */
+  ignoreInInputs?: boolean
 }
 
 function isInputFocused(): boolean {
@@ -20,7 +22,7 @@ function isInputFocused(): boolean {
   return false
 }
 
-export function useKeyboardShortcut({ key, ctrl, meta, handler, enabled = true }: ShortcutOptions) {
+export function useKeyboardShortcut({ key, ctrl, meta, handler, enabled = true, ignoreInInputs = false }: ShortcutOptions) {
   useEffect(() => {
     if (!enabled) return
 
@@ -31,6 +33,7 @@ export function useKeyboardShortcut({ key, ctrl, meta, handler, enabled = true }
       if (wantCtrl && !e.ctrlKey && !e.metaKey) return
       if (wantMeta && !e.metaKey && !e.ctrlKey) return
       if (e.key.toLowerCase() !== key.toLowerCase()) return
+      if (ignoreInInputs && (isInputFocused() || e.altKey)) return
 
       e.preventDefault()
       handler(e)
@@ -38,7 +41,7 @@ export function useKeyboardShortcut({ key, ctrl, meta, handler, enabled = true }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [key, ctrl, meta, handler, enabled])
+  }, [key, ctrl, meta, handler, enabled, ignoreInInputs])
 }
 
 export { isInputFocused }

@@ -16,7 +16,8 @@ import { useSequenceShortcuts } from '../hooks/useSequenceShortcut'
 import { ZyvorLockup } from './ZyvorMark'
 import ThemeToggle from './ThemeToggle'
 import WhatsNew from './WhatsNew'
-import { useKeyboardShortcut, isInputFocused } from '../hooks/useKeyboardShortcut'
+import { GO_SHORTCUTS, focusPageFilter } from './navShortcuts'
+import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
 import { useRecordRecentPage } from '../hooks/useRecordRecentPage'
 
 const OPEN_DELAY_MS = 120
@@ -37,23 +38,27 @@ function ConsoleShortcuts({
 }) {
   const navigate = useNavigate()
   const shortcuts = useMemo(
-    () => [
-      { sequence: ['g', 'd'] as [string, string], handler: () => navigate('/app') },
-      { sequence: ['g', 'v'] as [string, string], handler: () => navigate('/app/vms') },
-      { sequence: ['g', 'c'] as [string, string], handler: () => navigate('/app/create') },
-      { sequence: ['g', 'f'] as [string, string], handler: () => navigate('/app/favorites') },
-      { sequence: ['g', 's'] as [string, string], handler: () => navigate('/app/snapshots') },
-      { sequence: ['g', 'w'] as [string, string], handler: () => navigate('/app/windows') },
-    ],
+    () =>
+      GO_SHORTCUTS.map((g) => ({
+        sequence: ['g', g.key] as [string, string],
+        handler: () => navigate(g.path),
+      })),
     [navigate],
   )
   useSequenceShortcuts(shortcuts)
 
   useKeyboardShortcut({
+    key: '/',
+    ignoreInInputs: true,
+    handler: () => {
+      focusPageFilter()
+    },
+  })
+
+  useKeyboardShortcut({
     key: '?',
-    handler: (e) => {
-      if (isInputFocused()) return
-      e.preventDefault()
+    ignoreInInputs: true,
+    handler: () => {
       if (helpOpen) onCloseHelp()
       else onOpenHelp('shortcuts')
     },
@@ -167,7 +172,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
       <header className="console-topbar" ref={navRef}>
         <button
           type="button"
-          className="console-icon-btn lg:hidden"
+          className="console-icon-btn console-menu-toggle"
           onClick={() => {
             setMobileNav((v) => !v)
             setOpenGroup(null)
@@ -263,14 +268,15 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
         <div className="console-nav-actions">
           <button
             type="button"
-            className="zf-btn zf-btn-ghost zf-btn-sm hidden sm:inline-flex"
+            className="zf-btn zf-btn-ghost zf-btn-sm console-search-btn"
+            aria-label="Search"
             onClick={() =>
               document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
             }
           >
             <Search className="w-3.5 h-3.5" />
-            Search
-            <kbd className="text-[10px] text-[var(--zf-muted)] ml-1">⌘K</kbd>
+            <span className="console-search-label">Search</span>
+            <kbd className="console-search-label text-[10px] text-[var(--zf-muted)] ml-1">⌘K</kbd>
           </button>
           <ConnectionStatus />
           <WhatsNew />
