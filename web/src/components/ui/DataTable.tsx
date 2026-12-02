@@ -122,7 +122,17 @@ export function DataTable<T>({
               </th>
             )}
             {columns.map((col) => (
-              <th key={col.key} className={col.className ?? ''}>
+              <th
+                key={col.key}
+                className={col.className ?? ''}
+                aria-sort={
+                  col.sortable
+                    ? sort?.key === col.key
+                      ? sort.direction === 'asc' ? 'ascending' : 'descending'
+                      : 'none'
+                    : undefined
+                }
+              >
                 {col.sortable ? (
                   <button
                     type="button"
@@ -156,6 +166,19 @@ export function DataTable<T>({
                 key={key}
                 onClick={(e) => onRowClick?.(row, e)}
                 onDoubleClick={(e) => onRowDoubleClick?.(row, e)}
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        // Only the row itself: keys inside buttons/inputs keep their own meaning.
+                        if (e.target !== e.currentTarget) return
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onRowClick(row, e as unknown as MouseEvent<HTMLTableRowElement>)
+                        }
+                      }
+                    : undefined
+                }
                 title={onRowDoubleClick ? 'Double-click to open details' : undefined}
                 className={`zf-table-row group ${selected ? 'selected' : ''} ${onRowClick || onRowDoubleClick ? 'cursor-pointer' : ''} ${rowClassName?.(row) ?? ''}`}
               >
@@ -165,6 +188,7 @@ export function DataTable<T>({
                       type="checkbox"
                       checked={selected}
                       onChange={() => onToggleRow!(key)}
+                      aria-label="Select row"
                     />
                   </td>
                 )}

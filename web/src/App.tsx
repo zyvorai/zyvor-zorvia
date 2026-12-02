@@ -77,8 +77,8 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--zf-canvas)]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-7 h-7 border-2 border-[var(--zf-ink)] border-t-transparent rounded-full animate-spin" />
+        <div className="flex flex-col items-center gap-3" role="status" aria-live="polite">
+          <div aria-hidden="true" className="w-7 h-7 border-2 border-[var(--zf-ink)] border-t-transparent rounded-full animate-spin" />
           <span className="text-sm font-medium text-[var(--zf-muted)] tracking-wide">Loading…</span>
         </div>
       </div>

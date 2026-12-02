@@ -313,6 +313,9 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
       onClick={close}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
         className="bg-[var(--zf-canvas)] rounded-xl border border-[var(--zf-hairline)] w-full max-w-xl max-h-[420px] overflow-hidden"
         style={{ boxShadow: 'var(--zf-shadow-elevated)' }}
         onClick={(e) => e.stopPropagation()}

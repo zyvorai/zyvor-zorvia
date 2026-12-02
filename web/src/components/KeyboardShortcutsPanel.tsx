@@ -81,6 +81,9 @@ export default function KeyboardShortcutsPanel() {
       onClick={() => setIsOpen(false)}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keyboard shortcuts"
         className="bg-[var(--zf-canvas)] rounded-xl shadow-2xl border border-[var(--zf-hairline)] w-full max-w-lg overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >

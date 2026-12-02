@@ -214,8 +214,8 @@ export default function Alerts() {
       )}
 
       {loading && !loadError ? (
-        <div className="flex items-center justify-center h-64 text-[var(--zf-muted)]">
-          <div className="animate-spin w-6 h-6 border-2 border-[var(--zf-ink)] border-t-transparent rounded-full mr-3" />
+        <div className="flex items-center justify-center h-64 text-[var(--zf-muted)]" role="status" aria-live="polite">
+          <div aria-hidden="true" className="animate-spin w-6 h-6 border-2 border-[var(--zf-ink)] border-t-transparent rounded-full mr-3" />
           Loading…
         </div>
       ) : !loadError ? (
