@@ -17,7 +17,6 @@ describe('DataTable accessibility', () => {
         columns={columns}
         rows={rows}
         getRowKey={(r) => r.id}
-        selectable
         selectedKeys={new Set()}
         onToggleRow={() => {}}
         onToggleAll={() => {}}
