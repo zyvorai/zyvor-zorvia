@@ -137,7 +137,7 @@ export default function VMDetails() {
         )}
         <div className="text-center py-16">
           <div className="text-[var(--zf-muted)] text-6xl font-bold mb-3">?</div>
-          <p className="text-[var(--zf-muted)] mb-4">{loadError ? 'VM unavailable' : 'VM not found'}</p>
+          <h1 className="text-lg font-medium text-[var(--zf-muted)] mb-4">{loadError ? 'VM unavailable' : 'VM not found'}</h1>
           <Link to="/app/vms" className="text-sm text-[var(--zf-link)] hover:text-[var(--zf-link-hover)]">
             Back to Virtual Machines
           </Link>

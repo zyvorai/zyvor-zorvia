@@ -35,6 +35,7 @@ export default function PodLogsPage() {
 
   return (
     <div className="flex flex-col gap-3" style={{ height: 'calc(100vh - var(--console-topbar-height) - 48px)' }}>
+      <h1 className="sr-only">Logs: {name}</h1>
       <div className="flex items-center gap-2 text-sm">
         <Link to="/app/pods" className="inline-flex items-center gap-1 text-[var(--zf-link)] hover:underline">
           <ChevronLeft className="w-4 h-4" /> Pods

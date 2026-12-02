@@ -126,7 +126,7 @@ export function PremiumLoginShell({
         ) : null}
       </main>
 
-      {footer}
+      {footer ? <footer>{footer}</footer> : null}
     </div>
   )
 }

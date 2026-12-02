@@ -10,6 +10,7 @@ import SshTerminal from '../components/SshTerminal'
 import { getVM } from '../api/vm'
 import ErrorBanner from '../components/ErrorBanner'
 import { formatUserError } from '../utils/apiError'
+import { errorStatus, retryWithBackoff } from '../utils/retry'
 import { toastFailure } from '../utils/toastError'
 import { useToastContext } from '../contexts/ToastContext'
 
@@ -25,23 +26,42 @@ export default function Console() {
       : 'terminal') as 'terminal' | 'vnc' | 'ssh'
   const [mode, setMode] = useState<'terminal' | 'vnc' | 'ssh'>(initialMode)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [notFound, setNotFound] = useState(false)
 
   useEffect(() => {
     if (!name) return
-    let cancelled = false
+    const signal = { aborted: false }
     setLoadError(null)
-    getVM(name)
+    setNotFound(false)
+    // Bounded backoff; a 404/4xx is final and is not retried.
+    retryWithBackoff(() => getVM(name), { attempts: 3, signal })
       .catch((err) => {
-        if (!cancelled) {
-          const msg = formatUserError(err)
-          setLoadError(msg)
-          toastFailure(toast, 'Could not open console', err)
+        if (signal.aborted) return
+        if (errorStatus(err) === 404) {
+          setNotFound(true)
+          return
         }
+        setLoadError(formatUserError(err))
+        toastFailure(toast, 'Could not open console', err)
       })
-    return () => { cancelled = true }
+    return () => { signal.aborted = true }
   }, [name, toast])
 
   if (!name) return null
+
+  if (notFound) {
+    return (
+      <div role="alert" className="max-w-xl">
+        <h1 className="text-2xl font-bold text-[var(--zf-ink)] mb-2">VM not found</h1>
+        <p className="text-sm text-[var(--zf-muted)] mb-4">
+          There is no virtual machine named <strong>{name}</strong>.
+        </p>
+        <button type="button" onClick={() => navigate('/app/vms')} className="zf-btn zf-btn-ghost">
+          Back to virtual machines
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div>

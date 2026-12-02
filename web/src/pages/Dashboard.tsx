@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useEffect, useState, useCallback } from 'react'
+import { retryWithBackoff } from '../utils/retry'
 import { listVMs, VM } from '../api/vm'
 import { ArrowUpRight } from 'lucide-react'
 import { useWebSocketContext } from '../contexts/WebSocketContext'
@@ -64,7 +65,7 @@ export default function Dashboard() {
 
   const loadVMs = useCallback(async () => {
     try {
-      setVMs(await listVMs())
+      setVMs(await retryWithBackoff(() => listVMs(), { attempts: 3 }))
       setLoadError(null)
       setRefreshError(null)
     } catch (err) {

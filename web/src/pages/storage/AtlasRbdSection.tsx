@@ -172,7 +172,7 @@ function RbdImageRow({
         >
           Resize
         </button>
-        <button type="button" disabled={busy !== null} onClick={onDelete} className="zf-btn zf-btn-danger zf-btn-sm">
+        <button type="button" disabled={busy !== null} onClick={onDelete} aria-label="Delete" title="Delete" className="zf-btn zf-btn-danger zf-btn-sm">
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>

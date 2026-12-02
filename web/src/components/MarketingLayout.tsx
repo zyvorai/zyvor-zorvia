@@ -28,7 +28,7 @@ export default function MarketingLayout({
       <header className="mkt-nav">
         <div className="mkt-nav-inner">
           <nav className="flex items-center gap-8 min-w-0">
-            <Link to="/" className="mkt-brand" aria-label="Zorvia home">
+            <Link to="/" className="mkt-brand" aria-label="zyvor Zorvia home">
               <ZyvorLockup markClassName="w-6 h-6" />
               <span>Zorvia</span>
             </Link>
@@ -65,7 +65,7 @@ export default function MarketingLayout({
           </div>
         </nav>
       ) : null}
-      {children}
+      <main id="main-content">{children}</main>
       <footer className="mkt-footer">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <span>Copyright © {new Date().getFullYear()} ZyvorAI Labs. All rights reserved.</span>

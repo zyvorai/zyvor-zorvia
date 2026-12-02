@@ -130,7 +130,7 @@ function BucketRow({ bucket, busy, onDelete }: { bucket: AtlasBucket; busy: stri
         <span className="px-2 py-0.5 rounded-full text-xs font-medium border text-[var(--zf-muted)] bg-[var(--zf-canvas)] border-[var(--zf-hairline)]">
           {bucket.state}
         </span>
-        <button type="button" disabled={busy !== null} onClick={onDelete} className="zf-btn zf-btn-danger zf-btn-sm">
+        <button type="button" disabled={busy !== null} onClick={onDelete} aria-label="Delete" title="Delete" className="zf-btn zf-btn-danger zf-btn-sm">
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
