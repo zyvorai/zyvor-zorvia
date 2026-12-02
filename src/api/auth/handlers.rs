@@ -795,12 +795,8 @@ pub async fn create_user_handler(
     if !validate_username(&body.username) {
         return err(StatusCode::BAD_REQUEST, "Invalid username format").into_response();
     }
-    if body.password.len() < 8 {
-        return err(
-            StatusCode::BAD_REQUEST,
-            "Password must be at least 8 characters",
-        )
-        .into_response();
+    if let Err(msg) = check_password_length(&body.password) {
+        return err(StatusCode::BAD_REQUEST, msg).into_response();
     }
     let Some(role) = parse_role(&body.role) else {
         return err(
@@ -1504,6 +1500,16 @@ pub async fn delete_api_token_handler(
     }
 }
 
+/// bcrypt only uses the first 72 bytes and rejects longer input, so the
+/// policy is 8 to 72 bytes for every path that sets a local password.
+fn check_password_length(password: &str) -> Result<(), &'static str> {
+    if (8..=72).contains(&password.len()) {
+        Ok(())
+    } else {
+        Err("Password must be 8 to 72 characters")
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct ChangePasswordRequest {
     pub old_password: String,
@@ -1533,10 +1539,13 @@ pub async fn change_password_handler(
     {
         return err(StatusCode::UNAUTHORIZED, "Invalid password").into_response();
     }
-    if body.new_password.len() < 8 || body.new_password.len() > 72 {
+    if let Err(msg) = check_password_length(&body.new_password) {
+        return err(StatusCode::BAD_REQUEST, msg).into_response();
+    }
+    if body.new_password == body.old_password {
         return err(
             StatusCode::BAD_REQUEST,
-            "Password must be 8 to 72 characters",
+            "New password must differ from the current one",
         )
         .into_response();
     }
@@ -1585,6 +1594,14 @@ pub async fn logout_handler(
 #[cfg(test)]
 mod password_change_tests {
     use super::*;
+
+    #[test]
+    fn password_length_policy_is_8_to_72_bytes() {
+        assert!(check_password_length("1234567").is_err());
+        assert!(check_password_length("12345678").is_ok());
+        assert!(check_password_length(&"a".repeat(72)).is_ok());
+        assert!(check_password_length(&"a".repeat(73)).is_err());
+    }
 
     #[test]
     fn only_a_generated_password_is_flagged() {
