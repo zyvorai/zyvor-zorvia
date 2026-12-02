@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - VM manifest lint (Beta): `zorvia change lint FILE...`, `POST /api/v1/vm-lint` and `GET /api/v1/vm-lint/rules`. An offline rule engine (13 rules, stable IDs ZL001-ZL013) flags live-migration blockers (bridge binding on the pod network, explicit ports 49152/49153, host devices, host-passthrough, dedicated CPUs), ephemeral disks, missing memory/evictionStrategy, dangling disk/volume/network references, deprecated `spec.running` and credentials in inline cloud-init (located, never echoed), and reports why a node drain would stop the VM. `--fail-on` gates CI. Unit-tested incl. hostile input; no cluster access. See docs/VM_LINT.md and docs/RESEARCH-VM-PLATFORM-2026.md.
 
+### Changed (web console UX)
+- When a session expires or a signed-out visitor opens a console link, sign-in remembers the page (`/sign-in?next=...`) and returns to it afterwards, with a "Session expired" notice. Only same-origin `/app` paths are honoured.
+- Irreversible deletes (backups, volumes, buckets, RBD images, Rook pools/filesystems/object stores, Kryton machines, users, VM cards, bulk VM delete) require typing the resource name in the confirmation dialog. All confirmation dialogs trap focus, restore it on close, and disable the buttons while the action runs.
+- Bulk VM delete reports partial failures and keeps the failed VMs selected instead of announcing success.
+- Tables that can grow (backups, snapshots, users, webhooks, migrations, Kryton machines) get a filter box, sortable headers (`aria-sort`) and paging at 25 rows. Backup IDs have a copy button and dates show relative time with the exact timestamp on hover. Empty backup and snapshot lists offer a create action.
+- Alert rule conditions read as sentences ("cpu > 80") instead of raw JSON.
+- Keyboard: the `g` shortcuts the help dialog listed (`g n`, `g b`, `g i`, `g l`, ...) now exist and `g s` goes to Storage as advertised; `/` focuses the page filter; `?` and `/` no longer block typing in text fields.
+- Mobile: the top bar no longer overflows at 390 px (sign-out was off-screen), the menu button is hidden on desktop, and Search is an icon button.
+
+### Fixed (web console accessibility)
+- Labels for the cost-estimator sliders, cloud-init fields and health-check VM picker; a name for the breadcrumb home link on narrow screens; contrast of the page eyebrow and the search shortcut hint; underlined in-text links.
+
 ### Security
 - The generated bootstrap admin password must be changed at first sign-in. When `ZORVIA_ADMIN_PASSWORD` is unset on a fresh database, the generated admin is flagged `must_change_password` (new `users` column, added to SQLite with `ALTER TABLE` and to PostgreSQL with `ADD COLUMN IF NOT EXISTS`; existing accounts are not flagged). The flag is returned by `POST /v1/auth/login` and `GET /v1/auth/me`; while it is set, `auth_middleware` (and the `/ws/*` authorisation) answers every request except `POST /v1/auth/password`, `POST /v1/auth/logout` and `GET /v1/auth/me` with `403 PASSWORD_CHANGE_REQUIRED`, and a successful password change clears it. A password from `ZORVIA_ADMIN_PASSWORD` (or the lab default) is never flagged. The web console shows a change-password page while the flag is set.
 
