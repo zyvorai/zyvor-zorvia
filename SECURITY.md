@@ -106,6 +106,15 @@ When deploying Zorvia:
 - A generated bootstrap admin password (only when `ZORVIA_ADMIN_PASSWORD` is unset on a
   fresh database) is written to `bootstrap-admin-password` (mode 0600) next to the auth
   database instead of the log; read it once and delete the file.
+- **The bootstrap admin password is not forced to change at first sign-in.** Neither a
+  password from `ZORVIA_ADMIN_PASSWORD` nor a generated one is marked as temporary, and
+  nothing blocks the console or the API until it is changed. After the first sign-in,
+  change it with `POST /v1/auth/password` (`{"old_password", "new_password"}`; the web console has
+  no page for this yet), which revokes the existing sessions; for a generated password also delete the `bootstrap-admin-password` file.
+  Where a Secret (`zorvia-auth`, `./scripts/create-auth-secret.sh`) holds the password,
+  keep it unique and out of version control. `ZORVIA_ADMIN_PASSWORD` is only read to seed
+  the first admin on an empty user database; changing it later does not change an existing
+  password.
 - OIDC ID tokens: the JWKS is cached for 5 minutes (an unknown `kid` forces one refresh),
   `azp` is required when there are several audiences and must be this client, and `nbf`/`iat`
   are checked with 2 minutes of skew.
