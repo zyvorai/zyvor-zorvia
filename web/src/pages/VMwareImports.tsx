@@ -97,6 +97,6 @@ export default function VMwareImports() {
       </tbody></table></div>
       {imports.length === 0 && !listError && <p className="text-[var(--zf-muted)]">No import operations yet.</p>}
     </section>
-    {confirmState && <ConfirmDialog title={confirmState.title} message={confirmState.message} confirmLabel={confirmState.confirmLabel} variant={confirmState.variant} onConfirm={confirmState.onConfirm} onCancel={cancel} />}
+    {confirmState && <ConfirmDialog title={confirmState.title} message={confirmState.message} confirmLabel={confirmState.confirmLabel} variant={confirmState.variant} requireText={confirmState.requireText} onConfirm={confirmState.onConfirm} onCancel={cancel} />}
   </div>
 }

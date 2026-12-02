@@ -77,7 +77,10 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
               <div className="relative" ref={menuRef}>
                 <button
                   onClick={() => setShowMenu(!showMenu)}
-                  className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors opacity-0 group-hover:opacity-100"
+                  aria-label={`Actions for ${vm.name}`}
+                  aria-haspopup="menu"
+                  aria-expanded={showMenu}
+                  className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   <MoreVertical className="w-4 h-4" />
                 </button>
@@ -198,6 +201,7 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
           message={`Are you sure you want to delete VM '${vm.name}'? This action cannot be undone.`}
           confirmLabel="Delete"
           variant="danger"
+          requireText={vm.name}
           onConfirm={confirmDelete}
           onCancel={() => setShowDeleteConfirm(false)}
         />

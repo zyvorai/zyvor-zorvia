@@ -85,6 +85,7 @@ export default function AtlasBucketsSection() {
                 if (
                   !(await confirm(`Delete bucket '${b.name}'`, 'Delete this bucket? Objects in it are lost unless forced/empty.', {
                     variant: 'danger',
+                    requireText: b.name,
                     confirmLabel: 'Delete',
                   }))
                 ) {
@@ -108,6 +109,7 @@ export default function AtlasBucketsSection() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel}
           variant={confirmState.variant}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />

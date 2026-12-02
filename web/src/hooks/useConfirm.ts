@@ -10,6 +10,7 @@ export interface ConfirmState {
   onConfirm: () => void
   confirmLabel?: string
   variant?: 'danger' | 'warning' | 'info'
+  requireText?: string
 }
 
 export function useConfirm() {
@@ -20,7 +21,7 @@ export function useConfirm() {
     (
       title: string,
       message: string,
-      options?: { confirmLabel?: string; variant?: 'danger' | 'warning' | 'info' },
+      options?: { confirmLabel?: string; variant?: 'danger' | 'warning' | 'info'; requireText?: string },
     ): Promise<boolean> => {
       return new Promise((resolve) => {
         resolveRef.current = resolve
@@ -30,6 +31,7 @@ export function useConfirm() {
           message,
           confirmLabel: options?.confirmLabel,
           variant: options?.variant,
+          requireText: options?.requireText,
           onConfirm: () => {
             setState(null)
             resolveRef.current = null

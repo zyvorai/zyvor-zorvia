@@ -146,6 +146,7 @@ export default function AtlasGovernanceSection() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel}
           variant={confirmState.variant}
+          requireText={confirmState.requireText}
           onConfirm={confirmState.onConfirm}
           onCancel={cancel}
         />
