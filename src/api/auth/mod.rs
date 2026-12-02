@@ -9,6 +9,7 @@ pub mod handlers;
 mod identity;
 mod jwt;
 mod lab_guards;
+pub mod login_limit;
 mod oidc;
 pub mod permissions;
 pub mod saml;
