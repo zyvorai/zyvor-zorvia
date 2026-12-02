@@ -547,10 +547,7 @@ impl ScriptGenerator {
 
 ## Examples
 
-See [examples/](examples/) directory for complete examples:
-- [disk-expansion-workflow.sh](examples/disk-expansion-workflow.sh)
-- [health-monitoring.sh](examples/health-monitoring.sh)
-- [automated-expansion.sh](examples/automated-expansion.sh)
+Disk operations are covered by the commands above; see the repository [examples/](../examples/) directory for general VM and blueprint examples.
 
 ## Related
 

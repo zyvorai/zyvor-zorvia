@@ -25,8 +25,8 @@ We welcome feature suggestions! Please create an issue with:
 
 1. **Fork the repository**
    ```bash
-   git clone git@github.com:zyvorai/zorvia.git
-   cd zorvia
+   git clone git@github.com:zyvorai/zyvor-zorvia.git
+   cd zyvor-zorvia
    ```
 
 2. **Create a feature branch**
@@ -232,8 +232,8 @@ Looking for where to start? Check out issues labeled:
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 # Clone repository
-git clone git@github.com:zyvorai/zorvia.git
-cd zorvia
+git clone git@github.com:zyvorai/zyvor-zorvia.git
+cd zyvor-zorvia
 
 # Build and test
 cargo build
@@ -243,7 +243,7 @@ cargo test
 cargo install --path .
 
 # Run with verbose logging
-RUST_LOG=debug zorvia --verbose list
+RUST_LOG=debug zorvia --verbose vm list
 ```
 
 ### Useful Commands
@@ -296,10 +296,11 @@ RUST_LOG=debug cargo run -- command
 1. Update version in `Cargo.toml`
 2. Update `CHANGELOG.md`
 3. Create release commit
-4. Tag release: `git tag -a v0.2.0 -m "Release v0.2.0"`
-5. Push: `git push origin main --tags`
+4. Tag release: `git tag -a v0.8.0 -m "Release v0.8.0"` (use the new version)
+5. Push: `git push origin main --tags`; the tag triggers `.github/workflows/release.yml` (tests, binaries, image on `ghcr.io/zyvorai/zorvia`)
 6. Create GitHub release
-7. Publish to crates.io: `cargo publish`
+
+There is no crates.io publish: `Cargo.toml` has a git-pinned `guestkit` dependency.
 
 ## 🤝 Community
 

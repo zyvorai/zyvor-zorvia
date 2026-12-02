@@ -1,7 +1,7 @@
 # TLS certificate rotation
 
 The API server reloads its certificate **without a restart**. A background task fingerprints the
-certificate and key files (`ZORVIA_TLS_CERT` / `ZORVIA_TLS_KEY`, or `--tls-cert` / `--tls-key`) every
+certificate and key files (the `--tls-cert` / `--tls-key` flags of `zorvia api api-serve`; the server reads no `ZORVIA_TLS_KEY` variable) every
 `ZORVIA_TLS_RELOAD_SECS` seconds (default **60**; `0` turns it off). When their content changed it asks the
 server to load them; new connections use the new certificate, connections already open are not dropped.
 
@@ -20,10 +20,11 @@ certificate in an init container (valid 10 years, not rotated); for rotation use
 
 ```yaml
 # Certificate (cert-manager) -> Secret zorvia-tls, mounted at /tls in the Zorvia pod
+args: [api, api-serve, --tls, --tls-cert, /tls/tls.crt, --tls-key, /tls/tls.key]
 env:
-  - {name: ZORVIA_TLS_CERT, value: /tls/tls.crt}
-  - {name: ZORVIA_TLS_KEY,  value: /tls/tls.key}
   - {name: ZORVIA_TLS_RELOAD_SECS, value: "30"}
+  # optional: lets the certificate inventory (zorvia certs) list the serving certificate
+  - {name: ZORVIA_TLS_CERT, value: /tls/tls.crt}
 ```
 
 ## What this does not cover

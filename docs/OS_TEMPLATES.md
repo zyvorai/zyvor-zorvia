@@ -1,12 +1,12 @@
 # Zorvia OS Templates - Complete Catalog
 
-Zorvia includes **43 named OS templates** (including aliases) across **15 operating system families**.
+Zorvia includes **38 named OS templates** (including aliases) across **13 operating system families**.
 
 ## Template Statistics
 
-- **Total named keys**: 43
-- **OS Families**: 15
-- **Linux distro keys**: ~35 (including version aliases)
+- **Total named keys**: 38
+- **OS Families**: 13
+- **Linux distro keys**: 30 (including version aliases)
 - **Windows keys**: 5
 - **BSD keys**: 3
 
@@ -63,9 +63,10 @@ almalinux-9     # AlmaLinux 9 (2 CPU, 4GB RAM)
 **Credentials**: `zorvia` / `zorvia`
 **Why**: Free RHEL alternative, binary compatible
 
-### openSUSE (4 templates)
+### openSUSE (5 templates)
 ```bash
 opensuse                # Latest (Leap 16.0)
+opensuse-leap           # Alias for Leap 16.0
 opensuse-leap-16.0      # Leap 16.0 (2 CPU, 4GB RAM)
 opensuse-leap-15.6      # Leap 15.6 (2 CPU, 4GB RAM)
 opensuse-tumbleweed     # Tumbleweed - Rolling (2 CPU, 4GB RAM)
@@ -133,17 +134,14 @@ talos           # Latest - Kubernetes-native (2 CPU, 4GB RAM)
 # Ubuntu 24.04 (latest)
 zorvia vm create my-ubuntu --template ubuntu-24.04 --cpus 4 --memory 8Gi
 
-# Fedora 41 (latest)
-zorvia vm create my-fedora --template fedora-41 --cpus 2 --memory 4Gi
+# Fedora 44 (latest)
+zorvia vm create my-fedora --template fedora-44 --cpus 2 --memory 4Gi
 
 # AlmaLinux (RHEL alternative)
 zorvia vm create my-alma --template almalinux --cpus 4 --memory 16Gi
 
-# Rocky Linux (another RHEL alternative)
-zorvia vm create my-rocky --template rocky --cpus 4 --memory 16Gi
-
-# Alpine (ultra lightweight!)
-zorvia vm create tiny-vm --template alpine --cpus 1 --memory 512Mi
+# Oracle Linux (RHEL compatible)
+zorvia vm create my-oracle --template oracle --cpus 4 --memory 16Gi
 
 # Arch Linux (bleeding edge)
 zorvia vm create arch-vm --template arch --cpus 2 --memory 2Gi
@@ -174,10 +172,10 @@ zorvia vm create win11-vm --template windows-11 --cpus 4 --memory 16Gi
 zorvia template show almalinux
 
 # Show as JSON
-zorvia template show rocky --output json
+zorvia template show almalinux --output json
 
 # Show as YAML
-zorvia template show alpine --output yaml
+zorvia template show flatcar --output yaml
 ```
 
 ### List All Templates:
@@ -195,10 +193,8 @@ zorvia template show ubuntu --output json
 | Template | CPU | Memory | Disk | User/Pass | Use Case |
 |----------|-----|--------|------|-----------|----------|
 | ubuntu-24.04 | 2 | 4Gi | 20Gi | ubuntu/ubuntu | General purpose, latest |
-| alpine | 1 | 512Mi | 10Gi | alpine/alpine | Microservices, minimal |
 | almalinux | 2 | 4Gi | 20Gi | zorvia/zorvia | RHEL alternative, free |
-| rocky | 2 | 4Gi | 20Gi | zorvia/zorvia | RHEL alternative, enterprise |
-| fedora-41 | 2 | 4Gi | 20Gi | zorvia/zorvia | Latest features |
+| fedora-44 | 2 | 4Gi | 20Gi | zorvia/zorvia | Latest features |
 | arch | 2 | 2Gi | 20Gi | zorvia/zorvia | Bleeding edge |
 | opensuse-leap | 2 | 4Gi | 20Gi | zorvia/zorvia | Enterprise stability |
 | freebsd-14 | 2 | 2Gi | 20Gi | - | BSD Unix, ZFS |
@@ -212,13 +208,12 @@ zorvia template show ubuntu --output json
 ### For Web Servers:
 ```bash
 ubuntu-24.04    # Modern, well-supported
-rocky           # Enterprise, RHEL-compatible
+oracle          # Enterprise, RHEL-compatible
 debian-12       # Stable, lightweight
 ```
 
 ### For Containers:
 ```bash
-alpine          # Minimal footprint
 flatcar         # Container-optimized
 talos           # Kubernetes-native
 ```
@@ -233,7 +228,6 @@ talos           # Purpose-built for K8s
 ### For Enterprise:
 ```bash
 rhel-9          # Official RHEL
-rocky           # Free RHEL alternative
 almalinux       # Free RHEL alternative
 opensuse-leap   # Enterprise-grade
 oracle          # Oracle ecosystem
@@ -241,14 +235,13 @@ oracle          # Oracle ecosystem
 
 ### For Development:
 ```bash
-fedora-41       # Latest packages
+fedora-44       # Latest packages
 arch            # Bleeding edge
 ubuntu-24.04    # Modern tools
 ```
 
 ### For Learning/Testing:
 ```bash
-alpine          # Fast, minimal
 debian-12       # Stable, well-documented
 ubuntu-22.04    # Large community
 ```
@@ -270,13 +263,11 @@ windows-2019    # Stable server
 
 Most templates use **containerdisks** from `quay.io/containerdisks/`:
 
-- `ubuntu:22.04`, `ubuntu:20.04`, etc.
-- `fedora:41`, `fedora:40`, etc.
-- `centos-stream:9`, `centos-stream:8`
-- `debian:12`, `debian:11`
-- `almalinux:9`, `almalinux:8`
-- `rockylinux:9`, `rockylinux:8`
-- `alpine:3.19`
+- `ubuntu:26.04`, `ubuntu:24.04`, `ubuntu:22.04`
+- `fedora:44`, `fedora:43`
+- `centos-stream:10`, `centos-stream:9`
+- `debian:13`, `debian:12`
+- `almalinux:10`, `almalinux:9`
 
 Some require blank disks (bring your own ISO):
 - RHEL (requires subscription)
@@ -292,8 +283,7 @@ Some require blank disks (bring your own ISO):
 |-----------|----------|----------|
 | Ubuntu | ubuntu | ubuntu |
 | Fedora/CentOS/Debian | zorvia | zorvia |
-| AlmaLinux/Rocky | zorvia | zorvia |
-| Alpine | alpine | alpine |
+| AlmaLinux | zorvia | zorvia |
 | Arch/OpenSUSE | zorvia | zorvia |
 | Oracle/Flatcar | zorvia | zorvia |
 | RHEL | zorvia | zorvia |
@@ -317,11 +307,11 @@ zorvia template alpine --output yaml
 ## 📊 Statistics
 
 ```
-Total named keys:   43
-Linux keys:         ~35 (incl. aliases)
+Total named keys:   38
+Linux keys:         30 (incl. aliases)
 Windows:            5
 BSD:                3
-Container-opt:      2 (Alpine, Flatcar)
+Container-opt:      1 (Flatcar)
 Kubernetes-native:  1 (Talos)
 Rolling Release:    2 (Arch, OpenSUSE Tumbleweed)
 ```
@@ -349,4 +339,4 @@ Possible later work:
 
 ---
 
-**43 named templates** — pick an OS for the workload and deploy in seconds.
+**38 named templates** — pick an OS for the workload and deploy in seconds.

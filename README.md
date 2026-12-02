@@ -20,7 +20,7 @@
 
 **KubeVirt gives you `VirtualMachine` objects. Zorvia gives you the control plane around them.** CLI, interactive TUI and a signed-in web console — one API, live cluster objects, not a parallel mock store.
 
-**43 OS templates** · **8 profiles, 5 blueprints** · **CLI · TUI · web, one API** · **Any KubeVirt cluster** · **Zyvor Production Licence v2.0**
+**38 OS templates** · **8 profiles, 5 blueprints** · **CLI · TUI · web, one API** · **Any KubeVirt cluster** · **Zyvor Production Licence v2.0**
 
 </div>
 
@@ -73,7 +73,7 @@ longer stall the API, and the Golden Images page adds Windows golden builds thro
 
 | When this happens… | Zorvia gives you… |
 |---|---|
-| Every new VM means hand-writing a `VirtualMachine` CRD | 43 named OS templates, 8 resource profiles and 5 multi-VM blueprints |
+| Every new VM means hand-writing a `VirtualMachine` CRD | 38 named OS templates, 8 resource profiles and 5 multi-VM blueprints |
 | Day-2 changes mean downtime or a careful `virtctl` session | CPU/memory/disk/NIC hotplug, live migration and disk resize, with `zorvia change drift` and `zorvia change plan` to catch problems first |
 | Reaching the guest means handing out cluster credentials | Serial, VNC and in-browser SSH over authenticated, permission-checked WebSockets |
 | Access control lives only in the UI | Server-side roles, per-user [namespace allow-lists](docs/TENANCY.md), `ResourceQuota` and `NetworkPolicy` — not client-only checks |
@@ -81,7 +81,7 @@ longer stall the API, and the Golden Images page adds Windows golden builds thro
 
 | Step | Surface | What it does |
 |------|---------|--------------|
-| **1 · Create** | Templates · profiles · blueprints | 43 OS templates, workload profiles, multi-VM stacks — no hand-written VM CRDs |
+| **1 · Create** | Templates · profiles · blueprints | 38 OS templates, workload profiles, multi-VM stacks — no hand-written VM CRDs |
 | **2 · Day-2** | Hotplug · migrate · snapshot | CPU/memory/disk/NIC hotplug, live migration, snapshots, disk resize |
 | **3 · Access** | Console · VNC · SSH | Authenticated WebSockets into the guest from the signed-in console |
 | **4 · Guard** | RBAC · namespaces · quotas · NetworkPolicy | Server-side roles, per-user [namespace allow-lists](docs/TENANCY.md), `ResourceQuota`, `NetworkPolicy` — not client-only checks |
@@ -95,7 +95,7 @@ longer stall the API, and the Golden Images page adds Windows golden builds thro
 <tr>
 <td valign="top" width="33%">
 <b>Ship it</b><br>
-43 named OS templates, 8 resource profiles and 5 multi-VM blueprints (LAMP, 3-tier, k8s-cluster, CI/CD, dev-stack). No hand-written VM CRDs.<br>
+38 named OS templates, 8 resource profiles and 5 multi-VM blueprints (LAMP, 3-tier, k8s-cluster, CI/CD, dev-stack). No hand-written VM CRDs.<br>
 <a href="docs/profiles-blueprints-templates.md">Profiles, blueprints, templates</a>
 </td>
 <td valign="top" width="33%">

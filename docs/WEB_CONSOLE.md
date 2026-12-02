@@ -99,7 +99,7 @@ Wizard supports:
 - **Expose**: SSH (22), VNC (5900, Windows create path), RDP (3389) as Kubernetes **NodePort** Services
 - **Auto-start** after create (default)
 
-Catalog (`GET /api/images`) returns blank sizes plus major Linux containerdisks. `GET /api/images/cloud` lists unique containerdisk images sourced from the 43 OS templates. `POST /api/images/cloud/download` genuinely imports the image — it applies a real CDI `DataVolume` + stable `DataSource` to the cluster (same manifests as `zorvia guest image-bundle`, see [GOLDEN_IMAGES.md](GOLDEN_IMAGES.md)) and returns a `datavolume:<name>` reference usable directly as a Create VM disk image.
+Catalog (`GET /api/images`) returns blank sizes plus major Linux containerdisks. `GET /api/images/cloud` lists unique containerdisk images sourced from the 38 OS templates. `POST /api/images/cloud/download` genuinely imports the image — it applies a real CDI `DataVolume` + stable `DataSource` to the cluster (same manifests as `zorvia guest image-bundle`, see [GOLDEN_IMAGES.md](GOLDEN_IMAGES.md)) and returns a `datavolume:<name>` reference usable directly as a Create VM disk image.
 
 ## Disk Images
 

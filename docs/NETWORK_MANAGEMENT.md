@@ -704,12 +704,7 @@ impl CiliumNetworkPolicy {
 
 ## Examples
 
-See the [examples/network/](examples/network/) directory for:
-- Multi-network VM setup
-- Bandwidth monitoring scripts
-- Traffic analysis automation
-- Cilium policy templates
-- Service mesh integration
+The commands above are the worked examples; there are no network-specific example scripts. See the repository [examples/](../examples/) directory for general VM and blueprint examples.
 
 ## Related
 

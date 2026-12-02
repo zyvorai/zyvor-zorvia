@@ -25,8 +25,8 @@ about running it in production.
 Two dozen capabilities, grouped by the job they do — not one wall of a table.
 
 ### Ship it
-- **43** named OS templates — Ubuntu, Fedora, CentOS Stream, Debian, RHEL,
-  Alma, Rocky, openSUSE, Alpine, Arch, Oracle, FreeBSD, Flatcar, Talos,
+- **38** named OS templates — Ubuntu, Fedora, CentOS Stream, Debian, RHEL,
+  Alma, openSUSE, Arch, Oracle, FreeBSD, Flatcar, Talos,
   Windows — no hand-written VM CRDs.
 - **8** resource profiles sized by workload (`--cpus`/`--memory`/`--disk-size`,
   or apply inside a blueprint).
