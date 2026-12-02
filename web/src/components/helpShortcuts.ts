@@ -4,16 +4,11 @@
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/i.test(navigator.platform)
 const modKey = isMac ? '⌘' : 'Ctrl'
 
+import { GO_SHORTCUTS } from './navShortcuts'
+
 export const helpShortcuts: { keys: string[]; description: string }[] = [
   { keys: [modKey, 'K'], description: 'Command palette' },
-  { keys: ['g', 'd'], description: 'Go to Dashboard' },
-  { keys: ['g', 'v'], description: 'Go to Virtual Machines' },
-  { keys: ['g', 'n'], description: 'Go to Network' },
-  { keys: ['g', 's'], description: 'Go to Storage' },
-  { keys: ['g', 'c'], description: 'Create VM' },
-  { keys: ['g', 'l'], description: 'Go to Logs' },
-  { keys: ['g', 'b'], description: 'Go to Backups' },
-  { keys: ['g', 'i'], description: 'Go to Disk Images' },
-  { keys: ['g', 'e'], description: 'Go to Live Metrics' },
+  ...GO_SHORTCUTS.map((g) => ({ keys: ['g', g.key], description: g.description })),
+  { keys: ['/'], description: 'Focus the page filter' },
   { keys: ['?'], description: 'Help (shortcuts & about)' },
 ]
