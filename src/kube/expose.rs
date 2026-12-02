@@ -231,3 +231,39 @@ fn sanitize_dns(name: &str) -> String {
     }
     s.trim_matches('-').to_string()
 }
+
+#[cfg(test)]
+mod dns_tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_dns_lowercases_and_replaces_invalid_chars() {
+        assert_eq!(sanitize_dns("My_VM.Name"), "my-vm-name");
+        assert_eq!(sanitize_dns("web-01"), "web-01");
+        assert_eq!(sanitize_dns("a b/c"), "a-b-c");
+    }
+
+    #[test]
+    fn sanitize_dns_trims_edge_dashes() {
+        assert_eq!(sanitize_dns("--abc--"), "abc");
+        assert_eq!(sanitize_dns("_abc_"), "abc");
+        assert_eq!(sanitize_dns("---"), "");
+        assert_eq!(sanitize_dns(""), "");
+    }
+
+    #[test]
+    fn sanitize_dns_truncates_to_40_then_trims() {
+        let long = "a".repeat(100);
+        assert_eq!(sanitize_dns(&long).len(), 40);
+        // The 40th char is a dash after replacement: it must not survive.
+        let s = format!("{}_{}", "a".repeat(39), "b".repeat(10));
+        assert_eq!(sanitize_dns(&s), "a".repeat(39));
+    }
+
+    #[test]
+    fn sanitize_dns_replaces_non_ascii_per_char() {
+        // 'é' is one char (not ASCII alphanumeric) -> one dash.
+        assert_eq!(sanitize_dns("caféx"), "caf-x");
+        assert_eq!(sanitize_dns("日本"), "");
+    }
+}
