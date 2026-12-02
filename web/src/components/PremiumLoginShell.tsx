@@ -131,7 +131,7 @@ export function PremiumLoginShell({
   )
 }
 
-export function LoginError({ message }: { message: string }) {
+export function LoginError({ message, title = 'Unable to sign in' }: { message: string; title?: string }) {
   return (
     <div
       className="zf-tint-danger flex items-start gap-2.5 border rounded-xl p-3 mb-6 login-shake"
@@ -140,7 +140,7 @@ export function LoginError({ message }: { message: string }) {
     >
       <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden />
       <div>
-        <p className="text-sm font-medium">Unable to sign in</p>
+        <p className="text-sm font-medium">{title}</p>
         <p className="text-sm opacity-90 mt-0.5">{message}</p>
       </div>
     </div>

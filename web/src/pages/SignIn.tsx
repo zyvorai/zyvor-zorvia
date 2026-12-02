@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import {
   ArrowRight,
   ChevronLeft,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { formatUserError } from '../utils/apiError'
+import { safeReturnTo } from '../utils/returnTo'
 import { ZyvorLockup } from '../components/ZyvorMark'
 import {
   PremiumLoginShell,
@@ -168,6 +169,9 @@ export default function SignIn() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(!!saved?.username)
+  const [searchParams] = useSearchParams()
+  const returnTo = safeReturnTo(searchParams.get('next')) ?? '/app'
+  const expired = searchParams.get('expired') === '1'
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [instance, setInstance] = useState<FabricInstanceInfo | null>(null)
@@ -196,7 +200,7 @@ export default function SignIn() {
   }, [instance?.kubernetes])
 
   if (!loading && isAuthenticated) {
-    return <Navigate to="/app" replace />
+    return <Navigate to={returnTo} replace />
   }
 
   const scrollToForm = () => {
@@ -229,7 +233,7 @@ export default function SignIn() {
       } else {
         localStorage.removeItem(SAVE_KEY)
       }
-      navigate('/app', { replace: true })
+      navigate(returnTo, { replace: true })
     } catch (err) {
       setError(formatUserError(err))
     } finally {
@@ -368,7 +372,14 @@ export default function SignIn() {
           noValidate
         >
           {formInstance}
-          {error ? <LoginError message={error} /> : null}
+          {error ? (
+            <LoginError message={error} />
+          ) : expired ? (
+            <LoginError
+              title="Session expired"
+              message="For your security you were signed out. Sign in again and you will return to the page you were on."
+            />
+          ) : null}
           <div className="login-apple-fields">
             <LoginField label="Username" id="username">
               <User className="login-field-icon" />
@@ -407,7 +418,14 @@ export default function SignIn() {
           </button>
           <input type="text" name="username" value={username} autoComplete="username" readOnly hidden />
           {formInstance}
-          {error ? <LoginError message={error} /> : null}
+          {error ? (
+            <LoginError message={error} />
+          ) : expired ? (
+            <LoginError
+              title="Session expired"
+              message="For your security you were signed out. Sign in again and you will return to the page you were on."
+            />
+          ) : null}
           <div className="login-apple-fields">
             <LoginField label="Password" id="password">
               <Lock className="login-field-icon" />
