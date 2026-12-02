@@ -98,6 +98,12 @@ When deploying Zorvia:
   `Retry-After` header. Sign-in (`POST /api/v1/auth/login`), health, `readyz`, metrics and the SPA assets are exempt from
   that bucket, so a busy client cannot stop others from signing in. A locked-out username gets a `429` from sign-in
   until the 15 minutes end.
+- **Password policy.** Local passwords (user creation and `POST /v1/auth/password`) must be 8 to 72
+  bytes (bcrypt ignores or rejects anything longer); a new password must differ from the current one.
+- **Response headers.** Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that disables camera,
+  microphone, geolocation and payment. `Strict-Transport-Security` is opt-in: set `ZORVIA_HSTS_MAX_AGE=<seconds>`
+  only when the console is always reached over HTTPS.
 - **JWT secret.** `ZORVIA_JWT_SECRET` must be at least 32 bytes outside lab mode; a
   shorter value is ignored and an ephemeral secret is used (tokens reset on restart).
 - **OIDC.** The flow is bound to the starting browser by an HttpOnly `SameSite=Lax`
