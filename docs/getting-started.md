@@ -20,8 +20,10 @@ Requires Rust **1.89+**, a kubeconfig, and a cluster with **KubeVirt** (CDI opti
 **Helm (cluster install):**
 
 ```bash
+./scripts/create-auth-secret.sh                       # needs openssl and kubectl; prints the admin password
 helm upgrade --install zorvia charts/zorvia -n zorvia-system --create-namespace \
-  -f charts/zorvia/values-lab.yaml
+  -f charts/zorvia/values-lab.yaml --set auth.existingSecret=zorvia-auth \
+  --set image.repository=ghcr.io/zyvorai/zorvia --set image.tag=latest --set image.pullPolicy=IfNotPresent
 ```
 
 Production values: `charts/zorvia/values-production.yaml`. Lab remote deploy: [docs/LAB.md](LAB.md).

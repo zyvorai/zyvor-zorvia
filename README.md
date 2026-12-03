@@ -184,9 +184,11 @@ One binary, one Helm chart — bring your own KubeVirt cluster. Requires Rust **
 git clone https://github.com/zyvorai/zyvor-zorvia.git && cd zyvor-zorvia
 cargo install --path . --features web   # `web` is the default feature
 
-# cluster install
+# cluster install (needs openssl and kubectl): create the credentials, then install the published image
+./scripts/create-auth-secret.sh                       # prints the admin password
 helm upgrade --install zorvia charts/zorvia -n zorvia-system --create-namespace \
-  -f charts/zorvia/values-lab.yaml
+  -f charts/zorvia/values-lab.yaml --set auth.existingSecret=zorvia-auth \
+  --set image.repository=ghcr.io/zyvorai/zorvia --set image.tag=latest --set image.pullPolicy=IfNotPresent
 ```
 
 Production values: `charts/zorvia/values-production.yaml`. Lab remote deploy: [docs/LAB.md](docs/LAB.md).
@@ -201,7 +203,7 @@ From a checkout, with SSH access (and passwordless `sudo`) to a fresh Linux host
 
 # host that already has a KubeVirt cluster: just (re)deploy the published image, ~1 minute
 ./deploy/remote-deploy.sh <host> <user> --image          # ghcr.io/zyvorai/zorvia:latest
-./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.8.0   # pin a release
+./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.7.4   # pin a version (no 0.8.0 image is published yet)
 ```
 
 Nothing is compiled on the host. The script prints the console URL (`https://<host>:30152`) and the generated

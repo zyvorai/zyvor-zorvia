@@ -149,9 +149,15 @@ if $UNINSTALL_MODE; then
         $SUDO rm -f /etc/systemd/system/zorvia-web.service
         $SUDO systemctl daemon-reload
         rm -rf $REMOTE_DIR
+        if [ -f /etc/rancher/k3s/k3s.yaml ] && command -v kubectl >/dev/null 2>&1; then
+            k() { $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl \"\$@\"; }
+            k -n zorvia-system delete deployment/zorvia-api service/zorvia-api serviceaccount/zorvia --ignore-not-found || exit 1
+            k delete clusterrolebinding/zorvia clusterrole/zorvia --ignore-not-found || exit 1
+        fi
         echo 'Done'
     " 2>&1
     info "zorvia removed from ${HOST}"
+    echo "  Kept: namespace zorvia-system with its data volume and zorvia-auth Secret, your VMs, and k3s, Cilium, KubeVirt, CDI and Setura."
     echo ""
     exit 0
 fi
