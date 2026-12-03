@@ -252,7 +252,7 @@ fn parse_hhmm(s: &str) -> Option<u32> {
 
 /// True for any IANA timezone name known to the bundled tz database.
 pub fn valid_timezone_name(s: &str) -> bool {
-    s.len() <= 64 && s.parse::<chrono_tz::Tz>().is_ok()
+    s.len() <= 64 && super::timezone::Zone::parse(s).is_some()
 }
 
 /// The reviewable quote produced from a request.
