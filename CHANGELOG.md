@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web console: a confirmed VM delete is no longer dropped when you leave the page during the undo countdown. The SSH tab opens a session on Enter, not on every keystroke in the user field.
 - The Windows templates pointed their virtio driver CD at an image that does not exist; they now use `quay.io/kubevirt/virtio-container-disk`, and it is no longer offered as an OS image to download.
 - `deploy/remote-deploy.sh` without `--image` works on a fresh host: it refreshes the package lists, installs podman when there is no container builder, requires npm for the web console, and fails when the build or the rollout fails instead of reporting success with the old version still serving.
+- `SHA256SUMS` in a GitHub release now names the assets without directories, so `sha256sum -c SHA256SUMS` works on downloaded files.
+
+### Added
+- A release dry run (`release-dryrun.yml`) builds the binary and both images and assembles the release assets without publishing, on pull requests that touch release inputs, weekly and on demand. The CI image build now fails when the image does not build.
 
 ### Changed
 - Zorvia has its own app icon (three stacked layers) in place of the shared orange "Z": console favicon, apple-touch-icon, header and sign-in mark, docs site and the macOS desktop app.
