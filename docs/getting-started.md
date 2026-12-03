@@ -47,6 +47,8 @@ zorvia vm status                 # platform components + features
 zorvia vm status prod-db --watch
 ```
 
+With a container-disk template like this one, the root disk is the image's own size and `--disk-size` sizes the blank data disk; neither survives a stop or restart. For data that must persist, boot from an existing PVC or DataVolume.
+
 Multi-VM stack:
 
 ```bash

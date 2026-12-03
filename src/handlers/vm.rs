@@ -200,6 +200,13 @@ fn vm_to_config(vm: &VirtualMachine, namespace: &str) -> VMConfig {
                     &empty.capacity,
                     (i as u32).saturating_add(1),
                 );
+            } else if let Some(ref dv) = vol.data_volume {
+                builder = builder.add_data_volume_disk(
+                    &vol.name,
+                    &dv.name,
+                    "0",
+                    (i as u32).saturating_add(1),
+                );
             } else if let Some(ref cloud_init) = vol.cloud_init_no_cloud {
                 if let Some(ref user_data) = cloud_init.user_data {
                     builder = builder.cloud_init(user_data);
@@ -301,6 +308,49 @@ fn load_or_create_config(
     }
 }
 
+/// Apply `--disk-size` to the first disk that can be sized. A container disk is as large
+/// as its image and a CD-ROM is read-only, so neither takes the size.
+fn apply_disk_size(config: &mut crate::config::VMConfig, size: String) {
+    use crate::config::{DiskConfig, DiskDeviceType, DiskSource};
+
+    if config
+        .disks
+        .iter()
+        .any(|d| matches!(d.source, DiskSource::ContainerDisk { .. }))
+    {
+        log::warn!(
+            "--disk-size does not resize a container disk: the root disk keeps the size of its \
+             image, and its contents are lost when the VM stops or restarts"
+        );
+    }
+    let sizable = config.disks.iter_mut().find(|d| {
+        !matches!(d.source, DiskSource::ContainerDisk { .. })
+            && !matches!(d.device_type, DiskDeviceType::CDROM)
+    });
+    if let Some(disk) = sizable {
+        log::info!("--disk-size {size} applied to disk '{}'", disk.name);
+        disk.size = size;
+        return;
+    }
+    let (name, boot_order) = if config.disks.is_empty() {
+        ("rootdisk", 1)
+    } else {
+        ("datadisk", config.disks.len() as u32 + 1)
+    };
+    log::warn!("--disk-size: no disk can be sized; adding blank disk '{name}'");
+    config.disks.push(DiskConfig {
+        name: name.to_string(),
+        size,
+        storage_class: None,
+        boot_order,
+        source: DiskSource::Blank,
+        device_type: DiskDeviceType::default(),
+        bus: None,
+        cache: None,
+        io: None,
+    });
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn handle_create(
     name: String,
@@ -329,22 +379,7 @@ pub async fn handle_create(
         config.memory.size = memory;
     }
     if let Some(disk_size) = disk_size {
-        if let Some(disk) = config.disks.first_mut() {
-            disk.size = disk_size;
-        } else {
-            log::warn!("--disk-size specified but no disks configured; adding a blank disk");
-            config.disks.push(crate::config::DiskConfig {
-                name: "rootdisk".to_string(),
-                size: disk_size,
-                storage_class: None,
-                boot_order: 1,
-                source: crate::config::DiskSource::Blank,
-                device_type: crate::config::DiskDeviceType::default(),
-                bus: None,
-                cache: None,
-                io: None,
-            });
-        }
+        apply_disk_size(&mut config, disk_size);
     }
     if let Some(ref sc) = storage_class {
         for disk in &mut config.disks {
@@ -761,22 +796,7 @@ pub fn handle_generate(
         config.memory.size = memory;
     }
     if let Some(disk_size) = disk_size {
-        if let Some(disk) = config.disks.first_mut() {
-            disk.size = disk_size;
-        } else {
-            log::warn!("--disk-size specified but no disks configured; adding a blank disk");
-            config.disks.push(crate::config::DiskConfig {
-                name: "rootdisk".to_string(),
-                size: disk_size,
-                storage_class: None,
-                boot_order: 1,
-                source: crate::config::DiskSource::Blank,
-                device_type: crate::config::DiskDeviceType::default(),
-                bus: None,
-                cache: None,
-                io: None,
-            });
-        }
+        apply_disk_size(&mut config, disk_size);
     }
 
     // Validate configuration
@@ -947,6 +967,14 @@ pub async fn handle_clone(
     let source_vm = client.get_vm(namespace, &source).await?;
     let mut config = vm_to_config(&source_vm, namespace);
     config.name = target.clone();
+    refuse_shared_disks(&source, &config)?;
+    // A bridged clone must not answer on the source's address; behind NAT it is harmless
+    // and keeps a guest configured for that address working.
+    for iface in &mut config.interfaces {
+        if !matches!(iface.network_type, crate::config::NetworkType::Pod) {
+            iface.mac_address = None;
+        }
+    }
 
     // Update the kubevirt.io/vm label to the new name
     config
@@ -966,6 +994,33 @@ pub async fn handle_clone(
         println!("{}", color::success(&format!("VM '{}' started", target)));
     }
     Ok(())
+}
+
+/// This command copies a VM definition, not disk contents: cloning a VM with a
+/// persistent disk would point both VMs at the same volume.
+fn refuse_shared_disks(source: &str, config: &crate::config::VMConfig) -> Result<()> {
+    use crate::config::DiskSource;
+
+    let persistent: Vec<&str> = config
+        .disks
+        .iter()
+        .filter(|d| {
+            matches!(
+                d.source,
+                DiskSource::PVC { .. } | DiskSource::DataVolume { .. }
+            )
+        })
+        .map(|d| d.name.as_str())
+        .collect();
+    if persistent.is_empty() {
+        return Ok(());
+    }
+    Err(anyhow!(
+        "VM '{source}' has persistent disks ({}); `vm clone` does not copy disk data. \
+         Clone it from the web console or POST /api/vms/{source}/clone, which copies the \
+         volumes with CDI",
+        persistent.join(", ")
+    ))
 }
 
 pub async fn handle_resources(
@@ -1498,6 +1553,60 @@ mod tests {
             }
             other => panic!("Expected ContainerDisk, got {:?}", other),
         }
+    }
+
+    #[test]
+    fn disk_size_skips_the_container_disk_of_a_template() {
+        let mut config = VMConfigBuilder::new("db")
+            .add_container_disk("rootdisk", "quay.io/containerdisks/ubuntu:22.04", 1)
+            .add_blank_disk("datadisk", "20Gi", 2)
+            .build();
+        apply_disk_size(&mut config, "200Gi".to_string());
+        assert_eq!(config.disks.len(), 2);
+        assert_eq!(config.disks[1].size, "200Gi");
+        assert_ne!(config.disks[0].size, "200Gi");
+    }
+
+    #[test]
+    fn disk_size_adds_a_data_disk_when_only_a_container_disk_exists() {
+        let mut config = VMConfigBuilder::new("db")
+            .add_container_disk("rootdisk", "quay.io/containerdisks/ubuntu:22.04", 1)
+            .build();
+        apply_disk_size(&mut config, "50Gi".to_string());
+        assert_eq!(config.disks.len(), 2);
+        assert_eq!(config.disks[1].name, "datadisk");
+        assert_eq!(config.disks[1].size, "50Gi");
+        assert_eq!(config.disks[1].source, DiskSource::Blank);
+    }
+
+    #[test]
+    fn disk_size_resizes_a_blank_root_disk() {
+        let mut config = VMConfigBuilder::new("db")
+            .add_blank_disk("rootdisk", "20Gi", 1)
+            .build();
+        apply_disk_size(&mut config, "40Gi".to_string());
+        assert_eq!(config.disks.len(), 1);
+        assert_eq!(config.disks[0].size, "40Gi");
+    }
+
+    #[test]
+    fn clone_keeps_data_volume_disks_visible_and_refuses_to_share_them() {
+        let mut vm = build_test_vm("dv-vm", 2, 1, 1, "4Gi");
+        vm.spec.template.spec.volumes = Some(vec![Volume {
+            name: "rootdisk".to_string(),
+            container_disk: None,
+            persistent_volume_claim: None,
+            empty_disk: None,
+            cloud_init_no_cloud: None,
+            data_volume: Some(DataVolumeSource {
+                name: "golden".to_string(),
+            }),
+        }]);
+
+        let config = vm_to_config(&vm, "default");
+        assert_eq!(config.disks.len(), 1);
+        let err = refuse_shared_disks("dv-vm", &config).unwrap_err();
+        assert!(err.to_string().contains("rootdisk"));
     }
 
     #[test]

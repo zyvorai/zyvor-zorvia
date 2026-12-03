@@ -112,6 +112,13 @@ Only what the repository already commits to is stated here. Anything beyond that
 - **Not committed to anywhere in the repository**, so not promised here: API deprecation periods, a stability guarantee for `/api/v1` routes, notice before
   removing a config or environment variable, CLI flag stability, chart `values.yaml` compatibility, or a supported downgrade path between releases.
 
+## Unreleased (after v0.8.1)
+
+### Required ops
+- **New RBAC: `virtualmachines/addvolume` and `virtualmachines/removevolume`** (`subresources.kubevirt.io`), used by disk hotplug. `helm upgrade`, or re-apply `deploy/k8s.yaml`.
+- Port forwards (SSH/VNC/RDP) created by an earlier version have no endpoints: remove and add them again.
+- VMs created earlier have no stored MAC address, so a guest on a persistent disk can still lose its network when it restarts. Set `spec.template.spec.domain.devices.interfaces[].macAddress` to the address the guest was installed with.
+
 ## v0.7.4 -> v0.8.0
 
 Everything new in 0.8.0 is opt-in and Experimental except scheduled snapshots. Nothing changes for an install that sets neither

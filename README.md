@@ -210,7 +210,7 @@ From a checkout, with SSH access (and passwordless `sudo`) to a fresh Linux host
 ./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.8.1   # pin a version (there is no 0.8.0 image)
 ```
 
-With `--image`, nothing is compiled on the host and no `zorvia` CLI is installed there (use the `cargo install` above, or run the script without `--image`, which builds on the host and installs `/usr/local/bin/zorvia`). The script prints the console URL (`https://<host>:30152`) and the generated
+Without `--image`, the machine running the script needs Node.js 24 (it builds the web console), and the host needs `apt-get` or `dnf` so the script can install the compiler and podman. With `--image`, nothing is compiled on the host and no `zorvia` CLI is installed there (use the `cargo install` above, or run the script without `--image`, which builds on the host and installs `/usr/local/bin/zorvia`). The script prints the console URL (`https://<host>:30152`) and the generated
 admin password once, and exits non-zero unless `/api/v1/health` returns 200. Images are public on GHCR
 (`ghcr.io/zyvorai/zorvia`), so no registry login is needed.
 
@@ -233,6 +233,8 @@ zorvia guest wait-ready prod-db --timeout 120
 zorvia vm status prod-db --watch
 zorvia blueprint deploy lamp --prefix myapp --start     # or a whole multi-VM stack
 ```
+
+With a container-disk template like this one, the root disk is the image's own size and `--disk-size` sizes the blank data disk; neither survives a stop or restart. For data that must persist, boot from an existing PVC or DataVolume.
 
 The web console is served on HTTPS NodePort **30152** (self-signed): `open https://<HOST>:30152/app`. Ports, the health/login/audit `curl` examples and the lab password Secret are in [Install and quick start](docs/getting-started.md#quick-start).
 

@@ -11,6 +11,7 @@ import type { ImageInfo, CloudImage } from '../api/images'
 import { getKrytonStatus, getKrytonImages, createKrytonMachine } from '../api/kryton'
 import type { KrytonStatus, KrytonImage } from '../api/kryton'
 import { formatBytes } from '../utils/format'
+import { isContainerDiskImage, rootDisk } from '../utils/rootDisk'
 import {
   ArrowLeft, ArrowRight, Cpu, HardDrive, ChevronDown, ChevronUp, Shield, Plus, X,
   Network, Server, Sparkles, Check, Download, MonitorCog,
@@ -188,7 +189,7 @@ export default function CreateVM() {
    * entirely, the primary disk/NIC (today's single-disk/single-NIC fields)
    * must be synthesized as the first entry or it would silently vanish. */
   const buildDisksField = (): CreateVMDisk[] => [
-    { name: 'rootdisk', size: `${diskGb}Gi`, boot_order: 1, source: { type: 'blank' } },
+    rootDisk(image, diskGb),
     ...extraDisks.map((row, i) => ({
       name: row.name.trim() || `disk${i + 2}`,
       size: row.size.trim() || '20Gi',
@@ -784,7 +785,8 @@ export default function CreateVM() {
                           <span className="text-sm font-medium text-[var(--zf-ink)] truncate">{opt.name}</span>
                         </div>
                         <p className="text-xs text-[var(--zf-muted)]">
-                          {opt.format.toUpperCase()} · {formatBytes(opt.size_bytes)}
+                          {opt.format.toUpperCase()}
+                          {opt.size_bytes > 0 ? ` · ${formatBytes(opt.size_bytes)}` : ''}
                         </p>
                       </button>
                     )
@@ -801,7 +803,7 @@ export default function CreateVM() {
                 type="text"
                 value={image}
                 onChange={(e) => setImage(e.target.value)}
-                placeholder="Or enter a path on the host, e.g. /var/lib/zyvor-fabricd/images/ubuntu-24.04.qcow2"
+                placeholder="Or enter an image: a containerdisk reference, pvc:<claim> or datavolume:<name>"
                 className="w-full px-3.5 py-2.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-lg text-[var(--zf-ink)] placeholder-[var(--zf-muted)] focus:outline-none focus:border-[var(--zf-link)]/50 focus:ring-1 focus:ring-[var(--zf-link)]/20 transition-colors text-sm font-mono"
                 required
               />
@@ -918,6 +920,13 @@ export default function CreateVM() {
                 onChange={(e) => setDiskGb(Math.max(1, parseInt(e.target.value) || 20))}
                 className="w-28 px-3 py-1.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-md text-sm text-[var(--zf-ink)]"
               />
+              {isContainerDiskImage(image) && (
+                <p className="mt-1.5 text-xs text-[var(--zf-muted)]">
+                  A containerdisk root keeps the size of its image, and changes to it are lost when
+                  the VM stops or restarts. For a persistent root disk, download an OS image or use an
+                  existing volume.
+                </p>
+              )}
             </div>
 
             {guestOs === 'linux' && (
@@ -1449,7 +1458,8 @@ export default function CreateVM() {
                 <div className={`flex justify-between gap-4 ${guestOs === 'linux' ? 'border-b border-[var(--zf-hairline)] pb-2' : ''}`}>
                   <dt className="text-[var(--zf-muted)]">Root disk</dt>
                   <dd className="text-[var(--zf-ink)]">
-                    {diskGb} GB{extraDisks.length ? ` + ${extraDisks.length} more` : ''}
+                    {isContainerDiskImage(image) ? 'Image size (not persistent)' : `${diskGb} GB`}
+                    {extraDisks.length ? ` + ${extraDisks.length} more` : ''}
                   </dd>
                 </div>
                 {guestOs === 'linux' && extraNics.length > 0 && (
