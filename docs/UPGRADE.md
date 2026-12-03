@@ -76,7 +76,7 @@ tokens, password changes and revocations made while on PostgreSQL are not carrie
 
 ### The `must_change_password` column (users table)
 
-Added after 0.8.0: SQLite gets `ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0` (errors are ignored, so it is
+Added in 0.8.1: SQLite gets `ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0` (errors are ignored, so it is
 idempotent); PostgreSQL gets `ADD COLUMN IF NOT EXISTS ... BIGINT NOT NULL DEFAULT 0` at start under an advisory lock (`src/api/auth/user_db.rs`).
 Only a generated bootstrap admin on a fresh database is set to 1.
 
