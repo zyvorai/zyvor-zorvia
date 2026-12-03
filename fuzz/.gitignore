@@ -1,0 +1,6 @@
+target/
+corpus/
+artifacts/
+coverage/
+# CI copies the root Cargo.lock here so fuzzing builds the audited versions.
+Cargo.lock
