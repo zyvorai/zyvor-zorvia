@@ -65,6 +65,23 @@ pub fn vmi_subresource_path(namespace: &str, name: &str, subresource: &str) -> R
     ))
 }
 
+/// Build the apiserver path for attaching or detaching a volume. It is a subresource of
+/// the `VirtualMachine`: KubeVirt refuses `addvolume` on an instance a VM owns.
+pub fn vm_volume_subresource_path(
+    namespace: &str,
+    name: &str,
+    subresource: &str,
+) -> Result<String> {
+    validate_k8s_name("namespace", namespace)?;
+    validate_k8s_name("name", name)?;
+    if !matches!(subresource, "addvolume" | "removevolume") {
+        bail!("unsupported VM volume subresource '{subresource}'");
+    }
+    Ok(format!(
+        "/apis/subresources.kubevirt.io/v1/namespaces/{namespace}/virtualmachines/{name}/{subresource}"
+    ))
+}
+
 /// Authenticated WebSocket path served by Zorvia for serial or VNC.
 pub fn zorvia_console_ws_path(kind: &str, vm: &str) -> Result<String> {
     validate_k8s_name("name", vm)?;
@@ -408,6 +425,13 @@ mod tests {
         let (code, kind, _) = classify_lifecycle_error("pause", "VM 'demo-linux' not found");
         assert_eq!(code, 404);
         assert_eq!(kind, "NOT_FOUND");
+    }
+
+    #[test]
+    fn volumes_are_attached_through_the_virtual_machine() {
+        let path = vm_volume_subresource_path("default", "db", "addvolume").unwrap();
+        assert!(path.ends_with("/virtualmachines/db/addvolume"));
+        assert!(vm_volume_subresource_path("default", "db", "pause").is_err());
     }
 
     #[test]

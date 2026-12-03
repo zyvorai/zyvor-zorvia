@@ -367,7 +367,11 @@ fn windows_2022_template() -> VMConfig {
         .cpu(4, 1, 1)
         .memory("8Gi")
         .add_blank_disk("rootdisk", "60Gi", 1)
-        .add_cdrom("virtio-drivers", "quay.io/containerdisks/virtio-win", 2)
+        .add_cdrom(
+            "virtio-drivers",
+            "quay.io/kubevirt/virtio-container-disk",
+            2,
+        )
         .add_pod_network("default")
         .label("os", "windows")
         .label("os.version", "2022")
@@ -387,7 +391,11 @@ fn windows_2019_template() -> VMConfig {
         .cpu(4, 1, 1)
         .memory("8Gi")
         .add_blank_disk("rootdisk", "60Gi", 1)
-        .add_cdrom("virtio-drivers", "quay.io/containerdisks/virtio-win", 2)
+        .add_cdrom(
+            "virtio-drivers",
+            "quay.io/kubevirt/virtio-container-disk",
+            2,
+        )
         .add_pod_network("default")
         .label("os", "windows")
         .label("os.version", "2019")
@@ -406,7 +414,11 @@ fn windows_11_template() -> VMConfig {
         .cpu(4, 2, 1)
         .memory("8Gi")
         .add_blank_disk("rootdisk", "80Gi", 1)
-        .add_cdrom("virtio-drivers", "quay.io/containerdisks/virtio-win", 2)
+        .add_cdrom(
+            "virtio-drivers",
+            "quay.io/kubevirt/virtio-container-disk",
+            2,
+        )
         .add_pod_network("default")
         .label("os", "windows")
         .label("os.version", "11")
@@ -426,7 +438,11 @@ fn windows_10_template() -> VMConfig {
         .cpu(4, 1, 1)
         .memory("8Gi")
         .add_blank_disk("rootdisk", "60Gi", 1)
-        .add_cdrom("virtio-drivers", "quay.io/containerdisks/virtio-win", 2)
+        .add_cdrom(
+            "virtio-drivers",
+            "quay.io/kubevirt/virtio-container-disk",
+            2,
+        )
         .add_pod_network("default")
         .label("os", "windows")
         .label("os.version", "10")

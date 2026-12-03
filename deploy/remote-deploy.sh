@@ -357,17 +357,16 @@ echo ""
 # ── Step 1: Rsync repo ──
 step "Step 1/${TOTAL_STEPS}: Syncing repository to ${HOST}"
 
-        if [ -f "$REPO_DIR/web/package.json" ]; then
+# The web console is built here, on the machine running the script. Stop rather than
+# deploy a server without it.
+if [ -f "$REPO_DIR/web/package.json" ]; then
     if [ ! -f "$REPO_DIR/web/dist/index.html" ]; then
+        command -v npm >/dev/null 2>&1 \
+            || error "npm not found: install Node.js 24 on this machine to build the web console, or deploy the published image with --image"
         echo "  Building web UI (npm ci --legacy-peer-deps && npm run build)…"
         # Prefer locked install only (no unpinned `npm install`) for supply-chain hygiene.
-        if (cd "$REPO_DIR/web" && npm ci --legacy-peer-deps >/dev/null 2>&1); then
-            if ! (cd "$REPO_DIR/web" && npm run build); then
-                warn "web build failed; deploy may serve placeholder UI"
-            fi
-        else
-            warn "web npm ci failed; deploy may serve placeholder UI"
-        fi
+        (cd "$REPO_DIR/web" && npm ci --legacy-peer-deps >/dev/null) || error "web npm ci failed"
+        (cd "$REPO_DIR/web" && npm run build) || error "web build failed"
     else
         echo "  web/dist present — skipping local npm build"
     fi
@@ -381,7 +380,9 @@ if ! $QUICK_MODE; then
     step "Step 2/${TOTAL_STEPS}: Ensuring Rust toolchain on remote"
 
     _ssh "
-        if command -v cargo &>/dev/null; then
+        set -e
+        source \$HOME/.cargo/env 2>/dev/null || true
+        if command -v cargo >/dev/null 2>&1; then
             echo \"Rust already installed: \$(rustc --version)\"
         else
             echo 'Installing Rust via rustup...'
@@ -390,14 +391,19 @@ if ! $QUICK_MODE; then
             echo \"Installed: \$(rustc --version)\"
         fi
 
-        # Ensure build deps
-        if command -v dnf &>/dev/null; then
-            $SUDO dnf install -y gcc openssl-devel pkg-config 2>&1 | tail -1
-        elif command -v apt-get &>/dev/null; then
-            $SUDO apt-get install -y build-essential libssl-dev pkg-config 2>&1 | tail -1
+        # Build dependencies, plus a container builder for the zorvia:local image
+        # (podman, unless docker or podman is already there). Refresh the package
+        # lists first: a fresh host's are empty or point at replaced packages.
+        PODMAN=
+        command -v docker >/dev/null 2>&1 || command -v podman >/dev/null 2>&1 || PODMAN=podman
+        if command -v dnf >/dev/null 2>&1; then
+            $SUDO dnf install -y -q gcc openssl-devel pkgconf-pkg-config \$PODMAN
+        elif command -v apt-get >/dev/null 2>&1; then
+            $SUDO apt-get update -qq
+            $SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y -qq build-essential libssl-dev pkg-config \$PODMAN >/dev/null
         fi
-    " 2>&1
-    info "Rust toolchain ready"
+    " 2>&1 || error "could not install the Rust toolchain and build dependencies on ${HOST}"
+    info "Rust toolchain and build dependencies ready"
 fi
 
 # ── Build on remote ──
@@ -408,7 +414,11 @@ else
 fi
 step "Step ${BUILD_STEP}/${TOTAL_STEPS}: Building release binary on remote"
 
+_ssh "command -v docker >/dev/null 2>&1 || command -v podman >/dev/null 2>&1" \
+    || error "neither docker nor podman on ${HOST}: install one (or run without --quick), or deploy the published image with --image"
+
 _ssh "
+    set -eo pipefail
     source \$HOME/.cargo/env 2>/dev/null || true
     cd $REMOTE_DIR
     cargo build --release 2>&1 | tail -5
@@ -493,7 +503,8 @@ _ssh "
         echo \"image: zorvia:local built/imported via \$BUILDER\"
         $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n zorvia-system rollout restart deployment/zorvia-api 2>/dev/null || true
     else
-        echo 'docker/podman/binary missing; using existing zorvia:local if present'
+        echo 'ERROR: docker/podman or the built binary is missing; the cluster deployment was left as it was' >&2
+        exit 1
     fi
 
     # Apply Kubernetes HTTPS manifests (in-pod TLS + NodePort 30152)
@@ -530,7 +541,13 @@ _ssh "
               || true
             echo 'k3s auto-manifest: installed'
         fi
-        $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n zorvia-system rollout status deployment/zorvia-api --timeout=180s || true
+        # A rollout that never finishes leaves the previous version serving, so the health
+        # check below would still pass: stop here instead.
+        $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n zorvia-system rollout status deployment/zorvia-api --timeout=300s || {
+            $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n zorvia-system get pods
+            echo 'ERROR: the new zorvia-api pod did not become ready' >&2
+            exit 1
+        }
         echo 'k8s: zorvia-api applied (HTTPS NodePort 30152)'
     else
         echo 'kubectl not found; skipped Kubernetes apply'

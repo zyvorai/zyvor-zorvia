@@ -987,6 +987,69 @@ pub async fn fabric_remove_tag(
     }
 }
 
+/// Start a clone once CDI has copied its disks. Runs beyond the request that asked for
+/// it; if the API restarts meanwhile, the clone stays stopped until it is started by hand.
+fn start_when_copied(
+    client: crate::kube::KubeClient,
+    namespace: String,
+    vm: String,
+    data_volumes: Vec<String>,
+) {
+    tokio::spawn(async move {
+        for dv in &data_volumes {
+            match client.wait_for_data_volume(&namespace, dv, 3600).await {
+                Ok(crate::kube::cdi::DataVolumeWait::Ready) => {}
+                other => {
+                    log::warn!("clone {vm} left stopped: DataVolume {dv} not ready: {other:?}");
+                    return;
+                }
+            }
+        }
+        if let Err(e) = client.start_vm(&namespace, &vm).await {
+            log::warn!("clone {vm} copied but did not start: {e}");
+        }
+    });
+}
+
+/// The requested size of a source claim, for sizing its clone.
+async fn source_pvc_size(client: &crate::kube::KubeClient, namespace: &str, claim: &str) -> String {
+    client
+        .get_pvc(namespace, claim)
+        .await
+        .ok()
+        .and_then(|pvc| pvc.spec)
+        .and_then(|s| s.resources)
+        .and_then(|r| r.requests)
+        .and_then(|mut req| req.remove("storage"))
+        .map_or_else(|| "20Gi".into(), |q| q.0)
+}
+
+/// The source's cloud-init data with the hostname line renamed to the clone.
+fn clone_cloud_init(
+    source: &crate::kube::types::CloudInitNoCloudSource,
+    source_name: &str,
+    target_name: &str,
+) -> Option<crate::config::CloudInitConfig> {
+    let old = format!("hostname: {source_name}");
+    let user_data = source
+        .user_data
+        .as_ref()?
+        .lines()
+        .map(|line| {
+            if line == old {
+                format!("hostname: {target_name}")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some(crate::config::CloudInitConfig {
+        user_data,
+        network_data: source.network_data.clone(),
+    })
+}
+
 pub async fn fabric_clone_vm(
     State(state): State<SharedState>,
     headers: HeaderMap,
@@ -1035,17 +1098,7 @@ pub async fn fabric_clone_vm(
                 added_disk = true;
             } else if let Some(pvc) = &vol.persistent_volume_claim {
                 let clone_name = crate::kube::cdi::clone_dv_name(&body.target_name, &vol.name);
-                let size = match client.get_pvc(&namespace, &pvc.claim_name).await {
-                    Ok(src_pvc) => src_pvc
-                        .spec
-                        .as_ref()
-                        .and_then(|s| s.resources.as_ref())
-                        .and_then(|r| r.requests.as_ref())
-                        .and_then(|req| req.get("storage"))
-                        .map(|q| q.0.clone())
-                        .unwrap_or_else(|| "20Gi".into()),
-                    Err(_) => "20Gi".into(),
-                };
+                let size = source_pvc_size(&client, &namespace, &pvc.claim_name).await;
                 let mode = body
                     .clone_mode
                     .as_deref()
@@ -1107,18 +1160,20 @@ pub async fn fabric_clone_vm(
                 }
             } else if let Some(dv) = &vol.data_volume {
                 let clone_name = crate::kube::cdi::clone_dv_name(&body.target_name, &vol.name);
+                // CDI refuses a target smaller than its source, so size it from the claim.
+                let size = source_pvc_size(&client, &namespace, &dv.name).await;
                 let spec = crate::kube::cdi::CdiPvcCloneSpec {
                     source_namespace: namespace.clone(),
                     source_pvc: dv.name.clone(),
                     target_namespace: namespace.clone(),
                     target_name: clone_name.clone(),
-                    size: "20Gi".into(),
+                    size: size.clone(),
                     storage_class: None,
                 };
                 if let Ok(manifest) = crate::kube::cdi::data_volume_clone_manifest(&spec) {
                     match client.apply_data_volume(&namespace, &manifest).await {
                         Ok(_) => {
-                            builder = builder.add_pvc_disk(&vol.name, &clone_name, "20Gi", order);
+                            builder = builder.add_pvc_disk(&vol.name, &clone_name, &size, order);
                             added_disk = true;
                             pvc_notes.push(format!("CDI cloned DataVolume {}", dv.name));
                             pending_dvs.push(clone_name.clone());
@@ -1137,7 +1192,14 @@ pub async fn fabric_clone_vm(
         builder = builder.add_blank_disk("rootdisk", "20Gi", 1);
     }
 
-    let config = builder.build();
+    // Without its cloud-init data a clone has no users or SSH keys to sign in with.
+    let mut config = builder.build();
+    config.cloud_init = spec
+        .volumes
+        .iter()
+        .flatten()
+        .find_map(|v| v.cloud_init_no_cloud.as_ref())
+        .and_then(|ci| clone_cloud_init(ci, &source, &body.target_name));
     let create_result = client.create_vm(&config).await;
     record_audit(
         &state,
@@ -1151,12 +1213,16 @@ pub async fn fabric_clone_vm(
     .await;
     match create_result {
         Ok(_) => {
+            // The router cancels a request after 30 s, and a copy can take much longer:
+            // wait briefly, then finish in the background.
+            let deadline = std::time::Instant::now()
+                + std::time::Duration::from_secs(bounded_wait(dv_wait_secs()).min(20));
             let mut ready = Vec::new();
             for dv in &pending_dvs {
-                match client
-                    .wait_for_data_volume(&namespace, dv, dv_wait_secs())
-                    .await
-                {
+                let left = deadline
+                    .saturating_duration_since(std::time::Instant::now())
+                    .as_secs();
+                match client.wait_for_data_volume(&namespace, dv, left).await {
                     Ok(crate::kube::cdi::DataVolumeWait::Ready) => ready.push(dv.clone()),
                     Ok(other) => pvc_notes.push(format!("DataVolume {dv} wait={other:?}")),
                     Err(e) => pvc_notes.push(format!(
@@ -1169,7 +1235,13 @@ pub async fn fabric_clone_vm(
             if skip_wait || pending_dvs.is_empty() || ready.len() == pending_dvs.len() {
                 let _ = client.start_vm(&namespace, &body.target_name).await;
             } else {
-                pvc_notes.push("start deferred: DataVolume import not Succeeded".into());
+                pvc_notes.push("start deferred until the DataVolume copy succeeds".into());
+                start_when_copied(
+                    client.clone(),
+                    namespace.clone(),
+                    body.target_name.clone(),
+                    pending_dvs.clone(),
+                );
             }
             Json(json!({
                 "name": body.target_name,
@@ -1178,7 +1250,7 @@ pub async fn fabric_clone_vm(
                 "data_volumes_ready": ready,
                 "data_copied": pvc_notes.iter().any(|n| n.contains("CDI")),
                 "clone_mode": body.clone_mode.clone().unwrap_or_else(|| "cdi".into()),
-                "message": "VM cloned. Start waits for CDI DataVolume Succeeded unless ZORVIA_SKIP_DV_WAIT=1."
+                "message": "VM cloned. It starts once its CDI DataVolumes succeed unless ZORVIA_SKIP_DV_WAIT=1 starts it at once."
             }))
             .into_response()
         }
@@ -1735,5 +1807,24 @@ mod admission_denial_tests {
     #[test]
     fn ignores_non_webhook_errors() {
         assert_eq!(admission_denial_reason("connection refused"), None);
+    }
+}
+
+#[cfg(test)]
+mod clone_tests {
+    use super::clone_cloud_init;
+    use crate::kube::types::CloudInitNoCloudSource;
+
+    #[test]
+    fn a_clone_keeps_cloud_init_under_its_own_hostname() {
+        let source = CloudInitNoCloudSource {
+            user_data: Some("#cloud-config\nhostname: web\nusers:\n  - name: webadmin".into()),
+            network_data: None,
+        };
+        let cloned = clone_cloud_init(&source, "web", "web-copy").expect("cloud-init");
+        assert_eq!(
+            cloned.user_data,
+            "#cloud-config\nhostname: web-copy\nusers:\n  - name: webadmin"
+        );
     }
 }

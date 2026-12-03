@@ -122,8 +122,7 @@ impl KubeClient {
             labels.insert(LABEL_HOST_PORT.to_string(), np.to_string());
         }
 
-        let mut selector = BTreeMap::new();
-        selector.insert("kubevirt.io/domain".to_string(), vm_name.to_string());
+        let selector = vm_pod_selector(vm_name);
 
         let mut port = ServicePort {
             name: Some("fwd".into()),
@@ -209,6 +208,11 @@ impl KubeClient {
     }
 }
 
+/// Selects the virt-launcher pod of one VM by the name label KubeVirt sets on it.
+fn vm_pod_selector(vm_name: &str) -> BTreeMap<String, String> {
+    BTreeMap::from([("vm.kubevirt.io/name".to_string(), vm_name.to_string())])
+}
+
 pub(crate) fn expose_host() -> String {
     std::env::var("ZORVIA_EXPOSE_HOST")
         .or_else(|_| std::env::var("HOST"))
@@ -235,6 +239,13 @@ fn sanitize_dns(name: &str) -> String {
 #[cfg(test)]
 mod dns_tests {
     use super::*;
+
+    #[test]
+    fn port_forward_selects_the_label_kubevirt_sets_on_launcher_pods() {
+        let selector = vm_pod_selector("web-01");
+        assert_eq!(selector.len(), 1);
+        assert_eq!(selector["vm.kubevirt.io/name"], "web-01");
+    }
 
     #[test]
     fn sanitize_dns_lowercases_and_replaces_invalid_chars() {

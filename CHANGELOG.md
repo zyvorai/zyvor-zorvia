@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Disk hotplug and unplug always failed: they called the instance subresource, which KubeVirt refuses for an instance owned by a VM. They now go through the `VirtualMachine`, which needs the new `virtualmachines/addvolume` and `removevolume` RBAC rules (`helm upgrade`, or re-apply the manifest).
+- A webhook's shared secret was lost as soon as the webhook was saved, so deliveries never carried `X-Zorvia-Webhook-Secret`. Webhooks created with a secret before this fix must be created again.
+- **Expose SSH/VNC/RDP did not work**: the NodePort Service for a port forward had no endpoints. Remove and re-add a port forward created earlier to repair it.
+- New VMs keep their MAC address. Before, a guest on a persistent disk came back without a network after a restart, because cloud-init had pinned its network configuration to the first address. VMs created earlier have no stored address and are not changed.
+- Web console: adding a disk in the create wizard replaced the chosen OS image with an empty root disk. The wizard also says that a containerdisk root ignores the root disk size and is not persistent.
+- Cloning a VM from the web console or API keeps its cloud-init data (users, SSH keys), and sizes DataVolume clones from the source claim instead of a fixed 20Gi. Cloning a VM with persistent disks no longer fails with 408 when the copy takes longer than the request: the clone starts when CDI finishes. `zorvia vm clone` refuses VMs with persistent disks instead of dropping a DataVolume disk or sharing a PVC.
+- `zorvia vm create --disk-size` no longer "resizes" a container disk with no effect; it sizes the first disk that can be sized and says so.
+- Web console: restoring or deleting a snapshot from the VM page now asks for confirmation.
+- Web console: a confirmed VM delete is no longer dropped when you leave the page during the undo countdown. The SSH tab opens a session on Enter, not on every keystroke in the user field.
+- The Windows templates pointed their virtio driver CD at an image that does not exist; they now use `quay.io/kubevirt/virtio-container-disk`, and it is no longer offered as an OS image to download.
+- `deploy/remote-deploy.sh` without `--image` works on a fresh host: it refreshes the package lists, installs podman when there is no container builder, requires npm for the web console, and fails when the build or the rollout fails instead of reporting success with the old version still serving.
+
 ### Changed
 - Zorvia has its own app icon (three stacked layers) in place of the shared orange "Z": console favicon, apple-touch-icon, header and sign-in mark, docs site and the macOS desktop app.
 

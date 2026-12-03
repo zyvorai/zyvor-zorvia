@@ -59,7 +59,21 @@ export function useUndoableAction(seconds = 5) {
     setPending(null)
   }, [clearTimers])
 
-  useEffect(() => clearTimers, [clearTimers])
+  // The user already confirmed: leaving the page commits the pending action instead of
+  // dropping it.
+  useEffect(() => flush, [flush])
+
+  // Closing or reloading the tab cannot be committed from here, so ask first.
+  const isPending = pending !== null
+  useEffect(() => {
+    if (!isPending) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isPending])
 
   return { pending, run, undo }
 }

@@ -355,8 +355,20 @@ impl WebhookManager {
 
     pub fn save(&self) -> anyhow::Result<()> {
         let path = Self::persistence_path();
-        let content = serde_json::to_string_pretty(self)?;
-        crate::state_docs::write(&path, &content)
+        crate::state_docs::write(&path, &self.to_stored_json()?)
+    }
+
+    /// The persisted form. `WebhookConfig` leaves `secret` out when it is serialized so
+    /// that listings never print it; the store has to keep it, or no delivery after the
+    /// next reload (every API request reloads) would carry it.
+    fn to_stored_json(&self) -> anyhow::Result<String> {
+        let mut doc = serde_json::to_value(self)?;
+        for (id, config) in &self.webhooks {
+            if let Some(secret) = &config.secret {
+                doc["webhooks"][id]["secret"] = serde_json::Value::String(secret.clone());
+            }
+        }
+        Ok(serde_json::to_string_pretty(&doc)?)
     }
 
     /// Delivers `payload` to every enabled webhook subscribed to `event`,
@@ -569,6 +581,21 @@ mod tests {
             .unwrap()
             .with_secret("my-secret");
         assert_eq!(wh.secret, Some("my-secret".to_string()));
+    }
+
+    #[test]
+    fn the_store_keeps_the_secret_that_listings_leave_out() {
+        let mut manager = WebhookManager::new();
+        let hook = WebhookConfig::new("signed", "https://example.com")
+            .unwrap()
+            .with_secret("my-secret");
+        let id = hook.id.clone();
+        assert!(!serde_json::to_string(&hook).unwrap().contains("my-secret"));
+        manager.register(hook);
+
+        let stored = manager.to_stored_json().unwrap();
+        let reloaded: WebhookManager = serde_json::from_str(&stored).unwrap();
+        assert_eq!(reloaded.webhooks[&id].secret.as_deref(), Some("my-secret"));
     }
 
     #[test]

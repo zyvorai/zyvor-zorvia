@@ -22,6 +22,13 @@ export default function SshTerminal({ vmName, user = 'zorvia' }: SshTerminalProp
   const [status, setStatus] = useState<Status>('connecting')
   const [connectAttempt, setConnectAttempt] = useState(0)
   const [sshUser, setSshUser] = useState(user)
+  // What is being typed. It becomes the session user on Enter or on leaving the field, so
+  // that every keystroke does not open another SSH session in the guest.
+  const [draftUser, setDraftUser] = useState(user)
+  const applyUser = () => {
+    if (draftUser) setSshUser(draftUser)
+    else setDraftUser(sshUser)
+  }
 
   useEffect(() => {
     const host = terminalRef.current
@@ -84,13 +91,19 @@ export default function SshTerminal({ vmName, user = 'zorvia' }: SshTerminalProp
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <label className="text-xs text-[var(--zf-muted)]">User</label>
+        <label htmlFor="ssh-user" className="text-xs text-[var(--zf-muted)]">User</label>
         <input
-          value={sshUser}
-          onChange={(e) => setSshUser(e.target.value.replace(/[^A-Za-z0-9._-]/g, ''))}
+          id="ssh-user"
+          value={draftUser}
+          onChange={(e) => setDraftUser(e.target.value.replace(/[^A-Za-z0-9._-]/g, ''))}
+          onBlur={applyUser}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') applyUser()
+          }}
           className="zf-input zf-input-sm w-40 font-mono text-xs"
           maxLength={32}
         />
+        <span className="text-xs text-[var(--zf-muted)]">press Enter to reconnect</span>
       </div>
       <AppleTerminalFrame
         title={`zorvia ssh ${vmName} — ${sshUser}`}

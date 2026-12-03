@@ -42,6 +42,8 @@ rules:
       - virtualmachineinstances/removevolume
       - virtualmachineinstances/addinterface
       - virtualmachineinstances/removeinterface
+      - virtualmachines/addvolume
+      - virtualmachines/removevolume
     verbs: ["get", "update", "patch"]
   - apiGroups: ["snapshot.kubevirt.io"]
     resources: ["virtualmachinesnapshots", "virtualmachinesnapshotcontents", "virtualmachinerestores"]

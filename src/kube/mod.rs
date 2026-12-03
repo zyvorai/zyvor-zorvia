@@ -147,8 +147,14 @@ impl KubeClient {
             Err(e) => return Err(e.into()), // Propagate other errors (network, auth, etc.)
         }
 
+        // Give every interface a MAC address that stays with the VM. Without one KubeVirt
+        // picks a new address at each start, and a guest on a persistent disk (whose network
+        // configuration cloud-init pinned to the first one) comes back without a network.
+        let mut config = config.clone();
+        assign_mac_addresses(&mut config.interfaces);
+
         // Convert VMConfig to KubeVirt VirtualMachine
-        let vm = vm_config_to_kubevirt(config)?;
+        let vm = vm_config_to_kubevirt(&config)?;
 
         // Create the VM
         let pp = PostParams::default();
@@ -422,7 +428,11 @@ impl KubeClient {
         subresource: &str,
         body: serde_json::Value,
     ) -> Result<()> {
-        let path = lifecycle::vmi_subresource_path(namespace, name, subresource)?;
+        let path = if matches!(subresource, "addvolume" | "removevolume") {
+            lifecycle::vm_volume_subresource_path(namespace, name, subresource)?
+        } else {
+            lifecycle::vmi_subresource_path(namespace, name, subresource)?
+        };
         let req = http::Request::builder()
             .method(http::Method::PUT)
             .uri(&path)
@@ -1091,6 +1101,24 @@ impl KubeClient {
     }
 }
 
+/// Fill in a random, locally administered unicast MAC address for each interface that
+/// has none. SR-IOV virtual functions are left alone: the host driver owns their address.
+fn assign_mac_addresses(interfaces: &mut [crate::config::InterfaceConfig]) {
+    for iface in interfaces {
+        if iface.mac_address.is_some()
+            || matches!(iface.network_type, crate::config::NetworkType::SRIOV { .. })
+        {
+            continue;
+        }
+        let mut b: [u8; 6] = rand::random();
+        b[0] = (b[0] & 0xfc) | 0x02;
+        iface.mac_address = Some(format!(
+            "{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
+            b[0], b[1], b[2], b[3], b[4], b[5]
+        ));
+    }
+}
+
 /// Find the PVC/DataVolume name backing a VM's named disk. Blank
 /// (`emptyDisk`) and container disks have no PVC and are rejected.
 fn resolve_disk_pvc_name(volumes: &[Volume], vm_name: &str, disk_name: &str) -> Result<String> {
@@ -1110,6 +1138,30 @@ fn resolve_disk_pvc_name(volumes: &[Volume], vm_name: &str, disk_name: &str) -> 
                 "UNSUPPORTED: disk '{disk_name}' is not backed by a PVC or DataVolume (blank/container disks can't be resized)"
             )
         })
+}
+
+#[cfg(test)]
+mod mac_tests {
+    use super::*;
+    use crate::config::VMConfigBuilder;
+
+    #[test]
+    fn interfaces_without_a_mac_get_a_local_unicast_one_and_keep_it() {
+        let mut config = VMConfigBuilder::new("a").add_pod_network("default").build();
+        assign_mac_addresses(&mut config.interfaces);
+        let mac = config.interfaces[0]
+            .mac_address
+            .clone()
+            .expect("mac assigned");
+        assert_eq!(mac.split(':').count(), 6);
+        let first = u8::from_str_radix(&mac[..2], 16).unwrap();
+        assert_eq!(first & 0x03, 0x02, "locally administered, unicast: {mac}");
+        assign_mac_addresses(&mut config.interfaces);
+        assert_eq!(
+            config.interfaces[0].mac_address.as_deref(),
+            Some(mac.as_str())
+        );
+    }
 }
 
 #[cfg(test)]

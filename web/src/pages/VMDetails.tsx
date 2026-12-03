@@ -18,6 +18,7 @@ import { useVMActions } from '../hooks/useVMActions'
 import { StatusBadge, DataTable, EmptyState, type DataTableColumn } from '../components/ui'
 import { Skeleton } from '../components/Skeleton'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { useConfirm } from '../hooks/useConfirm'
 import SnapshotSchedules from '../components/SnapshotSchedules'
 import CloneVMDialog from '../components/CloneVMDialog'
 import ErrorBanner from '../components/ErrorBanner'
@@ -85,6 +86,15 @@ export default function VMDetails() {
   const { handleStart, handleStop, handleRestart, handlePause, handleResume } = useVMActions(name ?? '', loadVM)
   const { pending: pendingDelete, run: runDelete, undo: undoDelete } = useUndoableAction(8)
 
+  // A delete committed by leaving the page must not pull the user back to the VM list.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
   const confirmDelete = useCallback(() => {
     if (!name) return
     setShowDeleteConfirm(false)
@@ -92,7 +102,7 @@ export default function VMDetails() {
       try {
         await deleteVM(name)
         toast.success(`VM '${name}' deleted successfully`)
-        navigate('/app/vms')
+        if (mounted.current) navigate('/app/vms')
       } catch (error) {
         toastFailure(toast, `Failed to delete VM '${name}'`, error)
       }
@@ -953,6 +963,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
   // routinely exceed host load / HTTP budgets on lab hardware.
   const [newType, setNewType] = useState<'Disk' | 'Full'>('Disk')
   const [actionInProgress, setActionInProgress] = useState<string | null>(null)
+  const { confirmState, confirm, cancel } = useConfirm()
 
   const loadSnapshots = useCallback(async () => {
     try {
@@ -1000,6 +1011,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
   }
 
   const handleDelete = async (snap: VMSnapshot) => {
+    if (!await confirm('Delete Snapshot', `Delete snapshot "${snap.name}" of ${vm.name}? Reverting to it will no longer be possible.`, { variant: 'danger', confirmLabel: 'Delete' })) return
     setActionInProgress(snap.id)
     try {
       await deleteSnapshot(vm.name, snap.id)
@@ -1013,6 +1025,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
   }
 
   const handleRevert = async (snap: VMSnapshot) => {
+    if (!await confirm('Revert Snapshot', `Revert ${vm.name} to snapshot "${snap.name}"? Disk changes made since then are discarded. The VM must be stopped.`, { variant: 'warning', confirmLabel: 'Revert' })) return
     setActionInProgress(snap.id)
     try {
       await revertSnapshot(vm.name, snap.id)
@@ -1205,6 +1218,17 @@ function SnapshotsTab({ vm }: { vm: VM }) {
       </div>
 
       <SnapshotSchedules vmName={vm.name} onChanged={loadSnapshots} />
+
+      {confirmState && (
+        <ConfirmDialog
+          title={confirmState.title}
+          message={confirmState.message}
+          confirmLabel={confirmState.confirmLabel}
+          variant={confirmState.variant}
+          onConfirm={confirmState.onConfirm}
+          onCancel={cancel}
+        />
+      )}
     </div>
   )
 }

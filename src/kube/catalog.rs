@@ -3,7 +3,7 @@
 
 //! Image catalogs derived from the built-in OS template library.
 
-use crate::config::DiskSource;
+use crate::config::{DiskDeviceType, DiskSource};
 use crate::templates::TEMPLATES;
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -79,6 +79,10 @@ pub fn cloud_images_from_templates() -> Vec<CloudImage> {
             continue;
         };
         for disk in &cfg.disks {
+            // CD-ROMs (the Windows templates' virtio drivers) are not OS images.
+            if matches!(disk.device_type, DiskDeviceType::CDROM) {
+                continue;
+            }
             if let DiskSource::ContainerDisk { image } = &disk.source {
                 if seen.insert(image.clone()) {
                     let (distro, version) = split_image(image);
@@ -130,6 +134,7 @@ mod tests {
             .iter()
             .any(|i| i.distro.contains("ubuntu") || i.path.contains("ubuntu")));
         assert!(images.iter().any(|i| !i.url.is_empty()));
+        assert!(!images.iter().any(|i| i.path.contains("virtio")));
     }
 
     #[test]
