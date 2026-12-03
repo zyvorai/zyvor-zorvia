@@ -10,8 +10,9 @@ grow into over time — security, cost, multi-tenancy, backup/DR, HA,
 automation, observability. Per [DEVELOPMENT.md](../DEVELOPMENT.md)'s own scope
 note, treat these as **advanced surfaces, not every-cluster guarantees**: the
 always-supported path is create → day-2 → snapshots → drift → plan → golden
-images → Terraform. Everything below is real and shipped — not a promise
-that every module fits every deployment.
+images → Terraform. Several of the commands below are
+[Model only](FEATURE_MATURITY.md) (`cli-models`): they print sample or local
+data, change nothing, and say so on stderr when run.
 
 **Security & compliance**
 

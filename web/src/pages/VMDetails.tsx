@@ -10,7 +10,7 @@ import { listAuditLogs, AuditLog } from '../api/audit'
 import {
   Play, Square, RotateCw, Trash2, Info, Activity, HardDrive,
   Network, Camera, Terminal, Cpu, MemoryStick, Pause, Wifi,
-  AlertCircle, Loader2, RefreshCw, Plus, Plug, Usb, Cloud, Settings, Wrench, Shield, MonitorPlay, Copy, Bot, Sparkles,
+  AlertCircle, Loader2, RefreshCw, Plus, Plug, Usb, Cloud, Settings, Wrench, MonitorPlay, Copy, Bot, Sparkles,
 } from 'lucide-react'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { useToastContext } from '../contexts/ToastContext'
@@ -37,12 +37,11 @@ import CloudInitTab from './vm-details/CloudInitTab'
 import AdvancedTab from './vm-details/AdvancedTab'
 import RescueTab from './vm-details/RescueTab'
 import AiTab from './vm-details/AiTab'
-import DataplanePanel from './vm-details/DataplanePanel'
 import { AnsiText } from '../components/AnsiText'
 import { AppleTerminalFrame } from '../components/AppleTerminalFrame'
 import { isSpinnerNoise } from '../utils/ansi'
 
-type Tab = 'overview' | 'metrics' | 'disks' | 'network' | 'dataplane' | 'snapshots' | 'logs' | 'hotplug' | 'devices' | 'guest' | 'cloudinit' | 'advanced' | 'rescue' | 'ai'
+type Tab = 'overview' | 'metrics' | 'disks' | 'network' | 'snapshots' | 'logs' | 'hotplug' | 'devices' | 'guest' | 'cloudinit' | 'advanced' | 'rescue' | 'ai'
 
 export default function VMDetails() {
   const { name } = useParams<{ name: string }>()
@@ -151,7 +150,6 @@ export default function VMDetails() {
     { id: 'metrics', label: 'Metrics', icon: Activity },
     { id: 'disks', label: 'Disks', icon: HardDrive },
     { id: 'network', label: 'Network', icon: Network },
-    { id: 'dataplane', label: 'Dataplane', icon: Shield },
     { id: 'snapshots', label: 'Snapshots', icon: Camera },
     { id: 'hotplug', label: 'Hotplug', icon: Plug },
     { id: 'devices', label: 'Devices', icon: Usb },
@@ -284,8 +282,7 @@ export default function VMDetails() {
         {activeTab === 'overview' && <OverviewTab vm={vm} onRetryStart={handleStart} />}
         {activeTab === 'metrics' && <MetricsTab vm={vm} />}
         {activeTab === 'disks' && <DisksTab vm={vm} />}
-        {activeTab === 'network' && <NetworkTab vm={vm} onUpdated={loadVM} onOpenDataplane={() => setActiveTab('dataplane')} />}
-        {activeTab === 'dataplane' && <DataplanePanel vmName={vm.name} />}
+        {activeTab === 'network' && <NetworkTab vm={vm} onUpdated={loadVM} />}
         {activeTab === 'snapshots' && <SnapshotsTab vm={vm} />}
         {activeTab === 'hotplug' && <HotplugTab vm={vm} />}
         {activeTab === 'devices' && <DevicesTab vm={vm} />}
@@ -685,38 +682,7 @@ function ResizeDiskDialog({
   )
 }
 
-function NetworkTab({ vm, onUpdated, onOpenDataplane }: { vm: VM; onUpdated: () => void; onOpenDataplane: () => void }) {
-  return <NetworkTabContent vm={vm} onUpdated={onUpdated} onOpenDataplane={onOpenDataplane} />
-}
-
-function DataplaneTeaser({ onOpen }: { onOpen: () => void }) {
-  return (
-    <div className="zf-panel p-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-start gap-2">
-        <Shield className="w-4 h-4 text-[var(--zf-link)] mt-0.5" />
-        <div>
-          <p className="text-sm font-medium text-[var(--zf-ink)]">VM edge dataplane (FluxVM)</p>
-          <p className="text-xs text-[var(--zf-muted)] mt-0.5">
-            Status, allowlists, Mbps/PPS limits, counters, and sampled flows.
-          </p>
-        </div>
-      </div>
-      <button type="button" onClick={onOpen} className="zf-btn zf-btn-primary zf-btn-sm">
-        Open Dataplane
-      </button>
-    </div>
-  )
-}
-
-function NetworkTabContent({
-  vm,
-  onUpdated,
-  onOpenDataplane,
-}: {
-  vm: VM
-  onUpdated: () => void
-  onOpenDataplane: () => void
-}) {
+function NetworkTab({ vm, onUpdated }: { vm: VM; onUpdated: () => void }) {
   const toast = useToastContext()
   const [interfaces, setInterfaces] = useState<VmInterface[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -782,7 +748,6 @@ function NetworkTabContent({
     <div className="space-y-6">
       {interfacesSection}
       <PortForwardsSection vm={vm} onUpdated={onUpdated} />
-      <DataplaneTeaser onOpen={onOpenDataplane} />
     </div>
   )
 }

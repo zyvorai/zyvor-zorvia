@@ -218,11 +218,7 @@ impl WebhookConfig {
         let url_str = url.into();
         validate_webhook_url(&url_str)?;
         Ok(Self {
-            id: format!(
-                "wh-{}-{}",
-                name_str.to_lowercase().replace(' ', "-"),
-                Utc::now().timestamp()
-            ),
+            id: crate::utils::generate_id("wh", &name_str),
             name: name_str,
             url: url_str,
             events: Vec::new(),

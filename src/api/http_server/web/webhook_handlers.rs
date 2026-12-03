@@ -81,6 +81,10 @@ pub struct CreateWebhookBody {
 pub async fn create_webhook_handler(
     AxumJson(body): AxumJson<CreateWebhookBody>,
 ) -> impl IntoResponse {
+    if body.name.trim().is_empty() {
+        let (st, j) = err_json(400, "INVALID_WEBHOOK", "Webhook name is required");
+        return (st, j).into_response();
+    }
     let mut config = match WebhookConfig::new(&body.name, &body.url) {
         Ok(c) => c,
         Err(e) => {

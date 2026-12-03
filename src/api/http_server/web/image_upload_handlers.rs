@@ -196,7 +196,7 @@ pub async fn get_upload_status_handler(
             .into_response()
         }
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &format!("DataVolume not found: {e}"));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }

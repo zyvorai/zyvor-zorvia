@@ -1,7 +1,7 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-//! Cilium-style colorful platform status for `zorvia status` (no VM name).
+//! Cilium-style colorful platform status for `zorvia vm status` (no VM name).
 
 pub mod ansi;
 pub mod collect;

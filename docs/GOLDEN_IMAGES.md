@@ -103,7 +103,7 @@ alias to a new immutable PVC/DataVolume revision.
 ### HTTP / HTTPS qcow2 source
 
 ```bash
-zorvia --namespace vm-images image-bundle ubuntu-golden \
+zorvia --namespace vm-images guest image-bundle ubuntu-golden \
   --version 24.04-r2 \
   --source https://images.example/ubuntu.qcow2 \
   --source-type http \
@@ -120,7 +120,7 @@ Requires CDI and a working StorageClass. Namespace once, then generate + apply:
 ```bash
 kubectl create ns vm-images
 
-zorvia --namespace vm-images image-bundle ubuntu-golden \
+zorvia --namespace vm-images guest image-bundle ubuntu-golden \
   --version 24.04-r1 \
   --source docker://quay.io/containerdisks/ubuntu:24.04 \
   --source-type registry \
@@ -128,7 +128,7 @@ zorvia --namespace vm-images image-bundle ubuntu-golden \
   --storage-class fast \
   --output ubuntu-golden.yaml
 
-zorvia --namespace vm-images image-bundle fedora-golden \
+zorvia --namespace vm-images guest image-bundle fedora-golden \
   --version 41-r1 \
   --source docker://quay.io/containerdisks/fedora:44 \
   --source-type registry \
@@ -136,7 +136,7 @@ zorvia --namespace vm-images image-bundle fedora-golden \
   --storage-class fast \
   --output fedora-golden.yaml
 
-zorvia --namespace vm-images image-bundle debian-golden \
+zorvia --namespace vm-images guest image-bundle debian-golden \
   --version 12-r1 \
   --source docker://quay.io/containerdisks/debian:12 \
   --source-type registry \
@@ -144,7 +144,7 @@ zorvia --namespace vm-images image-bundle debian-golden \
   --storage-class fast \
   --output debian-golden.yaml
 
-zorvia --namespace vm-images image-bundle almalinux-golden \
+zorvia --namespace vm-images guest image-bundle almalinux-golden \
   --version 9-r1 \
   --source docker://quay.io/containerdisks/almalinux:9 \
   --source-type registry \
@@ -152,7 +152,7 @@ zorvia --namespace vm-images image-bundle almalinux-golden \
   --storage-class fast \
   --output almalinux-golden.yaml
 
-zorvia --namespace vm-images image-bundle rockylinux-golden \
+zorvia --namespace vm-images guest image-bundle rockylinux-golden \
   --version 9-r1 \
   --source docker://quay.io/containerdisks/rockylinux:9 \
   --source-type registry \
@@ -160,7 +160,7 @@ zorvia --namespace vm-images image-bundle rockylinux-golden \
   --storage-class fast \
   --output rockylinux-golden.yaml
 
-zorvia --namespace vm-images image-bundle centos-stream-golden \
+zorvia --namespace vm-images guest image-bundle centos-stream-golden \
   --version 9-r1 \
   --source docker://quay.io/containerdisks/centos-stream:9 \
   --source-type registry \
@@ -168,7 +168,7 @@ zorvia --namespace vm-images image-bundle centos-stream-golden \
   --storage-class fast \
   --output centos-stream-golden.yaml
 
-zorvia --namespace vm-images image-bundle alpine-golden \
+zorvia --namespace vm-images guest image-bundle alpine-golden \
   --version 3.19-r1 \
   --source docker://quay.io/containerdisks/alpine:3.19 \
   --source-type registry \

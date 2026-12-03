@@ -37,7 +37,7 @@ pub async fn ai_diagnose_vm_handler(
     let vm = match client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "VM_NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };

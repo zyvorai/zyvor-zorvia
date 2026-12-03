@@ -98,7 +98,7 @@ pub async fn fabric_get_boot(
     match client.get_vm(&namespace, &name).await {
         Ok(vm) => Json(boot_config_json(&vm)).into_response(),
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }
@@ -128,7 +128,7 @@ pub async fn fabric_set_boot(
     let vm = match client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };
@@ -234,7 +234,7 @@ pub async fn fabric_get_display(
             .into_response()
         }
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }
@@ -305,7 +305,7 @@ pub async fn fabric_get_cpu_model(
     match client.get_vm(&namespace, &name).await {
         Ok(vm) => Json(cpu_model_json(vm.spec.template.spec.domain.cpu.as_ref())).into_response(),
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }
@@ -324,7 +324,7 @@ pub async fn fabric_set_cpu_model(
     let vm = match client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };
@@ -424,7 +424,7 @@ pub async fn fabric_get_watchdog(
             Json(watchdog_config_json(watchdog)).into_response()
         }
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }
@@ -492,7 +492,7 @@ pub async fn fabric_get_serials(
     let client = s.client();
     drop(s);
     if let Err(e) = client.get_vm(&namespace, &name).await {
-        let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+        let (st, j) = lookup_error(&e);
         return (st, j).into_response();
     }
     Json(json!([{ "type": "pty" }])).into_response()
@@ -558,7 +558,7 @@ pub async fn fabric_get_firmware_status(
     match client.get_vm(&namespace, &name).await {
         Ok(vm) => Json(firmware_status_json(&vm)).into_response(),
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }
@@ -647,7 +647,7 @@ async fn set_secure_boot(
     let vm = match client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };
@@ -706,7 +706,7 @@ pub async fn fabric_reset_nvram(
     let vm = match client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };
@@ -753,7 +753,7 @@ pub async fn fabric_get_cpu_affinity(
     let client = s.client();
     drop(s);
     if let Err(e) = client.get_vm(&namespace, &name).await {
-        let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+        let (st, j) = lookup_error(&e);
         return (st, j).into_response();
     }
     Json(json!(Vec::<u32>::new())).into_response()

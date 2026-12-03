@@ -97,7 +97,7 @@ pub async fn fabric_get_migration(
     match client.get_migration(&namespace, &id).await {
         Ok(m) => Json(migration_json(&m)).into_response(),
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }
@@ -114,7 +114,7 @@ pub async fn fabric_cancel_migration(
     match client.cancel_migration(&namespace, &id).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }

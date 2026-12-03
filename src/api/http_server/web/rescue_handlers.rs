@@ -175,7 +175,7 @@ pub async fn rescue_vm_handler(
     let vm = match kube_client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &format!("VM '{name}' not found: {e}"));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };

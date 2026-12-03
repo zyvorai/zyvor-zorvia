@@ -55,7 +55,7 @@ pub fn handle_profiles(details: bool) -> Result<()> {
         "{}",
         color::muted("Use 'zorvia profile <name>' for details")
     );
-    println!("{}", color::muted("Create custom: zorvia profile-create <name> --cpus <n> --memory <size> --disk-size <size>"));
+    println!("{}", color::muted("Create custom: zorvia profile profile-create <name> --cpus <n> --memory <size> --disk-size <size>"));
     Ok(())
 }
 
@@ -145,7 +145,7 @@ pub fn handle_profile_create(
     println!(
         "{}",
         color::muted(&format!(
-            "  Use with: zorvia create <vm-name> --template <os> --profile {}",
+            "  Use with: zorvia vm create <vm-name> --template <os> --profile {}",
             name
         ))
     );
@@ -320,7 +320,7 @@ pub fn handle_blueprints(tag: Option<String>, details: bool) -> Result<()> {
     );
     println!(
         "{}",
-        color::muted("Create custom: zorvia blueprint-create <name> --from-file <file>")
+        color::muted("Create custom: zorvia blueprint blueprint-create <name> --from-file <file>")
     );
     Ok(())
 }
@@ -539,7 +539,7 @@ pub fn handle_blueprint_create(
     );
     println!(
         "{}",
-        color::muted(&format!("  Deploy with: zorvia deploy {}", name))
+        color::muted(&format!("  Deploy with: zorvia blueprint deploy {}", name))
     );
     Ok(())
 }
@@ -897,7 +897,7 @@ pub fn handle_recommend(workload: String, alternatives: bool) -> Result<()> {
                 println!(
                     "    {}",
                     color::command(&format!(
-                        "zorvia create my-vm --template {} --profile {}",
+                        "zorvia vm create my-vm --template {} --profile {}",
                         profile
                             .recommended_os
                             .first()

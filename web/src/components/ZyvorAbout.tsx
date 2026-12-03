@@ -66,7 +66,7 @@ export default function ZyvorAbout({ className = '' }: { className?: string }) {
             {ZYVOR_BRAND}
           </a>{' '}
           product family — clustering, networking, security, storage, HA, GPU passthrough, and
-          operators on FluxVM, a disposable-VM engine with no systemd dependency. Daemon:{' '}
+          operations for KubeVirt virtual machines on Kubernetes. Server:{' '}
           <span className="font-mono text-[var(--zf-muted)]">{ZYVOR_FABRIC_DAEMON}</span>.
         </p>
         <p className="text-xs text-[var(--zf-muted)] leading-relaxed">

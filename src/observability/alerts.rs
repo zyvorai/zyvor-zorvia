@@ -54,11 +54,7 @@ impl AlertRule {
         condition: AlertCondition,
     ) -> Self {
         let name_str = name.into();
-        let id = format!(
-            "alert-{}-{}",
-            name_str.to_lowercase().replace(' ', "-"),
-            Utc::now().timestamp()
-        );
+        let id = crate::utils::generate_id("alert", &name_str);
 
         Self {
             id,
@@ -235,8 +231,11 @@ impl AlertManager {
         self.rules.push(rule);
     }
 
-    pub fn remove_rule(&mut self, rule_id: &str) {
+    /// Returns false when no rule has this id.
+    pub fn remove_rule(&mut self, rule_id: &str) -> bool {
+        let before = self.rules.len();
         self.rules.retain(|r| r.id != rule_id);
+        self.rules.len() < before
     }
 
     pub fn get_rules(&self) -> &[AlertRule] {
@@ -267,16 +266,16 @@ impl AlertManager {
         self.active_alerts.push_back(alert);
     }
 
-    pub fn resolve_alert(&mut self, alert_id: &str) {
-        if let Some(alert) = self.active_alerts.iter_mut().find(|a| a.id == alert_id) {
-            alert.resolve();
-        }
+    /// Returns false when no alert has this id.
+    pub fn resolve_alert(&mut self, alert_id: &str) -> bool {
+        let found = self.active_alerts.iter_mut().find(|a| a.id == alert_id);
+        found.map(|alert| alert.resolve()).is_some()
     }
 
-    pub fn silence_alert(&mut self, alert_id: &str) {
-        if let Some(alert) = self.active_alerts.iter_mut().find(|a| a.id == alert_id) {
-            alert.silence();
-        }
+    /// Returns false when no alert has this id.
+    pub fn silence_alert(&mut self, alert_id: &str) -> bool {
+        let found = self.active_alerts.iter_mut().find(|a| a.id == alert_id);
+        found.map(|alert| alert.silence()).is_some()
     }
 
     pub fn alerts_by_severity(&self, severity: AlertSeverity) -> Vec<&Alert> {

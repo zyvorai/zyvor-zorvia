@@ -143,6 +143,21 @@ impl Default for DriftOptions {
     }
 }
 
+/// Rewrites YAML tags (`!efi {..}`), which is how Zorvia's own VMConfig YAML
+/// writes enums with fields, into the `{efi: {..}}` form JSON can hold.
+fn untag(value: serde_yaml::Value) -> serde_yaml::Value {
+    use serde_yaml::Value as Yaml;
+    match value {
+        Yaml::Tagged(tagged) => {
+            let tag = tagged.tag.to_string().trim_start_matches('!').to_string();
+            Yaml::Mapping(std::iter::once((Yaml::String(tag), untag(tagged.value))).collect())
+        }
+        Yaml::Mapping(map) => Yaml::Mapping(map.into_iter().map(|(k, v)| (k, untag(v))).collect()),
+        Yaml::Sequence(items) => Yaml::Sequence(items.into_iter().map(untag).collect()),
+        other => other,
+    }
+}
+
 /// Semantic drift engine.
 pub struct DriftEngine {
     options: DriftOptions,
@@ -159,7 +174,9 @@ impl DriftEngine {
 
     /// Parse either YAML or JSON into a JSON value.
     pub fn parse_manifest(content: &str) -> Result<Value> {
-        serde_yaml::from_str::<Value>(content).context("failed to parse manifest as YAML/JSON")
+        let yaml: serde_yaml::Value =
+            serde_yaml::from_str(content).context("failed to parse manifest as YAML/JSON")?;
+        serde_json::to_value(untag(yaml)).context("failed to parse manifest as YAML/JSON")
     }
 
     /// Read and parse a manifest file.
@@ -553,6 +570,15 @@ mod tests {
 
     fn engine() -> DriftEngine {
         DriftEngine::new(DriftOptions::default())
+    }
+
+    #[test]
+    fn generated_vmconfig_yaml_with_tagged_enums_parses() {
+        let value = DriftEngine::parse_manifest(
+            "firmware:\n  bootloader: !efi\n    secure_boot: false\n    persistent: true\n",
+        )
+        .unwrap();
+        assert_eq!(value["firmware"]["bootloader"]["efi"]["persistent"], true);
     }
 
     #[test]

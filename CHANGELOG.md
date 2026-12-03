@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (testing pass)
+- `zorvia api webhook-create`/`delete` and `zorvia observability alerts-create` no longer wipe the API server's webhooks and alert rules on the same host: the CLI wrote a different file format to the same store. Both now use the server's store.
+- Looking up a VM, migration, disk, DataVolume and similar no longer answers 404 when the cluster is unreachable or refuses the request; only a missing object is a 404. Resolving, silencing or deleting an unknown alert is now a 404 instead of a silent 204.
+- Webhooks created in the same second no longer overwrite each other, and names with a `/` give addressable ids. Empty webhook names, invalid or oversized (over 50) warm pools and out-of-range schedule times are rejected instead of being accepted or silently changed. `POST /api/v1/vm-lint` rejects bodies without a `spec` instead of reporting them clean.
+- `zorvia change lint`/`drift`/`plan` read the VMConfig YAML Zorvia generates for Windows templates (`bootloader: !efi`).
+- CLI commands that only exercise internal models (cost reports and budgets, security scan and hardening, tenancy, automation and others) now say so on stderr.
+- CLI hints and docs use the nested command names; `info` reports the real minimum Rust version; the `api-serve` banner no longer says `Auth: none`.
+- `GET /api/instance` no longer claims every deployment is Kubernetes on NodePort 30152; device inventory no longer reports Multus installed when the lookup fails.
+- Web console: removed the VM Dataplane tab (every call answered 501), replaced error hints that pointed at another product, and the About dialog shows the real version.
+- `deploy/remote-deploy.sh --uninstall` also removes the k3s auto-deploy manifest, which re-created the deployment.
+
 ### Fixed (install)
 - `deploy/remote-deploy.sh --uninstall` removes the Kubernetes deployment, service and RBAC too (it said "removed" while the console kept running), and the documented `helm` install now creates the credentials and uses the published image.
 

@@ -155,6 +155,10 @@ use config::AppConfig;
 
 /// Main entry point for the library
 pub async fn run(mut cli: Cli) -> Result<()> {
+    if cli::model_only::is_model_only(&cli.command) {
+        eprintln!("{}", cli::model_only::NOTICE);
+    }
+
     // Load application config file
     let app_config = if let Some(ref config_path) = cli.config {
         match AppConfig::load_from(std::path::PathBuf::from(config_path)) {

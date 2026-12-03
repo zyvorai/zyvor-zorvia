@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 //! Disk resize (PVC grow) and real network interface listing — both exist
-//! today only as CLI commands (`zorvia disk-expand`, `zorvia network-list`)
+//! today only as CLI commands (`zorvia disk disk-expand`, `zorvia network network-list`)
 //! with no REST route. `network-list`'s CLI implementation only reads VM
 //! spec config and always leaves MAC/IP empty; this combines spec config
 //! with live VMI status so MAC/IP addresses are actually populated.
@@ -81,7 +81,7 @@ pub async fn fabric_list_disks(
     let vm = match client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };
@@ -173,7 +173,7 @@ pub async fn fabric_list_interfaces(
     let vm = match client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };

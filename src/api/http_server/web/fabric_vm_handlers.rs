@@ -737,7 +737,7 @@ pub async fn fabric_add_port_forward(
                 Json(body).into_response()
             }
             Err(e) => {
-                let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+                let (st, j) = lookup_error(&e);
                 (st, j).into_response()
             }
         },
@@ -762,7 +762,11 @@ pub async fn fabric_remove_port_forward(
     {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = if e.to_string().starts_with("No port-forward found") {
+                err_json(404, "NOT_FOUND", &e.to_string())
+            } else {
+                lookup_error(&e)
+            };
             (st, j).into_response()
         }
     }
@@ -827,7 +831,7 @@ pub async fn fabric_cloud_init(
 // ---- Tags: freeform tag names stored as `tag.zorvia.io/<name>: "true"`
 // labels, reusing the vCenter-migration key/value metadata machinery in
 // `crate::vcenter_ops::metadata` (already tested, already wired to the CLI's
-// `zorvia tag-set`/`tag-remove`). The web console's tag model is a flat
+// `zorvia inventory tag-set`/`tag-remove`). The web console's tag model is a flat
 // list of names rather than key=value pairs, so each tag becomes its own
 // boolean-ish label; the list is reconstructed by reading back the *keys*
 // of every label with the `tag.zorvia.io/` prefix.
@@ -908,7 +912,7 @@ pub async fn fabric_set_tags(
     let vm = match client.get_vm(&namespace, &name).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };
@@ -997,7 +1001,7 @@ pub async fn fabric_clone_vm(
     let src = match client.get_vm(&namespace, &source).await {
         Ok(vm) => vm,
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };

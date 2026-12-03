@@ -178,7 +178,7 @@ test.describe('lab console crawl', () => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto('/app/disk-images')
     const term = page.getByTestId('disk-images-terminal')
-    await expect(term).toContainText('zorvia images')
+    await expect(term).toContainText('zorvia template images')
     await expect(term.locator('tbody tr').first()).toBeVisible({ timeout: 20_000 })
     await page.getByLabel('Search disk images').fill('ubuntu')
     await expect(term).toContainText('grep -i "ubuntu"')

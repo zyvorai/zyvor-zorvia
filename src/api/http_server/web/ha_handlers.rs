@@ -28,7 +28,7 @@ pub async fn get_ha_policy_handler(
         }))
         .into_response(),
         Err(e) => {
-            let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             (st, j).into_response()
         }
     }

@@ -3,43 +3,6 @@
 
 use crate::tui::colors::cli as color;
 use anyhow::Result;
-use serde::{Deserialize, Serialize};
-
-#[derive(Default, Serialize, Deserialize)]
-struct AlertStore {
-    rules: Vec<serde_json::Value>,
-}
-
-impl AlertStore {
-    fn path() -> std::path::PathBuf {
-        dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("/tmp"))
-            .join("zorvia")
-            .join("alerts.json")
-    }
-
-    fn load() -> Self {
-        let path = Self::path();
-        if path.exists() {
-            std::fs::read_to_string(&path)
-                .ok()
-                .and_then(|c| serde_json::from_str(&c).ok())
-                .unwrap_or_default()
-        } else {
-            Self::default()
-        }
-    }
-
-    fn save(&self) {
-        let path = Self::path();
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(content) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(&path, content);
-        }
-    }
-}
 
 /// Parse a log level string into a LogLevel enum.
 /// Supported values (case-insensitive): debug, info, warning, error, critical.
@@ -247,17 +210,14 @@ pub fn handle_alerts_list(
     severity: Option<String>,
     output: String,
 ) -> Result<()> {
-    use crate::observability::alerts::AlertRule;
+    use crate::observability::alerts::{AlertManager, AlertRule};
 
     println!("{}", color::header("Alert Rules"));
     println!();
 
-    let store = AlertStore::load();
-    let rules: Vec<AlertRule> = store
-        .rules
-        .iter()
-        .filter_map(|v| serde_json::from_value(v.clone()).ok())
-        .collect();
+    // The same store the API server on this host uses.
+    let manager = AlertManager::load();
+    let rules: &[AlertRule] = manager.get_rules();
 
     let filtered: Vec<_> = rules
         .iter()
@@ -363,12 +323,9 @@ pub fn handle_alerts_create(
     let rule = AlertRule::new(&name, alert_severity, condition)
         .with_duration(chrono::TimeDelta::minutes(duration));
 
-    // Persist the alert rule
-    let mut store = AlertStore::load();
-    if let Ok(value) = serde_json::to_value(&rule) {
-        store.rules.push(value);
-        store.save();
-    }
+    let mut manager = crate::observability::alerts::AlertManager::load();
+    manager.add_rule(rule.clone());
+    manager.save()?;
 
     println!("  Name:      {}", color::value(&rule.name));
     println!("  Severity:  {}", rule.severity);

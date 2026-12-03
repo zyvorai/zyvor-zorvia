@@ -97,8 +97,12 @@ pub async fn create_backup_policy_handler(
         let (st, j) = err_json(400, "INVALID_NAME", "Policy name is required");
         return (st, j).into_response();
     }
-    let hour = body.hour.unwrap_or(2).min(23);
-    let minute = body.minute.unwrap_or(0).min(59);
+    if let Err(msg) = check_schedule_time(body.hour, body.minute, body.day_of_month) {
+        let (st, j) = err_json(400, "INVALID_TIME", msg);
+        return (st, j).into_response();
+    }
+    let hour = body.hour.unwrap_or(2);
+    let minute = body.minute.unwrap_or(0);
     let schedule_type = match body.schedule_type.as_str() {
         "hourly" => ScheduleType::hourly(minute),
         "daily" => ScheduleType::daily(hour, minute),

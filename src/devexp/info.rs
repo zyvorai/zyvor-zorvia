@@ -149,7 +149,7 @@ impl EnvironmentInfo {
 
         Self {
             zorvia_version: env!("CARGO_PKG_VERSION").to_string(),
-            rust_version: "1.70+".to_string(),
+            rust_version: concat!(env!("CARGO_PKG_RUST_VERSION"), "+").to_string(),
             os: std::env::consts::OS.to_string(),
             arch: std::env::consts::ARCH.to_string(),
             kubernetes: k8s,
@@ -297,7 +297,7 @@ pub fn run_diagnostics() -> Vec<DiagnosticCheck> {
     // Check Rust version
     checks.push(DiagnosticCheck::pass(
         "rust",
-        "Compiled with Rust 1.70+".to_string(),
+        concat!("Compiled for Rust ", env!("CARGO_PKG_RUST_VERSION"), "+").to_string(),
     ));
 
     checks
