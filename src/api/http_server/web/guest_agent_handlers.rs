@@ -47,7 +47,7 @@ async fn connected_client(
             Err(Box::new((st, j).into_response()))
         }
         Err(e) => {
-            let (st, j) = err_json(404, "VM_NOT_FOUND", &sanitize_error(&e));
+            let (st, j) = lookup_error(&e);
             Err(Box::new((st, j).into_response()))
         }
     }

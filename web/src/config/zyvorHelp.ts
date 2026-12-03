@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { ZYVOR_COPY, ZYVOR_URL } from '../components/ZyvorBrand'
+import pkg from '../../package.json'
 
 export { ZYVOR_URL, ZYVOR_COPY }
 
@@ -28,7 +29,7 @@ export type ProductHelpMeta = {
 export const ZORVIA_HELP: ProductHelpMeta = {
   name: 'Zorvia',
   tagline: 'KubeVirt VMs for private cloud — one control plane',
-  version: '0.2.0',
+  version: pkg.version,
   productUrl: 'https://zyvor.dev',
 }
 

@@ -2578,16 +2578,21 @@ pub mod web {
         let hostname = std::env::var("HOSTNAME")
             .or_else(|_| std::env::var("HOST"))
             .unwrap_or_else(|_| "zorvia".into());
+        let in_cluster = std::env::var_os("KUBERNETES_SERVICE_HOST").is_some();
+        let namespace =
+            std::fs::read_to_string("/var/run/secrets/kubernetes.io/serviceaccount/namespace")
+                .ok()
+                .map(|n| n.trim().to_string())
+                .filter(|n| !n.is_empty());
         Json(serde_json::json!({
             "product": "Zorvia",
             "product_id": "zorvia",
             "version": env!("CARGO_PKG_VERSION"),
             "hostname": hostname,
-            "deploy_mode": "kubernetes",
-            "deploy_label": "Kubernetes · NodePort 30152",
-            "kubernetes": true,
-            "kubernetes_namespace": "zorvia-system",
-            "listen": ":30152",
+            "deploy_mode": if in_cluster { "kubernetes" } else { "host" },
+            "deploy_label": if in_cluster { "Kubernetes" } else { "Standalone server" },
+            "kubernetes": in_cluster,
+            "kubernetes_namespace": namespace,
         }))
     }
 
@@ -2743,7 +2748,7 @@ pub mod web {
                 Json(body).into_response()
             }
             Err(e) => {
-                let (st, j) = err_json(404, "NOT_FOUND", &sanitize_error(&e));
+                let (st, j) = lookup_error(&e);
                 (st, j).into_response()
             }
         }
@@ -3198,6 +3203,44 @@ pub mod web {
             _ => 500,
         };
         err_json(status, code, &client_error_message(e))
+    }
+
+    /// Rejects schedule times that would otherwise be silently moved to a
+    /// different hour or day.
+    pub(crate) fn check_schedule_time(
+        hour: Option<u32>,
+        minute: Option<u32>,
+        day_of_month: Option<u32>,
+    ) -> Result<(), &'static str> {
+        if hour.is_some_and(|h| h > 23) {
+            return Err("hour must be between 0 and 23");
+        }
+        if minute.is_some_and(|m| m > 59) {
+            return Err("minute must be between 0 and 59");
+        }
+        if day_of_month.is_some_and(|d| !(1..=31).contains(&d)) {
+            return Err("day_of_month must be between 1 and 31");
+        }
+        Ok(())
+    }
+
+    /// Error response for looking something up: 404 only when it really does
+    /// not exist. An unreachable or refusing apiserver is a 500, so clients do
+    /// not take a cluster outage for a deleted object.
+    fn lookup_error(e: &anyhow::Error) -> (StatusCode, Json<serde_json::Value>) {
+        let own_missing = matches!(
+            e.downcast_ref::<crate::utils::ZorviaError>(),
+            Some(crate::utils::ZorviaError::VmNotFound(_))
+        );
+        let api_missing = matches!(
+            e.downcast_ref::<::kube::Error>(),
+            Some(::kube::Error::Api(ae)) if ae.code == 404
+        );
+        if own_missing || api_missing {
+            err_json(404, "NOT_FOUND", &client_error_message(e))
+        } else {
+            vm_action_error("INTERNAL_ERROR", e)
+        }
     }
 
     // ── VM Endpoints ──────────────────────────────────────────────

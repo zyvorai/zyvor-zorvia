@@ -190,25 +190,34 @@ pub async fn create_alert_rule_handler(
     (StatusCode::CREATED, Json(rule_json(&rule))).into_response()
 }
 
-pub async fn delete_alert_rule_handler(Path(id): Path<String>) -> impl IntoResponse {
+/// Applies one change to the stored rules and alerts: 204 when it applied, 404
+/// when there is nothing with that id.
+fn change_alerts(
+    what: &str,
+    change: impl FnOnce(&mut AlertManager) -> bool,
+) -> axum::response::Response {
     let mut mgr = AlertManager::load();
-    mgr.remove_rule(&id);
-    let _ = mgr.save();
+    if !change(&mut mgr) {
+        let (st, j) = err_json(404, "NOT_FOUND", what);
+        return (st, j).into_response();
+    }
+    if let Err(e) = mgr.save() {
+        let (st, j) = err_json(500, "PERSIST_FAILED", &e.to_string());
+        return (st, j).into_response();
+    }
     StatusCode::NO_CONTENT.into_response()
+}
+
+pub async fn delete_alert_rule_handler(Path(id): Path<String>) -> impl IntoResponse {
+    change_alerts("No such alert rule", |m| m.remove_rule(&id))
 }
 
 pub async fn resolve_alert_handler(Path(id): Path<String>) -> impl IntoResponse {
-    let mut mgr = AlertManager::load();
-    mgr.resolve_alert(&id);
-    let _ = mgr.save();
-    StatusCode::NO_CONTENT.into_response()
+    change_alerts("No such alert", |m| m.resolve_alert(&id))
 }
 
 pub async fn silence_alert_handler(Path(id): Path<String>) -> impl IntoResponse {
-    let mut mgr = AlertManager::load();
-    mgr.silence_alert(&id);
-    let _ = mgr.save();
-    StatusCode::NO_CONTENT.into_response()
+    change_alerts("No such alert", |m| m.silence_alert(&id))
 }
 
 /// Spawns the loop that actually evaluates alert rules against real VM

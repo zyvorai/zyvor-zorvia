@@ -21,7 +21,7 @@ pub struct CloudImage {
     pub size_bytes: u64,
 }
 
-/// One entry in the Create VM / Disk Images catalog (`GET /api/images`, `zorvia images`).
+/// One entry in the Create VM / Disk Images catalog (`GET /api/images`, `zorvia template images`).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct DiskImage {
     pub name: String,

@@ -10,7 +10,11 @@ use super::*;
 use crate::gitops::lint::{lint_vm, RULES};
 
 pub async fn vm_lint_handler(Json(manifest): Json<serde_json::Value>) -> impl IntoResponse {
-    if !manifest.is_object() {
+    // Anything without a spec would lint as a clean, live-migratable VM.
+    if !manifest
+        .get("spec")
+        .is_some_and(serde_json::Value::is_object)
+    {
         let (st, j) = err_json(
             400,
             "INVALID",
@@ -41,7 +45,14 @@ mod tests {
 
     #[tokio::test]
     async fn non_object_bodies_are_rejected() {
-        for v in [json!(null), json!(3), json!("x"), json!([1])] {
+        for v in [
+            json!(null),
+            json!(3),
+            json!("x"),
+            json!([1]),
+            json!({}),
+            json!({"manifest": "kind: VirtualMachine"}),
+        ] {
             let (st, _) = body(vm_lint_handler(Json(v)).await.into_response()).await;
             assert_eq!(st, 400);
         }

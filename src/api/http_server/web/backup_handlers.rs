@@ -95,7 +95,11 @@ fn backup_error(action: &str, e: impl std::fmt::Display) -> axum::response::Resp
     // as "Failed to get snapshot 'x'" hides the Kubernetes NotFound underneath,
     // and `sanitize_error` would otherwise mask it as a generic 500.
     let full = format!("{e:#}").to_ascii_lowercase();
-    let (code, kind) = if full.contains("notfound") || full.contains("not found") {
+    // A client that cannot be built is never a missing backup, even though the
+    // reason may read "environment variable not found".
+    let missing =
+        action != "connect to cluster" && (full.contains("notfound") || full.contains("not found"));
+    let (code, kind) = if missing {
         (404, "NOT_FOUND")
     } else if full.contains("already exists") || full.contains("conflict") {
         (409, "CONFLICT")

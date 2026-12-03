@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { formatUserError } from './apiError'
-import { ZYVOR_FABRIC_DAEMON, ZYVOR_FABRIC_HELP } from '../config/zyvorHelp'
+import { ZORVIA_HELP } from '../config/zyvorHelp'
 
-const FABRIC = ZYVOR_FABRIC_HELP.name
-const DAEMON = ZYVOR_FABRIC_DAEMON
+const PRODUCT = ZORVIA_HELP.name
 
 /** Contextual hints for ErrorBanner based on error text or stable codes. */
 export function hintsForError(err: unknown, domain?: 'vm' | 'storage' | 'network' | 'auth'): string[] {
@@ -14,16 +13,15 @@ export function hintsForError(err: unknown, domain?: 'vm' | 'storage' | 'network
 
   if (domain === 'storage' || msg.includes('storage') || msg.includes('pool') || msg.includes('volume')) {
     hints.push(
-      'List storage pools under Storage or Storage Pools',
-      `Confirm the image path exists and is readable by ${FABRIC}`,
-      'For NFS pools, verify mount and pool health endpoints',
+      'Check the claims and classes in the cluster: kubectl get pvc,storageclass',
+      `Confirm the ${PRODUCT} service account may list them`,
     )
   }
 
   if (domain === 'network' || msg.includes('network') || msg.includes('bridge')) {
     hints.push(
-      'Check networkd status: networkctl status',
-      'Verify bridge and firewall configuration in Network / Net Security',
+      'Check the objects in the cluster: kubectl get networkpolicy,service',
+      `Confirm the ${PRODUCT} service account may read networking resources`,
     )
   }
 
@@ -42,14 +40,14 @@ export function hintsForError(err: unknown, domain?: 'vm' | 'storage' | 'network
 
   if (domain === 'vm' || msg.includes('not found') || msg.includes('vm ')) {
     hints.push(
-      `Refresh the VM list — the guest may have been removed outside ${FABRIC}`,
-      'Confirm FluxVM is reachable and the VM exists under Virtual Machines',
+      `Refresh the VM list — the VM may have been removed outside ${PRODUCT}`,
+      `Confirm ${PRODUCT} can reach the Kubernetes API and KubeVirt is installed`,
     )
   }
 
   if (hints.length === 0) {
     hints.push(
-      `Confirm ${FABRIC} is running: systemctl status ${DAEMON}`,
+      `Confirm ${PRODUCT} can reach the Kubernetes API (see the server log)`,
       'Check API reachability at /health',
       'Verify your session has not expired',
     )

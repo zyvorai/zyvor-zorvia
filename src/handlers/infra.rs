@@ -80,7 +80,7 @@ pub async fn handle_snapshot_create(
             println!("{}", color::info("Check snapshot status with:"));
             println!(
                 "  {}",
-                color::command(&format!("zorvia snapshot-get {}", snapshot_name))
+                color::command(&format!("zorvia snapshot snapshot-get {}", snapshot_name))
             );
         }
         Err(e) => {
@@ -669,7 +669,7 @@ pub async fn handle_disk_expand(
                     "     {}",
                     color::command("echo 1 | sudo tee /sys/class/block/vda/device/rescan")
                 );
-                println!("  2. Expand filesystem (see: zorvia disk-script)");
+                println!("  2. Expand filesystem (see: zorvia disk disk-script)");
             }
             Err(e) => {
                 println!("{} Failed to resize PVC: {}", color::error("✗"), e);
@@ -828,7 +828,7 @@ pub async fn handle_disk_health(vm: String, detailed: bool, namespace: &str) -> 
         println!();
         println!(
             "{}",
-            color::info("ℹ Use 'zorvia disk-expand' to expand disks")
+            color::info("ℹ Use 'zorvia disk disk-expand' to expand disks")
         );
     }
     Ok(())
@@ -1334,7 +1334,7 @@ pub fn handle_network_traffic(
         "{}",
         color::info("Network metrics require Prometheus or guest agent integration")
     );
-    println!("  Configure with: zorvia config set monitoring.prometheus-url <url>");
+    println!("  The CLI does not collect traffic history; query your Prometheus directly.");
     println!();
     println!("  {}", color::muted("No network traffic data available"));
     Ok(())

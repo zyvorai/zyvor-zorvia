@@ -406,7 +406,7 @@ pub async fn handle_create(
                     println!(
                         "  Status: {} (use '{}' to start)",
                         color::vm_status("Stopped"),
-                        color::command(&format!("zorvia start {}", name))
+                        color::command(&format!("zorvia vm start {}", name))
                     );
                 }
                 Err(e) => {
@@ -842,7 +842,7 @@ pub fn handle_images(output: String) -> Result<()> {
             println!(
                 "{}",
                 color::muted(&format!(
-                    "total {} · zorvia create <vm> --container-disk <SOURCE> | --disk-size <N>Gi",
+                    "total {} · zorvia vm create <vm> --container-disk <SOURCE> | --disk-size <N>Gi",
                     images.len()
                 ))
             );

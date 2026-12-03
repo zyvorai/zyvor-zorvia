@@ -149,6 +149,8 @@ if $UNINSTALL_MODE; then
         $SUDO rm -f /etc/systemd/system/zorvia-web.service
         $SUDO systemctl daemon-reload
         rm -rf $REMOTE_DIR
+        # k3s re-applies anything left here, which would bring the deployment back.
+        $SUDO rm -f /var/lib/rancher/k3s/server/manifests/zorvia-web.yaml /var/lib/rancher/k3s/server/manifests/zorvia-api.yaml
         if [ -f /etc/rancher/k3s/k3s.yaml ] && command -v kubectl >/dev/null 2>&1; then
             k() { $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl \"\$@\"; }
             k -n zorvia-system delete deployment/zorvia-api service/zorvia-api serviceaccount/zorvia --ignore-not-found || exit 1

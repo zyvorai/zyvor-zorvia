@@ -177,7 +177,7 @@ pub fn handle_config_load(name: String, output: Option<String>, format: String) 
             println!();
             println!(
                 "{}",
-                color::info("ℹ Save a template first with 'zorvia config-save'")
+                color::info("ℹ Save a template first with 'zorvia dev config-save'")
             );
             println!(
                 "  {}",
@@ -252,7 +252,7 @@ pub fn handle_config_list(
         println!("  {}", color::muted("No saved configurations found"));
         println!(
             "  {}",
-            color::muted("Use 'zorvia config-save' to save a configuration")
+            color::muted("Use 'zorvia dev config-save' to save a configuration")
         );
     }
 

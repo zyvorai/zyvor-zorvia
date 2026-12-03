@@ -38,6 +38,9 @@ pub async fn list_warm_pools_handler() -> impl IntoResponse {
     Json(mgr.all().iter().map(pool_json).collect::<Vec<_>>()).into_response()
 }
 
+/// Largest standby pool: each member is a real VM with its own disks.
+const MAX_POOL_SIZE: u32 = 50;
+
 #[derive(Debug, Deserialize)]
 pub struct CreateWarmPoolBody {
     pub name: String,
@@ -50,6 +53,18 @@ pub async fn create_warm_pool_handler(
 ) -> impl IntoResponse {
     if body.name.trim().is_empty() {
         let (st, j) = err_json(400, "INVALID_NAME", "Pool name is required");
+        return (st, j).into_response();
+    }
+    if let Err(e) = crate::kube::lifecycle::validate_k8s_name("Pool name", &body.name) {
+        let (st, j) = err_json(400, "INVALID_NAME", &e.to_string());
+        return (st, j).into_response();
+    }
+    if body.size == 0 || body.size > MAX_POOL_SIZE {
+        let (st, j) = err_json(
+            400,
+            "INVALID_SIZE",
+            &format!("size must be between 1 and {MAX_POOL_SIZE}"),
+        );
         return (st, j).into_response();
     }
     if crate::templates::TEMPLATES.get(&body.template).is_none() {

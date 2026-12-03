@@ -154,7 +154,7 @@ impl TroubleshootSession {
                         prerequisites: Vec::new(),
                         rollback_plan: "Restore previous network policy".to_string(),
                         automated: false,
-                        commands: vec!["zorvia network-policies".to_string()],
+                        commands: vec!["zorvia network network-policies".to_string()],
                     });
                 }
                 SymptomCategory::Storage => {
@@ -172,7 +172,7 @@ impl TroubleshootSession {
                         prerequisites: vec!["Storage class supports expansion".to_string()],
                         rollback_plan: "Snapshot before expansion".to_string(),
                         automated: true,
-                        commands: vec!["zorvia disk-expand --vm <name> --size +10Gi".to_string()],
+                        commands: vec!["zorvia disk disk-expand <vm> <disk> <new-size>".to_string()],
                     });
                 }
                 _ => {

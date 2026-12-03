@@ -160,7 +160,7 @@ export default function DiskImages() {
         <div className="whitespace-pre text-[#f2f2f2]" data-testid="disk-images-terminal">
           <div>
             {prompt}
-            <span>zorvia images</span>
+            <span>zorvia template images</span>
             {search && (
               <>
                 <span style={{ color: DIM }}> | </span>

@@ -27,6 +27,8 @@ enum Nad {
     NoCrd,
     NotFound,
     Found(Option<String>),
+    /// The lookup itself failed (unreachable apiserver, RBAC).
+    Unknown,
 }
 
 async fn lookup_nad(client: &kube::Client, namespace: &str, name: &str) -> Nad {
@@ -45,8 +47,8 @@ async fn lookup_nad(client: &kube::Client, namespace: &str, name: &str) -> Nad {
             Nad::NoCrd
         }
         Err(kube::Error::Api(e)) if e.code == 404 => Nad::NotFound,
-        // Cannot tell (RBAC, transient): report as not found rather than guess installed.
-        Err(_) => Nad::NotFound,
+        // Cannot tell (RBAC, transient): do not claim Multus is installed.
+        Err(_) => Nad::Unknown,
     }
 }
 
@@ -85,9 +87,9 @@ pub(crate) async fn collect_inventory(client: &kube::Client) -> DeviceInventory 
             inv.kubevirt = Some(KubevirtDevices::from_configuration(&cfg));
         }
     }
-    inv.multus_installed = !matches!(
+    inv.multus_installed = matches!(
         lookup_nad(client, "default", "zorvia-probe").await,
-        Nad::NoCrd
+        Nad::Found(_) | Nad::NotFound
     );
     if inv.multus_installed {
         let nads = list_sriov_attachments(client).await;

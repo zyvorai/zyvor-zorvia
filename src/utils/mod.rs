@@ -18,7 +18,13 @@ pub use error::ZorviaError;
 /// ```
 pub fn generate_id(prefix: &str, name: &str) -> String {
     use chrono::Utc;
-    let sanitized = name.to_lowercase().replace(' ', "-");
+    // Ids end up in URL paths, so anything else (a "/" would make the object
+    // impossible to address) becomes a dash.
+    let sanitized: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '-' })
+        .collect();
     let truncated_name = if sanitized.chars().count() > 20 {
         &sanitized[..sanitized
             .char_indices()
@@ -96,5 +102,11 @@ mod generate_id_tests {
     fn ids_generated_in_a_burst_are_unique() {
         let ids: HashSet<String> = (0..2000).map(|_| generate_id("vm", "web")).collect();
         assert_eq!(ids.len(), 2000);
+    }
+
+    #[test]
+    fn ids_are_safe_to_put_in_a_url_path() {
+        let id = generate_id("wh", "ops/slack #1?");
+        assert!(id.chars().all(|c| c.is_alphanumeric() || c == '-'), "{id}");
     }
 }

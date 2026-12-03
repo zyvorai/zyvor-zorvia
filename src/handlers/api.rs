@@ -3,43 +3,6 @@
 
 use crate::tui::colors::cli as color;
 use anyhow::Result;
-use serde::{Deserialize, Serialize};
-
-#[derive(Default, Serialize, Deserialize)]
-struct WebhookStore {
-    webhooks: Vec<serde_json::Value>,
-}
-
-impl WebhookStore {
-    fn path() -> std::path::PathBuf {
-        dirs::data_dir()
-            .unwrap_or_else(|| std::path::PathBuf::from("/tmp"))
-            .join("zorvia")
-            .join("webhooks.json")
-    }
-
-    fn load() -> Self {
-        let path = Self::path();
-        if path.exists() {
-            std::fs::read_to_string(&path)
-                .ok()
-                .and_then(|c| serde_json::from_str(&c).ok())
-                .unwrap_or_default()
-        } else {
-            Self::default()
-        }
-    }
-
-    fn save(&self) {
-        let path = Self::path();
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(content) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(&path, content);
-        }
-    }
-}
 
 pub async fn deliver_webhook(url: &str, event: &str, data: &serde_json::Value) -> Result<()> {
     let payload = serde_json::json!({
@@ -94,7 +57,7 @@ pub async fn handle_api_serve(
     auth: String,
     rate_limit: u32,
 ) -> Result<()> {
-    use crate::api::server::{default_endpoints, ApiServer};
+    use crate::api::server::ApiServer;
     use crate::api::{ApiConfig, AuthMethod, RateLimitConfig};
 
     let mut config = ApiConfig::new(port).with_host(&host);
@@ -144,6 +107,14 @@ pub async fn handle_api_serve(
             color::muted("Disabled")
         }
     );
+    // The web server always requires a sign-in or API token; `--auth` does not
+    // change that.
+    #[cfg(feature = "web")]
+    println!(
+        "  Auth:        {}",
+        color::value("required (sign-in or API token)")
+    );
+    #[cfg(not(feature = "web"))]
     println!("  Auth:        {}", color::value(&auth_method.to_string()));
     println!(
         "  Rate Limit:  {}",
@@ -155,8 +126,11 @@ pub async fn handle_api_serve(
     );
     println!();
 
-    let endpoints = default_endpoints();
-    println!("  Endpoints:   {} registered", endpoints.len());
+    #[cfg(not(feature = "web"))]
+    println!(
+        "  Endpoints:   {} registered",
+        crate::api::server::default_endpoints().len()
+    );
     println!();
 
     let health = server.health_status();
@@ -227,7 +201,7 @@ pub fn handle_api_status(output: String) -> Result<()> {
             );
             println!();
             println!("  Default port: {}", color::value("8080"));
-            println!("  Start with:   {}", color::value("zorvia api-serve"));
+            println!("  Start with:   {}", color::value("zorvia api api-serve"));
         }
     }
     Ok(())
@@ -345,7 +319,7 @@ pub fn handle_api_key_list(active_only: bool, output: String) -> Result<()> {
         println!("  {}", color::muted("No API keys found"));
         println!(
             "  {}",
-            color::muted("Use 'zorvia api-key-create' to create one")
+            color::muted("Use 'zorvia api api-key-create' to create one")
         );
     }
 
@@ -412,17 +386,15 @@ pub fn handle_api_key_delete(key: String, yes: bool) -> Result<()> {
 }
 
 pub fn handle_webhook_list(active_only: bool, output: String) -> Result<()> {
-    use crate::api::webhooks::WebhookConfig;
+    use crate::api::webhooks::{WebhookConfig, WebhookManager};
 
     println!("{}", color::header("Webhooks"));
     println!();
 
-    let store = WebhookStore::load();
-    let webhooks: Vec<WebhookConfig> = store
-        .webhooks
-        .iter()
-        .filter_map(|v| serde_json::from_value(v.clone()).ok())
-        .collect();
+    // The same store the API server on this host uses.
+    let mut webhooks: Vec<WebhookConfig> =
+        WebhookManager::load().list().into_iter().cloned().collect();
+    webhooks.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
 
     let filtered: Vec<_> = if active_only {
         webhooks.iter().filter(|w| w.enabled).collect()
@@ -438,7 +410,7 @@ pub fn handle_webhook_list(active_only: bool, output: String) -> Result<()> {
         println!("  {}", color::muted("No webhooks registered"));
         println!(
             "  {}",
-            color::muted("Use 'zorvia webhook-create' to register one")
+            color::muted("Use 'zorvia api webhook-create' to register one")
         );
     } else if output == "json" {
         let json = serde_json::to_string_pretty(&filtered)?;
@@ -515,12 +487,9 @@ pub fn handle_webhook_create(
         webhook.add_event(event);
     }
 
-    // Persist the webhook
-    let mut store = WebhookStore::load();
-    if let Ok(value) = serde_json::to_value(&webhook) {
-        store.webhooks.push(value);
-        store.save();
-    }
+    let mut manager = crate::api::webhooks::WebhookManager::load();
+    manager.register(webhook.clone());
+    manager.save()?;
 
     println!("  Name:     {}", color::value(&name));
     println!("  URL:      {}", url);
@@ -550,37 +519,29 @@ pub fn handle_webhook_delete(webhook: String, yes: bool) -> Result<()> {
         return Ok(());
     }
 
-    // Remove from persistent store
-    let mut store = WebhookStore::load();
-    let before = store.webhooks.len();
-    store.webhooks.retain(|v| {
-        v.get("id")
-            .and_then(|id| id.as_str())
-            .map(|id| id != webhook)
-            .unwrap_or(true)
-            && v.get("name")
-                .and_then(|n| n.as_str())
-                .map(|n| n != webhook)
-                .unwrap_or(true)
-    });
-    let removed = before - store.webhooks.len();
-    store.save();
+    let mut manager = crate::api::webhooks::WebhookManager::load();
+    let ids: Vec<String> = manager
+        .list()
+        .into_iter()
+        .filter(|w| w.id == webhook || w.name == webhook)
+        .map(|w| w.id.clone())
+        .collect();
+    if ids.is_empty() {
+        anyhow::bail!("No webhook with id or name '{webhook}'");
+    }
+    for id in &ids {
+        manager.unregister(id);
+    }
+    manager.save()?;
 
     println!();
-    if removed > 0 {
-        println!(
-            "{}",
-            color::success(&format!(
-                "✓ Webhook '{}' deleted and removed from store",
-                webhook
-            ))
-        );
-    } else {
-        println!(
-            "{}",
-            color::success(&format!("✓ Webhook '{}' deleted", webhook))
-        );
-    }
+    println!(
+        "{}",
+        color::success(&format!(
+            "✓ Webhook '{}' deleted and removed from store",
+            webhook
+        ))
+    );
     Ok(())
 }
 

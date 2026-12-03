@@ -80,7 +80,7 @@ pub async fn handle_backup_create(
     println!(
         "{}",
         color::info(&format!(
-            "ℹ Use 'zorvia backup-get {}' to view details",
+            "ℹ Use 'zorvia backup backup-get {}' to view details",
             backup_name
         ))
     );
@@ -134,7 +134,7 @@ pub async fn handle_backup_list(vm: Option<String>, output: String, namespace: &
         println!();
         println!(
             "{}",
-            color::info("ℹ Create a backup with 'zorvia snapshot-create <vm>'")
+            color::info("ℹ Create a backup with 'zorvia snapshot snapshot-create <vm>'")
         );
         return Ok(());
     }
@@ -383,7 +383,7 @@ pub fn handle_backup_schedules(output: String, namespace: &str) -> Result<()> {
         );
         println!(
             "  {}",
-            color::muted("Or use 'zorvia backup-schedule-create' to create one")
+            color::muted("Or use 'zorvia backup backup-schedule-create' to create one")
         );
         return Ok(());
     }
@@ -653,7 +653,7 @@ pub async fn handle_migrate(
         println!();
         println!(
             "{}",
-            color::info("ℹ Use 'zorvia migrate' without --plan to execute")
+            color::info("ℹ Use 'zorvia migration migrate' without --plan to execute")
         );
     } else {
         // Create actual VirtualMachineInstanceMigration CRD
@@ -701,7 +701,7 @@ pub async fn handle_migrate(
         println!();
         println!(
             "{}",
-            color::info("ℹ Use 'zorvia migration-status' to monitor progress")
+            color::info("ℹ Use 'zorvia migration migration-status' to monitor progress")
         );
     }
     Ok(())
@@ -1227,7 +1227,7 @@ pub async fn handle_evacuate_node(
         println!();
         println!(
             "{}",
-            color::info("ℹ Use 'zorvia evacuate-node' without --plan to execute")
+            color::info("ℹ Use 'zorvia ha evacuate-node' without --plan to execute")
         );
     } else {
         // Cordon the node (mark as unschedulable)
@@ -1321,7 +1321,7 @@ pub async fn handle_evacuate_node(
         println!();
         println!(
             "{}",
-            color::info("ℹ Use 'zorvia evacuation-status' to monitor progress")
+            color::info("ℹ Use 'zorvia ha evacuation-status' to monitor progress")
         );
     }
     Ok(())
