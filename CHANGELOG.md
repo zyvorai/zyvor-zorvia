@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Labels for the cost-estimator sliders, cloud-init fields and health-check VM picker; a name for the breadcrumb home link on narrow screens; contrast of the page eyebrow and the search shortcut hint; underlined in-text links.
 
 ### Security
+- `websocket-driver` in the docs site is overridden to 0.8.3 (six advisories, one critical; reached through `sockjs` in the Docusaurus dev server).
+- Unmaintained dependencies replaced: `serde_yaml` by `serde_norway`, `chrono-tz` by `jiff` (contract timezones now follow tz data 2026f instead of 2025b), and in the desktop app `tauri-plugin-notification` by `notify-rust`. `guestkit` moved to `098d605`, which drops five GPL-3.0/BSL-1.0 crates. The advisories that remain (`chrono`, and `bincode` and `unsafe-libyaml` through `guestkit`) are unmaintained notices, listed with reasons in `deny.toml`, `.cargo/audit.toml` and `osv-scanner.toml`; the stale `rsa` ignore is gone.
+- A compiled Python bytecode file is no longer tracked.
 - The generated bootstrap admin password must be changed at first sign-in. When `ZORVIA_ADMIN_PASSWORD` is unset on a fresh database, the generated admin is flagged `must_change_password` (new `users` column, added to SQLite with `ALTER TABLE` and to PostgreSQL with `ADD COLUMN IF NOT EXISTS`; existing accounts are not flagged). The flag is returned by `POST /v1/auth/login` and `GET /v1/auth/me`; while it is set, `auth_middleware` (and the `/ws/*` authorisation) answers every request except `POST /v1/auth/password`, `POST /v1/auth/logout` and `GET /v1/auth/me` with `403 PASSWORD_CHANGE_REQUIRED`, and a successful password change clears it. A password from `ZORVIA_ADMIN_PASSWORD` (or the lab default) is never flagged. The web console shows a change-password page while the flag is set.
 
 ### Changed

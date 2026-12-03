@@ -1,0 +1,8 @@
+# Read by OSV-Scanner and OpenSSF Scorecard for the Cargo.lock beside this file.
+# Only "unmaintained" notices with no upgrade that removes them are listed, each
+# with an expiry so it is looked at again.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-03-01
+reason = "chrono is unmaintained, no known vulnerability. Pulled into the lockfile by third-party Tauri dependencies; the desktop app does not depend on it directly."
