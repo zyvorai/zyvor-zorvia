@@ -109,7 +109,7 @@ pty-process = { version = "0.5.4", features = ["async"], optional = true }
 # `guestkit` crate (0.3.x) is stale, from a different repo, and licensed
 # LGPL-3.0-or-later -- the current zyvorai/guestkit source (this pinned
 # commit) is under the Zyvor Production Licence v2.0. Repin to a real crates.io release once one exists.
-guestkit = { git = "https://github.com/zyvorai/guestkit", rev = "5b8edc3247f311880b8d109098d0f2a6d7ace7fa", default-features = false, features = ["guest-inspect"], optional = true }
+guestkit = { git = "https://github.com/zyvorai/guestkit", rev = "098d6057d3dbe701dba69b8540f9efe9d3a6ed7b", default-features = false, features = ["guest-inspect"], optional = true }
 
 [features]
 default = ["web"]
