@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-03
+
+The first published container image of the 0.8 line: the 0.8.0 release run failed while building the image, so there is no
+`ghcr.io/zyvorai/zorvia:0.8.0` and `latest` stayed on 0.7.4. Upgrading from 0.7.4 therefore also brings in everything under
+[0.8.0](#080---2026-11-22). Behaviour change: a generated bootstrap admin password must now be changed at first sign-in;
+read [docs/UPGRADE.md](docs/UPGRADE.md) before upgrading.
+
 ### Fixed (testing pass)
 - `zorvia api webhook-create`/`delete` and `zorvia observability alerts-create` no longer wipe the API server's webhooks and alert rules on the same host: the CLI wrote a different file format to the same store. Both now use the server's store.
 - Looking up a VM, migration, disk, DataVolume and similar no longer answers 404 when the cluster is unreachable or refuses the request; only a missing object is a 404. Resolving, silencing or deleting an unknown alert is now a 404 instead of a silent 204.

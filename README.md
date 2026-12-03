@@ -207,7 +207,7 @@ From a checkout, with SSH access (and passwordless `sudo`) to a fresh Linux host
 
 # host that already has a KubeVirt cluster: just (re)deploy the published image, ~1 minute
 ./deploy/remote-deploy.sh <host> <user> --image          # ghcr.io/zyvorai/zorvia:latest
-./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.7.4   # pin a version (no 0.8.0 image is published yet)
+./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.8.1   # pin a version (there is no 0.8.0 image)
 ```
 
 With `--image`, nothing is compiled on the host and no `zorvia` CLI is installed there (use the `cargo install` above, or run the script without `--image`, which builds on the host and installs `/usr/local/bin/zorvia`). The script prints the console URL (`https://<host>:30152`) and the generated

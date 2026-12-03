@@ -22,7 +22,7 @@ helm upgrade --install zorvia ./charts/zorvia \
   -f charts/zorvia/values-production.yaml \
   --set auth.existingSecret=zorvia-auth \
   --set image.repository=ghcr.io/zyvorai/zorvia \
-  --set image.tag=0.8.0 \
+  --set image.tag=0.8.1 \
   --set 'httpRoute.hostnames[0]=zorvia.example.com'
 ```
 

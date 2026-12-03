@@ -14,15 +14,22 @@ env:
 permissions:
   contents: read
 
-# Runs on the org's self-hosted Linux runners (no paid GitHub-hosted minutes).
-# macOS and linux-arm64 binaries are not built here: there is no self-hosted macOS
-# runner and the Linux runners have neither passwordless sudo nor an arm64 cross toolchain.
+# Runners: GitHub-hosted ubuntu-latest by default. Set the repository variable ZORVIA_RELEASE_SELF_HOSTED=true to use
+# the org's self-hosted x86_64 `zyvor-build` runners instead (jobs queue behind every other repository's, and a runner
+# or Docker daemon restart during a build fails the release). macOS and linux-arm64 binaries are not built here.
 jobs:
   test:
     name: Test
-    runs-on: [self-hosted, zyvor-build, docker]
+    runs-on: ${{ fromJSON(vars.ZORVIA_RELEASE_SELF_HOSTED == 'true' && '["self-hosted","zyvor-build","docker"]' || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tag matches Cargo.toml and the chart
+        run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          grep -qx "version = \"${v}\"" Cargo.toml || { echo "Cargo.toml version is not ${v}" >&2; exit 1; }
+          grep -qx "version: ${v}" charts/zorvia/Chart.yaml || { echo "chart version is not ${v}" >&2; exit 1; }
+          grep -qx "appVersion: \"${v}\"" charts/zorvia/Chart.yaml || { echo "chart appVersion is not ${v}" >&2; exit 1; }
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
           toolchain: stable
@@ -43,7 +50,7 @@ jobs:
         include:
           - target: x86_64-unknown-linux-gnu
             artifact: zorvia-linux-amd64
-    runs-on: [self-hosted, zyvor-build, docker]
+    runs-on: ${{ fromJSON(vars.ZORVIA_RELEASE_SELF_HOSTED == 'true' && '["self-hosted","zyvor-build","docker"]' || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
@@ -69,7 +76,7 @@ jobs:
   docker:
     name: Docker Image
     needs: [test]
-    runs-on: [self-hosted, zyvor-build, docker]
+    runs-on: ${{ fromJSON(vars.ZORVIA_RELEASE_SELF_HOSTED == 'true' && '["self-hosted","zyvor-build","docker"]' || '"ubuntu-latest"') }}
     permissions:
       contents: read
       packages: write
@@ -128,7 +135,7 @@ jobs:
   rescue-agent-docker:
     name: Rescue-agent Docker Image
     needs: [test]
-    runs-on: [self-hosted, zyvor-build, docker]
+    runs-on: ${{ fromJSON(vars.ZORVIA_RELEASE_SELF_HOSTED == 'true' && '["self-hosted","zyvor-build","docker"]' || '"ubuntu-latest"') }}
     # Not a `release` gate dependency: an issue building this optional,
     # not-yet-live-tested image shouldn't block the main zorvia release.
     continue-on-error: true
@@ -180,7 +187,7 @@ jobs:
   release:
     name: GitHub Release
     needs: [build, docker]
-    runs-on: [self-hosted, zyvor-build, docker]
+    runs-on: ${{ fromJSON(vars.ZORVIA_RELEASE_SELF_HOSTED == 'true' && '["self-hosted","zyvor-build","docker"]' || '"ubuntu-latest"') }}
     permissions:
       contents: write
     steps:
