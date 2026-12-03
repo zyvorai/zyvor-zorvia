@@ -11,7 +11,6 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_clipboard_manager::ClipboardExt;
-use tauri_plugin_notification::NotificationExt;
 
 #[tauri::command]
 fn app_url(state: tauri::State<ServerState>) -> Result<Option<String>, String> {
@@ -56,7 +55,29 @@ fn copy_admin_password(app: &AppHandle) {
         },
         Err(e) => format!("Could not read the password: {e}"),
     };
-    let _ = app.notification().builder().title("Zorvia").body(body).show();
+    notify(app, body);
+}
+
+/// Shows a desktop notification without blocking the menu handler. Failures are
+/// ignored: the notification is only a confirmation.
+fn notify(app: &AppHandle, body: String) {
+    // macOS attributes a notification to an application bundle; an unbundled
+    // development run has none, so it borrows Terminal's.
+    #[cfg(target_os = "macos")]
+    let _ = notify_rust::set_application(if tauri::is_dev() {
+        "com.apple.Terminal"
+    } else {
+        app.config().identifier.as_str()
+    });
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = notify_rust::Notification::new()
+            .summary("Zorvia")
+            .body(&body)
+            .auto_icon()
+            .show();
+    });
 }
 
 fn setup_menu(app: &AppHandle) -> tauri::Result<()> {
@@ -141,7 +162,6 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(ServerState::default())
         .invoke_handler(tauri::generate_handler![app_url, get_settings, set_settings])
