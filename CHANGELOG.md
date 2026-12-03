@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Zorvia has its own app icon (three stacked layers) in place of the shared orange "Z": console favicon, apple-touch-icon, header and sign-in mark, docs site and the macOS desktop app.
+
 ## [0.8.1] - 2026-12-03
 
 The first published container image of the 0.8 line: the 0.8.0 release run failed while building the image, so there is no
