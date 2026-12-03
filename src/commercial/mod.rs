@@ -20,6 +20,7 @@ pub mod services;
 pub mod store;
 pub mod support;
 pub mod timers;
+pub mod timezone;
 
 pub use model::*;
 pub use store::CommercialStore;

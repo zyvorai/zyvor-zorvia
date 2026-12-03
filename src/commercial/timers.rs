@@ -10,10 +10,8 @@
 //! covered seconds* at the moment it paused.
 
 use super::model::CoverageHours;
-use chrono::{
-    DateTime, Datelike, Duration, LocalResult, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc,
-};
-use chrono_tz::Tz;
+use super::timezone::Zone;
+use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 
 /// Upper bound on how far ahead a timer is searched. Guards against a
 /// schedule with no usable days looping forever.
@@ -21,7 +19,7 @@ const MAX_DAYS: u32 = 3700;
 
 #[derive(Debug, Clone)]
 pub struct Schedule {
-    tz: Tz,
+    tz: Zone,
     hours: CoverageHours,
     holidays: Vec<NaiveDate>,
 }
@@ -33,9 +31,7 @@ fn hhmm(s: &str) -> Option<NaiveTime> {
 
 impl Schedule {
     pub fn new(timezone: &str, hours: &CoverageHours, holidays: &[String]) -> Result<Self, String> {
-        let tz: Tz = timezone
-            .parse()
-            .map_err(|_| format!("unknown timezone '{timezone}'"))?;
+        let tz = Zone::parse(timezone).ok_or_else(|| format!("unknown timezone '{timezone}'"))?;
         let holidays = holidays
             .iter()
             .map(|h| {
@@ -62,16 +58,11 @@ impl Schedule {
     }
 
     fn to_utc(&self, local: NaiveDateTime) -> Option<DateTime<Utc>> {
-        match self.tz.from_local_datetime(&local) {
-            LocalResult::Single(t) | LocalResult::Ambiguous(t, _) => Some(t.with_timezone(&Utc)),
-            // Nonexistent local time (DST gap): use the same wall time an
-            // hour later, which exists.
-            LocalResult::None => self
-                .tz
-                .from_local_datetime(&(local + Duration::hours(1)))
-                .earliest()
-                .map(|t| t.with_timezone(&Utc)),
-        }
+        // Nonexistent local time (DST gap): use the same wall time an hour
+        // later, which exists.
+        self.tz
+            .earliest_instant(local)
+            .or_else(|| self.tz.earliest_instant(local + Duration::hours(1)))
     }
 
     /// Covered window for one local calendar date, as UTC instants.
@@ -90,8 +81,8 @@ impl Schedule {
         (start < end).then_some((start, end))
     }
 
-    fn local_date(&self, t: DateTime<Utc>) -> NaiveDate {
-        t.with_timezone(&self.tz).date_naive()
+    fn local_date(&self, t: DateTime<Utc>) -> Option<NaiveDate> {
+        self.tz.local_date(t)
     }
 
     /// The instant at which `seconds` of covered time have elapsed after
@@ -101,7 +92,7 @@ impl Schedule {
             return Some(start);
         }
         let mut remaining = seconds;
-        let mut date = self.local_date(start);
+        let mut date = self.local_date(start)?;
         for _ in 0..MAX_DAYS {
             if let Some((ws, we)) = self.window(date) {
                 let from = ws.max(start);
@@ -124,8 +115,9 @@ impl Schedule {
             return 0;
         }
         let mut total = 0;
-        let mut date = self.local_date(from);
-        let last = self.local_date(to);
+        let (Some(mut date), Some(last)) = (self.local_date(from), self.local_date(to)) else {
+            return 0;
+        };
         for _ in 0..MAX_DAYS {
             if date > last {
                 break;

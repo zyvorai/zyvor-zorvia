@@ -79,7 +79,9 @@ bcrypt = { version = "0.19", optional = true }
 rusqlite = { version = "0.43", features = ["bundled"], optional = true }
 uuid = { version = "1", features = ["v4"], optional = true }
 aes-gcm = { version = "0.11", optional = true }
-chrono-tz = { version = "0.10", optional = true }
+# IANA timezones for support timers. The tz database is compiled in (tzdb-bundle-always), so
+# images without tzdata behave the same as everywhere else.
+jiff = { version = "0.2", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
 totp-rs = { version = "6.0", features = ["gen_secret", "otpauth"], optional = true }
 base64 = { version = "0.23", optional = true }
 sha2 = { version = "0.11", optional = true }
@@ -119,7 +121,7 @@ web = [
   "dep:jsonwebtoken", "dep:bcrypt", "dep:rusqlite", "dep:uuid",
   "dep:totp-rs", "dep:base64", "dep:sha2", "dep:subtle", "dep:urlencoding",
   "dep:futures-util", "dep:tokio-tungstenite", "dep:native-tls", "dep:openssl",
-  "dep:reqwest", "dep:rpassword", "dep:pty-process", "dep:chrono-tz", "dep:aes-gcm",
+  "dep:reqwest", "dep:rpassword", "dep:pty-process", "dep:jiff", "dep:aes-gcm",
   "dep:tokio-postgres", "dep:postgres-native-tls",
 ]
 # PAM host auth (Linux): enable with --features pam and system libpam-dev
