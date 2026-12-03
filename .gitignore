@@ -30,3 +30,7 @@ web/playwright-report/
 
 # Local agent / editor debug logs
 .cursor/*.log
+
+# Python
+__pycache__/
+*.py[cod]
