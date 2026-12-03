@@ -1,0 +1,18 @@
+# Read by OSV-Scanner and OpenSSF Scorecard for the Cargo.lock beside this file.
+# Only "unmaintained" notices with no upgrade that removes them are listed, each
+# with an expiry so it is looked at again.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-03-01
+reason = "chrono is unmaintained, no known vulnerability. Required by guestkit, samael and winstructs as well as Zorvia, so replacing it in Zorvia alone would not remove it."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0141"
+ignoreUntil = 2027-03-01
+reason = "bincode is unmaintained, no known vulnerability. Only the optional guestkit dependency (rescue-agent binary) pulls it; guestkit uses it for its CLI inspection cache and, through printpdf, for PDF export, neither of which rescue-agent calls. Fix belongs in guestkit."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0449"
+ignoreUntil = 2027-03-01
+reason = "unsafe-libyaml is unmaintained, no known vulnerability. Only guestkit's serde_yaml pulls it (rescue-agent binary); Zorvia itself uses serde_norway. rescue-agent does not call guestkit's netplan parser. Fix belongs in guestkit."

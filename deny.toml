@@ -5,14 +5,16 @@
 all-features = true
 
 [advisories]
-# Vulnerabilities are always errors. Unmaintained crates are reported for the
-# workspace's own dependencies only.
-unmaintained = "workspace"
+# Vulnerabilities are always errors, and unmaintained crates are reported
+# anywhere in the tree. Each ignore below has no upgrade that removes it; keep
+# this list in step with .cargo/audit.toml and osv-scanner.toml.
+unmaintained = "all"
 yanked = "warn"
-# RUSTSEC-2023-0071: no fix upstream; rsa is only reachable via jsonwebtoken and no RSA private-key operations are performed.
-# RUSTSEC-2026-0543 / -0555: chrono and chrono-tz are marked unmaintained with no safe
-# upgrade; replacing them is a separate piece of work.
-ignore = ["RUSTSEC-2023-0071", "RUSTSEC-2026-0543", "RUSTSEC-2026-0555"]
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained, no known vulnerability; guestkit, samael and winstructs depend on it, so moving Zorvia's own code off it would not remove it" },
+  { id = "RUSTSEC-2025-0141", reason = "bincode is unmaintained, no known vulnerability; only the optional guestkit dependency (rescue-agent) pulls it, so the fix belongs in guestkit" },
+  { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml is unmaintained, no known vulnerability; only guestkit's serde_yaml pulls it (rescue-agent), so the fix belongs in guestkit" },
+]
 
 [licenses]
 allow = [
@@ -31,11 +33,23 @@ allow = [
   "CDLA-Permissive-2.0",
 ]
 confidence-threshold = 0.8
+# Zyvor's own crates, under the Zyvor Production Licence v2.0.
+exceptions = [
+  { allow = ["LicenseRef-Zyvor-Production-2.0"], crate = "zorvia" },
+  { allow = ["LicenseRef-Zyvor-Production-2.0"], crate = "guestkit" },
+]
 
 [bans]
 multiple-versions = "warn"
 wildcards = "allow"
 highlight = "all"
+# Keep the crates behind the ignored or removed advisories from spreading.
+deny = [
+  { crate = "chrono-tz", reason = "unmaintained (RUSTSEC-2026-0555); use jiff" },
+  { crate = "serde_yaml", wrappers = ["guestkit"], reason = "deprecated; use serde_norway" },
+  { crate = "unsafe-libyaml", wrappers = ["serde_yaml"], reason = "unmaintained (RUSTSEC-2024-0449)" },
+  { crate = "bincode", wrappers = ["guestkit", "hyphenation"], reason = "unmaintained (RUSTSEC-2025-0141)" },
+]
 
 [sources]
 unknown-registry = "deny"
