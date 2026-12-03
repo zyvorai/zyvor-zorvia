@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Default capabilities for Zorvia Desktop",
   "windows": ["main", "settings"],
-  "permissions": ["core:default", "notification:default", "clipboard-manager:allow-write-text"]
+  "permissions": ["core:default", "clipboard-manager:allow-write-text"]
 }
