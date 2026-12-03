@@ -18,7 +18,7 @@
 
 ### Kubernetes VMs, run like a platform — not a pile of YAML.
 
-**KubeVirt gives you `VirtualMachine` objects. Zorvia gives you the control plane around them.** CLI, interactive TUI and a signed-in web console — one API, live cluster objects, not a parallel mock store.
+**KubeVirt gives you `VirtualMachine` objects. Zorvia gives you the control plane around them.** CLI, interactive TUI and a signed-in web console — one API, live cluster objects, not a parallel mock store (some CLI groups are still [model only](#maturity)).
 
 **38 OS templates** · **8 profiles, 5 blueprints** · **CLI · TUI · web, one API** · **Any KubeVirt cluster** · **Zyvor Production Licence v2.0**
 
@@ -27,6 +27,10 @@
 ---
 
 ## What's new
+
+**Published image: 0.7.4 (checked 2026-12-03).** `ghcr.io/zyvorai/zorvia:latest` is the 0.7.4 image; no 0.8.0 or later image is published yet. Everything below about 0.8.0 and `main` needs a build from source (the `cargo install` under [Install](#install) for the CLI, `remote-deploy.sh` without `--image` for a server).
+
+**On `main` since 0.8.0** ([changelog](CHANGELOG.md)): an offline VM manifest lint (`zorvia change lint`, [docs/VM_LINT.md](docs/VM_LINT.md)); console filtering, sorting and paging, typed-name confirmation for irreversible deletes and keyboard shortcuts; Setura instead of Envoy Gateway as the Gateway API front door; CLI commands that only exercise internal models now say so on stderr; and `remote-deploy.sh --uninstall` also removes the Kubernetes deployment.
 
 **v0.8.0, the experimental-features release**: nine groups of Experimental features, all opt-in. Each needs `ZORVIA_EXPERIMENTAL=1`
 and most also their own switch (named in [docs/FEATURE_MATURITY.md](docs/FEATURE_MATURITY.md)); an install that sets neither is unchanged.
@@ -184,7 +188,7 @@ One binary, one Helm chart — bring your own KubeVirt cluster. Requires Rust **
 git clone https://github.com/zyvorai/zyvor-zorvia.git && cd zyvor-zorvia
 cargo install --path . --features web   # `web` is the default feature
 
-# cluster install (needs openssl and kubectl): create the credentials, then install the published image
+# cluster install (needs openssl and kubectl): create the credentials, then install the published image (`latest` = 0.7.4)
 ./scripts/create-auth-secret.sh                       # prints the admin password
 helm upgrade --install zorvia charts/zorvia -n zorvia-system --create-namespace \
   -f charts/zorvia/values-lab.yaml --set auth.existingSecret=zorvia-auth \
@@ -206,7 +210,7 @@ From a checkout, with SSH access (and passwordless `sudo`) to a fresh Linux host
 ./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.7.4   # pin a version (no 0.8.0 image is published yet)
 ```
 
-Nothing is compiled on the host. The script prints the console URL (`https://<host>:30152`) and the generated
+With `--image`, nothing is compiled on the host and no `zorvia` CLI is installed there (use the `cargo install` above, or run the script without `--image`, which builds on the host and installs `/usr/local/bin/zorvia`). The script prints the console URL (`https://<host>:30152`) and the generated
 admin password once, and exits non-zero unless `/api/v1/health` returns 200. Images are public on GHCR
 (`ghcr.io/zyvorai/zorvia`), so no registry login is needed.
 
@@ -219,7 +223,7 @@ the console shows a change-password page until it does. Details: [SECURITY.md](S
 
 ## Quickstart
 
-Install as above, then profile → create → start → reach the guest. One real VM.
+Install as above, including the CLI (`cargo install`) and a kubeconfig, then profile → create → start → reach the guest. One real VM.
 
 ```bash
 zorvia profile show database
@@ -287,7 +291,7 @@ No `unsafe` on the product path. CORS off unless configured. TLS verification en
 | **GA** | Real backend, persistence, RBAC, tests, upgrade path | VM lifecycle, snapshots and restore, live migration, web console and auth, audit trail |
 | **Beta** | Operational with documented limitations | Helm chart, OIDC, PostgreSQL store and two replicas, off-cluster S3 backups, guest agent integration, pod ops, schedulers, Rook-Ceph and Atlas storage |
 | **Experimental** | Behind `ZORVIA_EXPERIMENTAL=1`; no production promise | GPU/SR-IOV/NUMA, VMware import via h2kvm Jobs, fleet multi-cluster, golden-image pipeline, cross-cluster DR, DR replication pairs, resource pools, certificate lifecycle, volume encryption, disk image upload, autoscaler, SAML |
-| **Model only** | Internal types / demos — not marketed as working | AI troubleshooting, incremental backup fields |
+| **Model only** | Internal types / demos — not marketed as working | AI troubleshooting, incremental backup fields, and CLI commands that print sample or locally stored data without reading or changing a cluster or server: most of `automation`, `tenancy`, `cost` and `observability`, and some `security`, `backup`, `api`, `network` and `ha` subcommands ([exact list](src/cli/model_only.rs)) |
 
 ---
 
