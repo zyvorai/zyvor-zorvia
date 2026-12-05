@@ -295,7 +295,7 @@ RUST_LOG=debug cargo run -- command
 
 1. Update version in `Cargo.toml`
 2. Update `CHANGELOG.md`
-3. Create release commit
+3. Create release commit, and run the "Release dry run" workflow on it (`gh workflow run release-dryrun.yml --ref <branch>`); tag only when it is green
 4. Tag release: `git tag -a v0.8.0 -m "Release v0.8.0"` (use the new version)
 5. Push: `git push origin main --tags`; the tag triggers `.github/workflows/release.yml` (tests, binaries, image on `ghcr.io/zyvorai/zorvia`)
 6. Create GitHub release

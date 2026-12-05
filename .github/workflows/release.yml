@@ -17,19 +17,15 @@ permissions:
 # Runners: GitHub-hosted ubuntu-latest by default. Set the repository variable ZORVIA_RELEASE_SELF_HOSTED=true to use
 # the org's self-hosted x86_64 `zyvor-build` runners instead (jobs queue behind every other repository's, and a runner
 # or Docker daemon restart during a build fails the release). macOS and linux-arm64 binaries are not built here.
+# release-dryrun.yml runs the same builds without publishing; keep the two in step.
 jobs:
   test:
     name: Test
     runs-on: ${{ fromJSON(vars.ZORVIA_RELEASE_SELF_HOSTED == 'true' && '["self-hosted","zyvor-build","docker"]' || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Tag matches Cargo.toml and the chart
-        run: |
-          set -euo pipefail
-          v="${GITHUB_REF_NAME#v}"
-          grep -qx "version = \"${v}\"" Cargo.toml || { echo "Cargo.toml version is not ${v}" >&2; exit 1; }
-          grep -qx "version: ${v}" charts/zorvia/Chart.yaml || { echo "chart version is not ${v}" >&2; exit 1; }
-          grep -qx "appVersion: \"${v}\"" charts/zorvia/Chart.yaml || { echo "chart appVersion is not ${v}" >&2; exit 1; }
+      - name: Tag matches Cargo.toml, the chart and the web console
+        run: scripts/release-check-version.sh "${GITHUB_REF_NAME#v}"
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
         with:
           toolchain: stable
@@ -93,7 +89,7 @@ jobs:
 
       - name: Extract version
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -155,7 +151,7 @@ jobs:
 
       - name: Extract version
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -198,17 +194,14 @@ jobs:
         with:
           path: dist
 
-      - name: Checksums
-        run: |
-          find dist -type f -name 'zorvia-*' -print0 | sort -z | xargs -0 sha256sum | tee SHA256SUMS
-          cat SHA256SUMS
-
       - name: Download image digest
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: image-digest
           path: .
-        continue-on-error: true
+
+      - name: Checksums
+        run: scripts/release-assets.sh
 
       - name: Create release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
