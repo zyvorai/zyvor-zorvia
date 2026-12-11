@@ -153,6 +153,21 @@ provide and the console does not force a change; rotate it after first sign-in. 
 server generate one (written to `bootstrap-admin-password` next to the auth database); that account must change its password at first sign-in, and
 the console shows a change-password page until it does. Details: [SECURITY.md](SECURITY.md).
 
+**Signing in later.** The password is not shown again after the first deploy, but it is always in the Secret. Copy it straight to the clipboard, so it never
+lands in your terminal scrollback or shell history, then paste it into the sign-in page (user `admin`):
+
+```bash
+# macOS
+kubectl -n zorvia-system get secret zorvia-auth -o jsonpath='{.data.admin-password}' | base64 -d | pbcopy
+# Linux (X11: xclip; Wayland: wl-copy)
+kubectl -n zorvia-system get secret zorvia-auth -o jsonpath='{.data.admin-password}' | base64 -d | xclip -selection clipboard
+# the cluster is on another machine: run the same command there over ssh, and copy locally
+ssh <user>@<host> "sudo k3s kubectl -n zorvia-system get secret zorvia-auth -o jsonpath='{.data.admin-password}' | base64 -d" | pbcopy
+```
+
+If you installed with a Secret of your own, use its name and keys (`auth.existingSecret`). Do not paste the password into chat tools, tickets or scripts you share;
+for automation create an API token instead ([docs/WEB_CONSOLE.md](docs/WEB_CONSOLE.md)).
+
 ## Quickstart
 
 Install as above, including the CLI (`cargo install`) and a kubeconfig, then profile → create → start → reach the guest. One real VM.
