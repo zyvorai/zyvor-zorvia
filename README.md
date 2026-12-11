@@ -40,15 +40,15 @@ KubeVirt gives you `VirtualMachine` objects. Zorvia gives you the platform aroun
 
 ## What's new
 
-**Published image: 0.7.4 (checked 2026-12-03).** `ghcr.io/zyvorai/zorvia:latest` is the 0.7.4 image; no 0.8.0 or later image is published yet. Everything below needs a build from source (`cargo install` under [Install](#install) for the CLI, `remote-deploy.sh` without `--image` for a server).
+**0.9.0 (2026-12-12), the console and agents release.** Images `ghcr.io/zyvorai/zorvia:0.9.0` and `:latest`, and a `zorvia-linux-amd64` binary, are on the [release page](https://github.com/zyvorai/zyvor-zorvia/releases). It is the first published image since 0.7.4, so it also carries everything from 0.8.0 and 0.8.1 ([changelog](CHANGELOG.md), [upgrade notes](docs/UPGRADE.md)).
 
-**On `main`/this branch, not yet in a release** ([changelog](CHANGELOG.md)):
-- **A redesigned console**: new Zorvia mark, single-screen sign-in, a fleet-overview dashboard, a pill top bar with a command palette, a rebuilt VM list, one state palette across every page, a phone layout pass and a first-run panel. Design rules: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+- **A redesigned console**: new Zorvia mark, single-screen sign-in, a fleet-overview dashboard, a pill top bar with a command palette, a rebuilt VM list, one state palette across every page and a phone layout. Design rules: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
 - **A stronger MCP endpoint**: role-filtered tool lists, more read-only tools, `plan_change` previews, signed single-use approval tokens for destructive tools, resources and prompts, and an audit marker. [docs/MCP.md](docs/MCP.md)
 - **An in-console AI assistant** (off by default, your own API key, server-side only): it can read freely, but every change waits for your explicit confirmation. [docs/ASSISTANT.md](docs/ASSISTANT.md)
+- **Audit and operations**: adding or removing a VM port forward is now in the audit trail; the Helm chart can serve a stable certificate (`tls.existingSecret`, [docs/LAB.md](docs/LAB.md)) so browsers stop warning after every restart.
 - An offline VM manifest lint (`zorvia change lint`, [docs/VM_LINT.md](docs/VM_LINT.md)), typed-name confirmation for irreversible deletes, Setura instead of Envoy Gateway as the Gateway API front door, and `remote-deploy.sh --uninstall` removing the Kubernetes deployment.
 
-**v0.8.0, the experimental-features release**: nine groups of opt-in Experimental features, each needing `ZORVIA_EXPERIMENTAL=1` and usually its own switch ([docs/FEATURE_MATURITY.md](docs/FEATURE_MATURITY.md)): disk image upload, an autoscaler loop (recommendation-only by default), SAML SSO (needs the `saml` cargo feature, not in the published image), rescue-mode extras, golden-image scan and sign gates, volume envelope encryption, DR replication pairs, resource pools and certificate lifecycle. They are verified by unit tests, mock servers and fake stores only; none has run against a live cluster, a real IdP or a real cloud KMS. Upgrade notes: [docs/UPGRADE.md](docs/UPGRADE.md).
+**0.8.0, the experimental-features release**: nine groups of opt-in Experimental features, each needing `ZORVIA_EXPERIMENTAL=1` and usually its own switch ([docs/FEATURE_MATURITY.md](docs/FEATURE_MATURITY.md)): disk image upload, an autoscaler loop (recommendation-only by default), SAML SSO (needs the `saml` cargo feature, not in the published image), rescue-mode extras, golden-image scan and sign gates, volume envelope encryption, DR replication pairs, resource pools and certificate lifecycle. They are verified by unit tests, mock servers and fake stores only; none has run against a live cluster, a real IdP or a real cloud KMS.
 
 Older releases (0.4 to 0.7: backups and tenancy, HA, MCP, easy deploy): see the [changelog](CHANGELOG.md).
 
@@ -87,12 +87,9 @@ Zorvia is opinionated about one thing: VMs on KubeVirt, run like a platform. It 
 
 The web console is served by the same API on HTTPS NodePort **30152** (self-signed by default): `https://<HOST>:30152/app`. A fleet overview, a VM list with state filters, an in-browser console, live metrics, templates, pods, backups, the audit trail and about 60 more pages share one design system and work down to phone width.
 
-<details>
-<summary>Screenshots from a real lab cluster (taken before the 2026 redesign)</summary>
-
 <div align="center">
 
-<img src="docs/screenshots/readme-demo.gif" alt="Zorvia demo" width="860">
+<img src="website/static/img/console-dashboard.jpg" alt="The Zorvia fleet overview" width="860">
 
 </div>
 
@@ -104,7 +101,7 @@ The web console is served by the same API on HTTPS NodePort **30152** (self-sign
 |---|---|---|
 | ![VM metrics](docs/screenshots/readme-vm-metrics.png) | ![Templates](docs/screenshots/readme-templates.png) | ![Pods exec](docs/screenshots/readme-pods-exec.png) |
 
-</details>
+*Screenshots use demo data (made-up VM and pod names), captured from the console running against its mock API.*
 
 ## How it fits together
 
@@ -122,14 +119,14 @@ One binary, one Helm chart — bring your own KubeVirt cluster. Requires Rust **
 git clone https://github.com/zyvorai/zyvor-zorvia.git && cd zyvor-zorvia
 cargo install --path . --features web   # `web` is the default feature
 
-# cluster install (needs openssl and kubectl): create the credentials, then install the published image (`latest` = 0.7.4)
+# cluster install (needs openssl and kubectl): create the credentials, then install the published image
 ./scripts/create-auth-secret.sh                       # prints the admin password
 helm upgrade --install zorvia charts/zorvia -n zorvia-system --create-namespace \
   -f charts/zorvia/values-lab.yaml --set auth.existingSecret=zorvia-auth \
-  --set image.repository=ghcr.io/zyvorai/zorvia --set image.tag=latest --set image.pullPolicy=IfNotPresent
+  --set image.repository=ghcr.io/zyvorai/zorvia --set image.tag=0.9.0 --set image.pullPolicy=IfNotPresent
 ```
 
-Production values: `charts/zorvia/values-production.yaml`. Lab remote deploy: [docs/LAB.md](docs/LAB.md).
+Production values: `charts/zorvia/values-production.yaml`. Lab remote deploy: [docs/LAB.md](docs/LAB.md). The in-pod certificate is self-signed and new at every pod start; for one that survives restarts use `tls.existingSecret` (same page).
 
 ### One command to a running console
 
@@ -141,7 +138,7 @@ From a checkout, with SSH access (and passwordless `sudo`) to a fresh Linux host
 
 # host that already has a KubeVirt cluster: just (re)deploy the published image, ~1 minute
 ./deploy/remote-deploy.sh <host> <user> --image          # ghcr.io/zyvorai/zorvia:latest
-./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.8.1   # pin a version (there is no 0.8.0 image)
+./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.9.0   # pin a version (0.9.0 is the first image since 0.7.4)
 ```
 
 Without `--image`, the machine running the script needs Node.js 24 (it builds the web console), and the host needs `apt-get` or `dnf` so the script can install the compiler and podman. With `--image`, nothing is compiled on the host and no `zorvia` CLI is installed there (use the `cargo install` above, or run the script without `--image`, which builds on the host and installs `/usr/local/bin/zorvia`). The script prints the console URL (`https://<host>:30152`) and the generated

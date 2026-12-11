@@ -25,7 +25,7 @@ const STEPS: Step[] = [
   {
     id: 'create',
     label: 'Create',
-    title: '43 OS templates, 8 profiles, 5 blueprints',
+    title: '38 OS templates, 8 profiles, 5 blueprints',
     body: 'Pick a template and a resource profile, or deploy a whole multi-VM stack from a blueprint. Every create hits live KubeVirt objects.',
     image: '/readme-templates.png',
     alt: 'Zorvia template catalogue',

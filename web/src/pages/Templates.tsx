@@ -95,7 +95,7 @@ export default function Templates() {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--zf-muted)]" aria-hidden="true" />
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
               aria-label="Search templates" placeholder="Search templates (e.g. ubuntu, windows server)"
-              className="input-field text-sm w-full pl-9" />
+              className="input-field text-sm w-full" style={{ paddingLeft: '2.25rem' }} />
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by family">
             <button type="button" aria-pressed={familyTag === null} onClick={() => setFamilyTag(null)}

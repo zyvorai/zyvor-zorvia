@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
 ### Added
 - Helm: `tls.existingSecret` serves a kubernetes.io/tls Secret instead of a certificate generated at every pod start, so the certificate (and the browser's trust exception) survives restarts. See docs/LAB.md.
 - Audit: adding or removing a VM port forward is recorded (`ConfigChange`), with the guest or host port in the note.
@@ -19,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Console: new Zorvia mark, redesigned sign-in, dashboard, top bar and VM list, a command palette with a theme action, and a phone layout pass.
 
 ### Fixed
+- Web console: the VM Logs tab crashed with "Section error" for KubeVirt VMs (the API returns `{pod, line}` entries and the tab read `message`); both shapes are now accepted and JSON log lines are unwrapped.
+- Web console: the top bar overlapped at laptop widths (the wordmark ran into the first link at 1280px). The desktop navigation now starts at 1180px; narrower windows use the menu button.
 - Disk hotplug and unplug always failed: they called the instance subresource, which KubeVirt refuses for an instance owned by a VM. They now go through the `VirtualMachine`, which needs the new `virtualmachines/addvolume` and `removevolume` RBAC rules (`helm upgrade`, or re-apply the manifest).
 - A webhook's shared secret was lost as soon as the webhook was saved, so deliveries never carried `X-Zorvia-Webhook-Secret`. Webhooks created with a secret before this fix must be created again.
 - **Expose SSH/VNC/RDP did not work**: the NodePort Service for a port forward had no endpoints. Remove and re-add a port forward created earlier to repair it.
