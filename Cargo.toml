@@ -81,7 +81,7 @@ uuid = { version = "1", features = ["v4"], optional = true }
 aes-gcm = { version = "0.11", optional = true }
 # IANA timezones for support timers. The tz database is compiled in (tzdb-bundle-always), so
 # images without tzdata behave the same as everywhere else.
-jiff = { version = "0.2", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
+jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
 totp-rs = { version = "6.0", features = ["gen_secret", "otpauth"], optional = true }
 base64 = { version = "0.23", optional = true }
 sha2 = { version = "0.11", optional = true }
