@@ -160,8 +160,8 @@ section "Protocol"
 rpc "$VIEWER" initialize '{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"0"}}'
 V="$(printf '%s' "$HTTP_BODY" | jq -r '.result.protocolVersion')"
 [ "$V" = "2025-06-18" ] && ok "initialize negotiates 2025-06-18" || bad "initialize negotiates 2025-06-18" "$HTTP_BODY"
-printf '%s' "$HTTP_BODY" | jq -e '.result.serverInfo.name=="zorvia" and .result.capabilities.tools' >/dev/null \
-    && ok "serverInfo and tools capability present" || bad "serverInfo and tools capability present" "$HTTP_BODY"
+printf '%s' "$HTTP_BODY" | jq -e '.result.serverInfo.name=="zorvia" and .result.capabilities.tools and .result.capabilities.resources and .result.capabilities.prompts' >/dev/null \
+    && ok "serverInfo and tools/resources/prompts capabilities present" || bad "serverInfo and capabilities present" "$HTTP_BODY"
 rpc "$VIEWER" initialize '{"protocolVersion":"1999-01-01"}'
 [ "$(printf '%s' "$HTTP_BODY" | jq -r '.result.protocolVersion')" = "2025-06-18" ] \
     && ok "unknown client version falls back to latest" || bad "unknown client version falls back to latest" "$HTTP_BODY"
@@ -172,14 +172,22 @@ http GET /api/mcp "$VIEWER"
 [ "$HTTP_CODE" = "405" ] && ok "GET /api/mcp -> 405 (no event stream)" || bad "GET /api/mcp -> 405" "HTTP $HTTP_CODE"
 http POST /api/mcp "$VIEWER" '{broken'
 [ "$(printf '%s' "$HTTP_BODY" | jq -r '.error.code' 2>/dev/null)" = "-32700" ] && ok "invalid JSON -> parse error -32700" || bad "invalid JSON -> parse error" "$HTTP_BODY"
-rpc "$VIEWER" resources/list
+rpc "$VIEWER" sampling/createMessage
 [ "$(printf '%s' "$HTTP_BODY" | jq -r '.error.code')" = "-32601" ] && ok "unsupported method -> -32601" || bad "unsupported method -> -32601" "$HTTP_BODY"
+rpc "$VIEWER" resources/list
+printf '%s' "$HTTP_BODY" | jq -e '.result.resources|map(.uri)|index("zorvia://vms")!=null' >/dev/null \
+    && ok "resources/list offers zorvia://vms" || bad "resources/list offers zorvia://vms" "$HTTP_BODY"
+rpc "$VIEWER" prompts/list
+printf '%s' "$HTTP_BODY" | jq -e '(.result.prompts|map(.name)) as $n | ["provision-vm","diagnose-vm","right-size"]|all(. as $x|$n|index($x)!=null)' >/dev/null \
+    && ok "prompts/list offers provision-vm, diagnose-vm, right-size" || bad "prompts/list offers the three prompts" "$HTTP_BODY"
 http POST /api/mcp "$VIEWER" '[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/x"}]'
 [ "$(printf '%s' "$HTTP_BODY" | jq 'length' 2>/dev/null)" = "1" ] && ok "batch: one reply for one request" || bad "batch: one reply for one request" "$HTTP_BODY"
 
 rpc "$VIEWER" tools/list
 N="$(printf '%s' "$HTTP_BODY" | jq '.result.tools | length')"
-[ "${N:-0}" -ge 12 ] && ok "tools/list returns $N tools" || bad "tools/list returns >= 12 tools" "$HTTP_BODY"
+[ "${N:-0}" -ge 8 ] && ok "tools/list returns $N tools for a viewer" || bad "tools/list returns >= 8 tools for a viewer" "$HTTP_BODY"
+printf '%s' "$HTTP_BODY" | jq -e '.result.tools|map(.name)|(index("delete_vm")==null and index("list_vms")!=null)' >/dev/null \
+    && ok "viewer's tools/list hides delete_vm and keeps list_vms" || bad "viewer's tools/list is role-filtered" "$HTTP_BODY"
 printf '%s' "$HTTP_BODY" | jq -e 'all(.result.tools[]; .inputSchema.type=="object" and (.annotations.readOnlyHint|type=="boolean"))' >/dev/null \
     && ok "every tool has an object schema and annotations" || bad "every tool has an object schema and annotations"
 printf '%s' "$HTTP_BODY" | jq -e '[.result.tools[]|select(.annotations.destructiveHint)|.name]|sort==["delete_snapshot","delete_vm","revert_snapshot"]' >/dev/null \
@@ -277,7 +285,7 @@ if [ -n "${ZORVIA_BIN:-}" ] && [ -x "${ZORVIA_BIN}" ]; then
         '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
         | ZORVIA_TOKEN="$USERTOK" "$ZORVIA_BIN" mcp --url "$BASE" "${EXTRA[@]}" 2>/dev/null)"
     [ "$(printf '%s\n' "$OUT" | grep -c .)" = "2" ] && ok "bridge: 2 replies for 2 requests, none for the notification" || bad "bridge reply count" "$OUT"
-    printf '%s\n' "$OUT" | tail -n1 | jq -e '.result.tools|length>=12' >/dev/null && ok "bridge: tools/list through stdio" || bad "bridge: tools/list through stdio"
+    printf '%s\n' "$OUT" | tail -n1 | jq -e '.result.tools|length>=10' >/dev/null && ok "bridge: tools/list through stdio" || bad "bridge: tools/list through stdio"
     BAD="$(printf '%s\n' '{"jsonrpc":"2.0","id":3,"method":"ping"}' | ZORVIA_TOKEN=wrong "$ZORVIA_BIN" mcp --url "$BASE" "${EXTRA[@]}" 2>/dev/null)"
     printf '%s' "$BAD" | grep -q "check ZORVIA_TOKEN" && ok "bridge: wrong token explained" || bad "bridge: wrong token explained" "$BAD"
 else

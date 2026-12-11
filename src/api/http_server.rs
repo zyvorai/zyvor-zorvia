@@ -2032,6 +2032,7 @@ pub mod web {
         ));
         let mcp_routes: Router = Router::new()
             .route("/mcp", post(mcp_post).get(mcp_get))
+            .with_state(state.clone())
             .layer(axum::Extension(mcp_inner))
             .layer(TimeoutLayer::with_status_code(
                 StatusCode::REQUEST_TIMEOUT,
@@ -4122,6 +4123,27 @@ pub mod web {
         "unknown".to_string()
     }
 
+    /// Appends the `x-zorvia-via` marker that MCP replays send (`mcp; tool=..; client=..`) to an
+    /// audit message. Informational only: any REST caller may send the header, so it labels
+    /// provenance but proves nothing. Only handlers that audit through `record_audit` carry it.
+    fn with_via_marker(message: Option<String>, headers: &HeaderMap) -> Option<String> {
+        let via = headers
+            .get("x-zorvia-via")
+            .and_then(|v| v.to_str().ok())
+            .map(|v| {
+                v.chars()
+                    .filter(|c| c.is_ascii_graphic() || *c == ' ')
+                    .take(200)
+                    .collect::<String>()
+            })
+            .filter(|v| v.starts_with("mcp;"));
+        match (message, via) {
+            (m, None) => m,
+            (Some(m), Some(v)) => Some(format!("{m} [via {v}]")),
+            (None, Some(v)) => Some(format!("[via {v}]")),
+        }
+    }
+
     /// Records one audit entry. `crate::audit_trail::AuditTrail` had real
     /// query/stats logic with zero callers anywhere in the codebase until
     /// this -- every mutating VM handler wired here closes that gap for
@@ -4140,6 +4162,7 @@ pub mod web {
         let user = audit_username(headers, &s.auth);
         let namespace = s.namespace.clone();
         drop(s);
+        let message = with_via_marker(message, headers);
         record_audit_as(
             state,
             user,
