@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { featureJson } from './experimental'
+import { asList } from '../utils/asList'
 
 /** DR replication pairs (Experimental; ZORVIA_EXPERIMENTAL=1 plus
     ZORVIA_FEATURE_DR_REPLICATION=1, cluster.admin). See docs/DR_REPLICATION.md.
@@ -76,10 +77,20 @@ interface Envelope<T> {
   data: T
 }
 
+function normalizePlan(p: FailoverPlan | undefined): FailoverPlan {
+  return {
+    ...(p as FailoverPlan),
+    steps: asList<string>(p?.steps, ''),
+    warnings: asList<string>(p?.warnings, ''),
+    blockers: asList<string>(p?.blockers, ''),
+  }
+}
+
 const pairUrl = (name: string) => `${BASE}/pairs/${encodeURIComponent(name)}`
 
 export async function listDrPairs(): Promise<DrPairStatus[]> {
-  return (await featureJson<Envelope<DrPairStatus[]>>(`${BASE}/pairs`)).data
+  const res = await featureJson<Envelope<DrPairStatus[]> | DrPairStatus[] | null>(`${BASE}/pairs`)
+  return asList<DrPairStatus>(Array.isArray(res) ? res : res?.data, 'data')
 }
 
 export async function createDrPair(req: CreateDrPair): Promise<DrPairStatus> {
@@ -91,7 +102,7 @@ export async function deleteDrPair(name: string): Promise<void> {
 }
 
 export async function getFailoverPlan(name: string): Promise<FailoverPlan> {
-  return (await featureJson<Envelope<FailoverPlan>>(`${pairUrl(name)}/failover/plan`)).data
+  return normalizePlan((await featureJson<Envelope<FailoverPlan>>(`${pairUrl(name)}/failover/plan`))?.data)
 }
 
 /** dry_run=true never changes anything; a real run needs `confirm` equal to

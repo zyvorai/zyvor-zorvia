@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { apiDelete, apiGet, apiPost } from './client'
+import { asList } from '../utils/asList'
 
 export interface KrytonStatus {
   enabled: boolean
@@ -127,16 +128,21 @@ function query(project?: string): string {
 }
 
 export const getKrytonStatus = () => apiGet<KrytonStatus>('/api/v1/kryton/status')
-export const getKrytonImages = () => apiGet<KrytonList<KrytonImage>>('/api/v1/kryton/images')
+const listOf = async <T>(p: Promise<KrytonList<T>>): Promise<KrytonList<T>> => {
+  const page = await p
+  return { ...(Array.isArray(page) ? {} : page), items: asList<T>(page) }
+}
+
+export const getKrytonImages = () => listOf(apiGet<KrytonList<KrytonImage>>('/api/v1/kryton/images'))
 export const getKrytonSummary = (project?: string) => apiGet<KrytonSummary>(`/api/v1/kryton/summary${query(project)}`)
-export const listKrytonMachines = (project?: string) => apiGet<KrytonList<KrytonMachine>>(`/api/v1/kryton/machines${query(project)}`)
+export const listKrytonMachines = (project?: string) => listOf(apiGet<KrytonList<KrytonMachine>>(`/api/v1/kryton/machines${query(project)}`))
 export const createKrytonMachine = (body: CreateKrytonMachine) => apiPost<KrytonMachine>('/api/v1/kryton/machines', body)
 export const startKrytonMachine = (id: string, project?: string) => apiPost<KrytonMachine>(`/api/v1/kryton/machines/${encodeURIComponent(id)}/start${query(project)}`)
 export const stopKrytonMachine = (id: string, project?: string) => apiPost<KrytonMachine>(`/api/v1/kryton/machines/${encodeURIComponent(id)}/stop${query(project)}`)
 export const snapshotKrytonMachine = (id: string, project?: string, name?: string) => apiPost(`/api/v1/kryton/machines/${encodeURIComponent(id)}/snapshot${query(project)}`, name ? { name } : {})
 export const deleteKrytonMachine = (id: string, project?: string) => apiDelete(`/api/v1/kryton/machines/${encodeURIComponent(id)}${query(project)}`)
 export const getKrytonCapabilities = () => apiGet<KrytonCapabilities>('/api/v1/kryton/capabilities')
-export const listKrytonGolden = () => apiGet<KrytonList<KrytonGoldenBuild>>('/api/v1/kryton/golden')
+export const listKrytonGolden = () => listOf(apiGet<KrytonList<KrytonGoldenBuild>>('/api/v1/kryton/golden'))
 export const getKrytonGolden = (id: string) => apiGet<KrytonGoldenBuild>(`/api/v1/kryton/golden/${encodeURIComponent(id)}`)
 export const startKrytonGolden = (body: StartKrytonGolden, project?: string) => apiPost<KrytonGoldenBuild>(`/api/v1/kryton/golden${query(project)}`, body)
 export const bootstrapKrytonGolden = (id: string, project?: string) => apiPost<KrytonGoldenBuild>(`/api/v1/kryton/golden/${encodeURIComponent(id)}/bootstrap${query(project)}`)

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { featureJson } from './experimental'
+import { asList } from '../utils/asList'
 
 /** Certificate lifecycle (Experimental, ZORVIA_EXPERIMENTAL=1, cluster.admin).
     See docs/CERTIFICATE_LIFECYCLE.md. Responses carry certificate metadata only,
@@ -79,13 +80,60 @@ export interface CertManagerList {
   certificates: CertManagerCertificate[]
 }
 
-export const getCertificateStatus = () => featureJson<CertificateStatus>(`${BASE}/status`)
-export const getCertificateInventory = (namespace?: string) =>
-  featureJson<CertificateInventory>(
+const obj = <T extends object>(v: unknown): Partial<T> =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Partial<T>) : {}
+
+export const getCertificateStatus = async (): Promise<CertificateStatus> => {
+  const s = obj<CertificateStatus>(await featureJson<unknown>(`${BASE}/status`))
+  return {
+    feature: s.feature ?? '',
+    maturity: s.maturity ?? '',
+    alert_thresholds_days: asList<number>(s.alert_thresholds_days, ''),
+    check_interval_secs: s.check_interval_secs ?? 0,
+    scheduler_leader: s.scheduler_leader ?? false,
+    last_check: s.last_check ?? null,
+    last_certificates: s.last_certificates ?? 0,
+    last_alerts: s.last_alerts ?? 0,
+    last_error: s.last_error ?? null,
+    watched_files: asList<{ name: string; env: string }>(s.watched_files, ''),
+  }
+}
+export const getCertificateInventory = async (namespace?: string): Promise<CertificateInventory> => {
+  const raw = await featureJson<unknown>(
     namespace ? `${BASE}/inventory?namespace=${encodeURIComponent(namespace)}` : `${BASE}/inventory`,
   )
-export const getCertificateAlerts = () => featureJson<CertificateAlert[]>(`${BASE}/alerts`)
-export const listCertManagerCertificates = () => featureJson<CertManagerList>(`${BASE}/cert-manager`)
+  const inv = obj<CertificateInventory>(raw)
+  const certificates = asList<CertificateInfo>(inv.certificates, 'certificates').map((c) => ({
+    ...c,
+    sans: Array.isArray(c.sans) ? c.sans : [],
+    weak: Array.isArray(c.weak) ? c.weak : [],
+    flags: Array.isArray(c.flags) ? c.flags : [],
+  }))
+  return {
+    generated_at: inv.generated_at ?? '',
+    certificates,
+    summary: {
+      total: inv.summary?.total ?? certificates.length,
+      expired: inv.summary?.expired ?? 0,
+      expiring_30d: inv.summary?.expiring_30d ?? 0,
+      self_signed: inv.summary?.self_signed ?? 0,
+      weak: inv.summary?.weak ?? 0,
+    },
+    skipped: asList<string>(inv.skipped, ''),
+  }
+}
+export const getCertificateAlerts = async (): Promise<CertificateAlert[]> =>
+  asList<CertificateAlert>(await featureJson<unknown>(`${BASE}/alerts`), 'alerts')
+export const listCertManagerCertificates = async (): Promise<CertManagerList> => {
+  const l = obj<CertManagerList>(await featureJson<unknown>(`${BASE}/cert-manager`))
+  return {
+    installed: l.installed ?? false,
+    certificates: asList<CertManagerCertificate>(l.certificates, 'certificates').map((c) => ({
+      ...c,
+      dns_names: Array.isArray(c.dns_names) ? c.dns_names : [],
+    })),
+  }
+}
 export const renewCertManagerCertificate = (namespace: string, name: string, confirm: string) =>
   featureJson<{ renewing: boolean; certificate: CertManagerCertificate }>(`${BASE}/cert-manager/renew`, 'POST', {
     namespace,

@@ -20,6 +20,7 @@ import { GO_SHORTCUTS, focusPageFilter } from './navShortcuts'
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
 import { useRecordRecentPage } from '../hooks/useRecordRecentPage'
 import '../styles/topbar.css'
+import '../styles/polish.css'
 
 const OPEN_DELAY_MS = 120
 const CLOSE_DELAY_MS = 450
@@ -302,8 +303,10 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
 
       <div className="console-body">
         <main id="main-content" className="console-main" tabIndex={-1}>
-          <Breadcrumb />
-          {children}
+          <div className="console-frame">
+            <Breadcrumb />
+            {children}
+          </div>
         </main>
       </div>
     </div>

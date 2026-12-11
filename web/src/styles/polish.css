@@ -1,0 +1,41 @@
+/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+ * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+ *
+ * Shared polish for every console page: one content frame, one page-title scale, softer corners,
+ * and a friendlier empty state. Loaded after main.css so it refines the older rules there. */
+
+/* One content width and one left edge for every page. */
+.console-frame { width: 100%; max-width: 1360px; margin-inline: auto; }
+
+/* Page header: the same scale as the dashboard title. */
+.page-hero-title { font-size: clamp(1.9rem, 3.4vw, 2.6rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
+.page-hero-lede { max-width: 62ch; font-size: 1.0625rem; letter-spacing: 0; color: var(--zf-muted); }
+.apple-eyebrow { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.12em; }
+.console-main h1.apple-display, .console-main .apple-display { font-size: clamp(1.9rem, 3.4vw, 2.6rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
+
+/* Corners: one radius scale (controls 12, cards 18) instead of a mix of 6 to 24 px. */
+.console-main .rounded-md { border-radius: 10px; }
+.console-main .rounded-lg { border-radius: 12px; }
+.console-main .rounded-xl { border-radius: 18px; }
+.input-field, input.input-field, select.input-field, textarea.input-field { border-radius: 12px; }
+
+/* Empty states. */
+.list-empty {
+  display: grid; justify-items: center; gap: 0.35rem; padding: 3.25rem 1.5rem;
+  text-align: center; background: var(--zf-tile);
+  border: 1px dashed var(--zf-hairline-strong); border-radius: 20px;
+}
+.list-empty-icon {
+  display: grid; place-items: center; width: 4rem; height: 4rem; margin-bottom: 0.6rem;
+  color: var(--zf-link); background: var(--zs-tile-glow); border-radius: 20px;
+}
+.list-empty-icon svg { width: 1.9rem; height: 1.9rem; }
+.list-empty h3 { margin: 0; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.015em; }
+.list-empty p { margin: 0; max-width: 42ch; color: var(--zf-muted); }
+
+/* Tables: quieter header, calmer rows. */
+.console-main table { border-collapse: separate; border-spacing: 0; }
+.console-main thead th {
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--zf-muted); border-bottom: 1px solid var(--zf-hairline);
+}

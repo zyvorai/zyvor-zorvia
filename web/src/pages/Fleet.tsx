@@ -42,7 +42,7 @@ export default function Fleet() {
     {stale && <p role="alert" className="text-[var(--zf-danger)]">Inventory is stale. Treat these counts and readiness results as historical.</p>}
     {!snapshot && !error && <p role="status">Loading fleet inventory…</p>}
     {snapshot && <>
-      <p className="text-sm text-[var(--zf-muted)]">Observed {new Date(snapshot.observed_at).toLocaleString()}. {snapshot.totals.complete_clusters}/{snapshot.totals.configured_clusters} clusters fully observed. {snapshot.totals.partial ? 'Partial totals: ' : 'Totals: '}{snapshot.totals.observed_vms.toLocaleString()} observed VMs, {snapshot.totals.observed_nodes.toLocaleString()} observed nodes.</p>
+      <p className="text-sm text-[var(--zf-muted)]">{snapshot.observed_at ? `Observed ${new Date(snapshot.observed_at).toLocaleString()}.` : 'Observation time unknown.'} {snapshot.totals.complete_clusters}/{snapshot.totals.configured_clusters} clusters fully observed. {snapshot.totals.partial ? 'Partial totals: ' : 'Totals: '}{snapshot.totals.observed_vms.toLocaleString()} observed VMs, {snapshot.totals.observed_nodes.toLocaleString()} observed nodes.</p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {snapshot.clusters.map(c => <section key={c.name} className="space-y-3 rounded-xl border border-[var(--zf-hairline)] bg-[var(--zf-surface)] p-5">
           <div className="flex justify-between gap-2"><h2 className="font-semibold">{c.name}</h2><span className={c.health === 'healthy' && !stale && !error ? 'text-[var(--zf-success)]' : 'text-[var(--zf-muted)]'}>{stale || error ? 'Historical' : c.health}</span></div>
@@ -50,7 +50,7 @@ export default function Fleet() {
           <p className="text-sm break-words">Namespaces: {c.namespaces.join(', ')}</p>
           <dl className="grid grid-cols-2 gap-2 text-sm"><dt>VMs</dt><dd>{inventoryCount(c.vm_count)}</dd><dt>Ready VMs</dt><dd>{inventoryCount(c.ready_vms)}</dd><dt>Nodes</dt><dd>{inventoryCount(c.node_count)}</dd><dt>Ready nodes</dt><dd>{inventoryCount(c.ready_nodes)}</dd></dl>
           {c.issues.map(issue => <p key={issue} className="text-sm text-[var(--zf-danger)]">{issue}</p>)}
-          <p className="text-xs text-[var(--zf-muted)]">Checked {new Date(c.observed_at).toLocaleString()}</p>
+          <p className="text-xs text-[var(--zf-muted)]">{c.observed_at ? `Checked ${new Date(c.observed_at).toLocaleString()}` : 'Check time unknown'}</p>
         </section>)}
       </div>
       <p className="text-sm text-[var(--zf-muted)]">Healthy means all observed nodes are Ready and both inventory queries succeeded. It does not verify guest applications. Stopped VMs need not be Ready.</p>

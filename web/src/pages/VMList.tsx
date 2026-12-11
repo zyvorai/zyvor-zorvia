@@ -324,13 +324,14 @@ export default function VMList() {
                 type="button"
                 onClick={selectAll}
                 className="zv-tool"
+                aria-label={selectedVMs.size === filteredVMs.length ? 'Deselect all' : 'Select all'}
                 aria-pressed={selectedVMs.size === filteredVMs.length}
               >
                 <CheckSquare className="w-4 h-4" />
                 <span>{selectedVMs.size === filteredVMs.length ? 'Deselect all' : 'Select all'}</span>
               </button>
             )}
-            <button type="button" onClick={() => setGroupByTags(!groupByTags)} className="zv-tool" aria-pressed={groupByTags}>
+            <button type="button" onClick={() => setGroupByTags(!groupByTags)} className="zv-tool" aria-label="Group by tag" aria-pressed={groupByTags}>
               <Layers className="w-4 h-4" />
               <span>Group</span>
             </button>

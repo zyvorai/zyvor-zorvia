@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { apiGet } from './client'
+import { asList } from '../utils/asList'
 
 /** Mirrors src/api/http_server/web/resource_optimizer_handlers.rs, backed
  * by the real crate::cost::optimization::OptimizationEngine fed real VM
@@ -35,5 +36,27 @@ export interface OptimizationResult {
 const API_BASE = '/api'
 
 export async function getOptimizationRecommendations(): Promise<OptimizationResult> {
-  return apiGet<OptimizationResult>(`${API_BASE}/optimization/recommendations`)
+  const raw = await apiGet<Partial<OptimizationResult> | OptimizationRecommendation[] | null>(`${API_BASE}/optimization/recommendations`)
+  const obj: Partial<OptimizationResult> = raw && !Array.isArray(raw) ? raw : {}
+  const recommendations = asList<Partial<OptimizationRecommendation>>(raw, 'recommendations').map((r) => ({
+    ...r,
+    id: r.id ?? '',
+    vm_name: r.vm_name ?? '',
+    recommendation_type: r.recommendation_type ?? '',
+    priority: r.priority ?? 'Low',
+    potential_savings: r.potential_savings ?? 0,
+    savings_percent: r.savings_percent ?? 0,
+    description: r.description ?? '',
+    action_items: Array.isArray(r.action_items) ? r.action_items : [],
+    impact: r.impact ?? 'Low',
+    generated_at: r.generated_at ?? '',
+  })) as OptimizationRecommendation[]
+  return {
+    recommendations,
+    cost_basis: {
+      cpu_per_core_hour: obj.cost_basis?.cpu_per_core_hour ?? 0,
+      memory_per_gb_hour: obj.cost_basis?.memory_per_gb_hour ?? 0,
+      note: obj.cost_basis?.note ?? '',
+    },
+  }
 }

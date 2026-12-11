@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { apiGet, apiPost } from './client'
+import { asList } from '../utils/asList'
 
 const API_BASE = '/api'
 
@@ -13,7 +14,7 @@ export interface ImageInfo {
 }
 
 export async function listImages(): Promise<ImageInfo[]> {
-  return apiGet<ImageInfo[]>(`${API_BASE}/images`)
+  return asList<ImageInfo>(await apiGet<unknown>(`${API_BASE}/images`), 'images')
 }
 
 export interface ConvertJobStatus {
@@ -59,7 +60,7 @@ export interface DownloadStatus {
 }
 
 export async function listCloudImages(): Promise<CloudImage[]> {
-  return apiGet<CloudImage[]>(`${API_BASE}/images/cloud`)
+  return asList<CloudImage>(await apiGet<unknown>(`${API_BASE}/images/cloud`), 'images')
 }
 
 export async function downloadCloudImage(name: string): Promise<DownloadStatus> {
@@ -67,5 +68,5 @@ export async function downloadCloudImage(name: string): Promise<DownloadStatus> 
 }
 
 export async function listDownloads(): Promise<DownloadStatus[]> {
-  return apiGet<DownloadStatus[]>(`${API_BASE}/images/downloads`)
+  return asList<DownloadStatus>(await apiGet<unknown>(`${API_BASE}/images/downloads`), 'downloads')
 }
