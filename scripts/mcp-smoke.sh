@@ -190,8 +190,10 @@ printf '%s' "$HTTP_BODY" | jq -e '.result.tools|map(.name)|(index("delete_vm")==
     && ok "viewer's tools/list hides delete_vm and keeps list_vms" || bad "viewer's tools/list is role-filtered" "$HTTP_BODY"
 printf '%s' "$HTTP_BODY" | jq -e 'all(.result.tools[]; .inputSchema.type=="object" and (.annotations.readOnlyHint|type=="boolean"))' >/dev/null \
     && ok "every tool has an object schema and annotations" || bad "every tool has an object schema and annotations"
+# A viewer no longer sees the destructive tools, so check the flags on an admin's list.
+rpc "$ADMIN" tools/list
 printf '%s' "$HTTP_BODY" | jq -e '[.result.tools[]|select(.annotations.destructiveHint)|.name]|sort==["delete_snapshot","delete_vm","revert_snapshot"]' >/dev/null \
-    && ok "destructive tools flagged: delete_vm, delete_snapshot, revert_snapshot" || bad "destructive tools flagged correctly"
+    && ok "destructive tools flagged: delete_vm, delete_snapshot, revert_snapshot" || bad "destructive tools flagged correctly" "$HTTP_BODY"
 rpc "$VIEWER" tools/call '{"name":"drop_database","arguments":{}}'
 [ "$(printf '%s' "$HTTP_BODY" | jq -r '.error.code')" = "-32602" ] && ok "unknown tool -> -32602" || bad "unknown tool -> -32602" "$HTTP_BODY"
 
