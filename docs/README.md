@@ -50,7 +50,9 @@ Start here: root [README.md](../README.md) (hero, gallery, quick start) · live 
 | [OFFCLUSTER_BACKUP.md](OFFCLUSTER_BACKUP.md) | Encrypted, verified S3 backups, restore, recovery drills, retention (Atlas bucket target) |
 | [VM_IMPORT.md](VM_IMPORT.md) | VMware import with h2kvm: waves, preflight, rollback |
 | [ATLAS_INTEGRATION.md](ATLAS_INTEGRATION.md) | Atlas storage control plane integration |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Console and site design rules: colour, state palette, layout, accessibility |
 | [MCP.md](MCP.md) | MCP server: let AI assistants manage VMs with their own scoped token (opt-in) |
+| [ASSISTANT.md](ASSISTANT.md) | In-console AI assistant: env vars, approval flow, limits (opt-in, off by default) |
 | [AI.md](AI.md) | AI-assisted diagnosis |
 | [FLEET.md](FLEET.md) | Live multi-cluster fleet inventory (Experimental) |
 | [SCHEDULER_LEADERSHIP.md](SCHEDULER_LEADERSHIP.md) | Scheduler leadership safety (lease election) |
