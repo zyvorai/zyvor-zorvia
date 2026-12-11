@@ -166,7 +166,7 @@ ssh <user>@<host> "sudo k3s kubectl -n zorvia-system get secret zorvia-auth -o j
 ```
 
 If you installed with a Secret of your own, use its name and keys (`auth.existingSecret`). Do not paste the password into chat tools, tickets or scripts you share;
-for automation create an API token instead ([docs/WEB_CONSOLE.md](docs/WEB_CONSOLE.md)).
+for automation create a scoped API token instead (see [docs/MCP.md](docs/MCP.md)).
 
 ## Quickstart
 
