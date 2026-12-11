@@ -182,24 +182,20 @@ impl KubeClient {
         Ok(())
     }
 
-    /// Start a VM (set running: true)
+    /// Start a VM (`runStrategy: Always`, or `running: true` on a VM that still uses the legacy field)
     pub async fn start_vm(&self, namespace: &str, name: &str) -> Result<VirtualMachine> {
         let vms: Api<VirtualMachine> = self.vm_api(namespace);
 
         // Check if VM exists
-        match vms.get(name).await {
-            Ok(_) => {}
+        let current = match vms.get(name).await {
+            Ok(vm) => vm,
             Err(kube::Error::Api(ae)) if ae.code == 404 => {
                 return Err(ZorviaError::VmNotFound(name.to_string()).into());
             }
             Err(e) => return Err(e.into()),
-        }
+        };
 
-        let patch = json!({
-            "spec": {
-                "running": true
-            }
-        });
+        let patch = power_patch(&current, true);
 
         let pp = PatchParams::default();
         let patched = vms.patch(name, &pp, &Patch::Merge(&patch)).await?;
@@ -207,24 +203,20 @@ impl KubeClient {
         Ok(patched)
     }
 
-    /// Stop a VM (set running: false)
+    /// Stop a VM (`runStrategy: Halted`, or `running: false` on a VM that still uses the legacy field)
     pub async fn stop_vm(&self, namespace: &str, name: &str) -> Result<VirtualMachine> {
         let vms: Api<VirtualMachine> = self.vm_api(namespace);
 
         // Check if VM exists
-        match vms.get(name).await {
-            Ok(_) => {}
+        let current = match vms.get(name).await {
+            Ok(vm) => vm,
             Err(kube::Error::Api(ae)) if ae.code == 404 => {
                 return Err(ZorviaError::VmNotFound(name.to_string()).into());
             }
             Err(e) => return Err(e.into()),
-        }
+        };
 
-        let patch = json!({
-            "spec": {
-                "running": false
-            }
-        });
+        let patch = power_patch(&current, false);
 
         let pp = PatchParams::default();
         let patched = vms.patch(name, &pp, &Patch::Merge(&patch)).await?;
@@ -1289,5 +1281,61 @@ mod tests {
         });
         let err = resolve_disk_pvc_name(&[vol], "vm1", "rootdisk").unwrap_err();
         assert!(err.to_string().contains("UNSUPPORTED"));
+    }
+}
+
+/// Build the merge patch that powers a VM on or off.
+///
+/// KubeVirt rejects `spec.running` on a VM that sets `spec.runStrategy` ("Running and RunStrategy are
+/// mutually exclusive"), and `running` is deprecated. So a VM that already has a run strategy is
+/// patched through it, and only a VM without one keeps the legacy `running` field.
+fn power_patch(vm: &VirtualMachine, on: bool) -> serde_json::Value {
+    if vm.spec.run_strategy.is_some() {
+        json!({ "spec": { "runStrategy": if on { "Always" } else { "Halted" } } })
+    } else {
+        json!({ "spec": { "running": on } })
+    }
+}
+
+#[cfg(test)]
+mod power_patch_tests {
+    use super::*;
+
+    fn vm(running: Option<bool>, run_strategy: Option<&str>) -> VirtualMachine {
+        serde_json::from_value(json!({
+            "apiVersion": "kubevirt.io/v1",
+            "kind": "VirtualMachine",
+            "metadata": { "name": "t", "namespace": "default" },
+            "spec": {
+                "running": running,
+                "runStrategy": run_strategy,
+                "template": { "spec": { "domain": { "devices": {}, "resources": {} } } }
+            }
+        }))
+        .expect("valid VirtualMachine")
+    }
+
+    #[test]
+    fn a_vm_with_a_run_strategy_is_powered_through_it() {
+        assert_eq!(
+            power_patch(&vm(None, Some("Always")), false),
+            json!({"spec": {"runStrategy": "Halted"}})
+        );
+        assert_eq!(
+            power_patch(&vm(None, Some("Halted")), true),
+            json!({"spec": {"runStrategy": "Always"}})
+        );
+    }
+
+    #[test]
+    fn a_legacy_vm_keeps_the_running_field() {
+        assert_eq!(
+            power_patch(&vm(Some(true), None), false),
+            json!({"spec": {"running": false}})
+        );
+        assert_eq!(
+            power_patch(&vm(Some(false), None), true),
+            json!({"spec": {"running": true}})
+        );
     }
 }
