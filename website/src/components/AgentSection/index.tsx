@@ -48,7 +48,7 @@ export default function AgentSection(): ReactNode {
               <i /><i /><i />
               <span>connect an MCP client</span>
             </div>
-            <pre className={styles.code}>
+            <pre className={styles.code} tabIndex={0}>
               <code>
                 <span className={styles.dim}># Claude Code, over HTTP</span>
                 {'\n'}claude mcp add --transport http zorvia \{'\n'}
