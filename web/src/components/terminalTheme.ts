@@ -11,7 +11,7 @@ export const MAC_TERMINAL_THEME: NonNullable<ITerminalOptions['theme']> = {
   cursorAccent: '#000000',
   selectionBackground: 'rgba(10, 132, 255, 0.4)',
   black: '#000000',
-  red: '#c23621',
+  red: '#e0432f',
   green: '#25bc24',
   yellow: '#adad27',
   blue: '#492ee1',

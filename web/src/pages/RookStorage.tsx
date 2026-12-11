@@ -133,6 +133,7 @@ export default function RookStorage() {
             <label className="block text-xs text-[var(--zf-muted)] mb-1">Namespace</label>
             <input
               value={namespace}
+              aria-label="Namespace"
               onChange={(e) => setNamespace(e.target.value.trim() || DEFAULT_NAMESPACE)}
               className="w-48 px-3 py-1.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-md text-sm font-mono"
             />
@@ -372,10 +373,12 @@ function CreatePoolForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="fast-ssd"
+          aria-label="Pool name"
           className="w-36 px-2.5 py-1.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-md text-sm"
         />
       </div>
       <select
+        aria-label="Pool type"
         value={mode}
         onChange={(e) => setMode(e.target.value as 'replicated' | 'erasure')}
         className="px-2.5 py-1.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-md text-sm"
@@ -390,6 +393,7 @@ function CreatePoolForm({
             type="number"
             min={1}
             max={9}
+            aria-label="Replicas"
             value={size}
             onChange={(e) => setSize(parseInt(e.target.value) || 3)}
             className="w-20 px-2.5 py-1.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-md text-sm"
@@ -402,6 +406,7 @@ function CreatePoolForm({
             <input
               type="number"
               min={1}
+              aria-label="Data chunks"
               value={dataChunks}
               onChange={(e) => setDataChunks(parseInt(e.target.value) || 4)}
               className="w-20 px-2.5 py-1.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-md text-sm"
@@ -412,6 +417,7 @@ function CreatePoolForm({
             <input
               type="number"
               min={1}
+              aria-label="Coding chunks"
               value={codingChunks}
               onChange={(e) => setCodingChunks(parseInt(e.target.value) || 2)}
               className="w-20 px-2.5 py-1.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-md text-sm"
@@ -454,6 +460,7 @@ function CreateNamedForm({
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder={placeholder}
+        aria-label={placeholder}
         className="w-48 px-2.5 py-1.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-md text-sm"
       />
       <button

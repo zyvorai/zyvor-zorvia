@@ -4,8 +4,6 @@
  * Console top bar. Loaded after main.css, so these rules refine the base `.console-*` ones there.
  * Pill navigation on wide screens; the stacked mobile menu keeps the base styles. */
 
-:root { --console-topbar-height: 56px; }
-
 .console-topbar {
   background: color-mix(in srgb, var(--zf-page) 74%, transparent);
   backdrop-filter: saturate(190%) blur(26px);

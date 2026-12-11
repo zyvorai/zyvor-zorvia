@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 interface StatusBadgeProps {
-  status: string
+  status: string | undefined
   variant?: 'dot' | 'pill'
   title?: string
   /** Text to show instead of `status` (which still picks the color). */
@@ -32,10 +32,12 @@ const TONE_OF: Record<string, Tone> = {
   error: 'bad',
 }
 
-const toneOf = (s: string): Tone => TONE_OF[s.toLowerCase()] ?? 'idle'
-const isBusy = (s: string) => ['starting', 'stopping', 'pending', 'in_progress'].includes(s.toLowerCase())
+// A missing status (an API that omits the field) shows as unknown instead of crashing the page.
+const toneOf = (s?: string): Tone => TONE_OF[(s ?? '').toLowerCase()] ?? 'idle'
+const isBusy = (s?: string) => ['starting', 'stopping', 'pending', 'in_progress'].includes((s ?? '').toLowerCase())
 
-export function StatusBadge({ status, variant = 'pill', title, label }: StatusBadgeProps) {
+export function StatusBadge({ status: rawStatus, variant = 'pill', title, label }: StatusBadgeProps) {
+  const status = rawStatus ?? 'unknown'
   const tone = toneOf(status)
   const pulse = isBusy(status)
   const dot = (

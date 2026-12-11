@@ -94,7 +94,7 @@ export default function Terminal({ vmName }: TerminalProps) {
   const statusMeta: Record<Status, { label: string; color: string }> = {
     connecting: { label: 'Connecting…', color: '#ffd60a' },
     connected: { label: 'Connected', color: '#28c840' },
-    disconnected: { label: 'Disconnected', color: '#8e8e93' },
+    disconnected: { label: 'Disconnected', color: '#aeaeb2' },
   }
   const meta = statusMeta[status]
 

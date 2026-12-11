@@ -49,6 +49,11 @@ createServer((req, res) => {
     }
     if (path === '/api/auth/me') return send(res, 200, USER)
     if (path === '/api/vms' && req.method === 'GET') return send(res, 200, vms)
+    const one = path.match(/^\/api\/vms\/([^/]+)$/)
+    if (one && req.method === 'GET') {
+      const vm = vms.find((v) => v.name === one[1])
+      return vm ? send(res, 200, vm) : send(res, 404, { error: { message: 'VM not found' } })
+    }
     if (path.startsWith('/api/')) return send(res, 200, req.method === 'GET' ? [] : {})
     send(res, 404, { error: { message: 'not found' } })
   })

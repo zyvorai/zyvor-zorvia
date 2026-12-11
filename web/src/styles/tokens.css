@@ -22,3 +22,9 @@
   --zs-idle: #6e6e78;
   --zs-tile-glow: rgba(100, 168, 255, 0.12);
 }
+
+/* White text needs 4.5:1. The dark-theme link blue (#2997ff) and red (#ff453a) are too light as button fills,
+ * so filled controls use the darker brand blue and a deeper red there. Text colours are unchanged. */
+:root[data-theme='dark'] .bg-\[var\(--zf-link\)\] { background-color: var(--zf-cta); }
+:root[data-theme='dark'] .zf-btn-danger,
+:root[data-theme='dark'] a.zf-btn-danger { background: #d92d20; }

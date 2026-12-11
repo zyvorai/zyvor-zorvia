@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import React from 'react'
+import { useLocation } from 'react-router'
 import { AlertTriangle } from 'lucide-react'
 import { isChunkLoadError, reloadOnceForChunkError } from '../utils/chunkReload'
 
@@ -67,10 +68,12 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
 export function PageErrorBoundary({ children }: { children: React.ReactNode }) {
   const [key, setKey] = React.useState(0)
+  // A crash on one page must not take the rest of the console down: navigating anywhere resets the boundary.
+  const { pathname } = useLocation()
 
   return (
     <ErrorBoundary
-      key={key}
+      key={`${key}:${pathname}`}
       fallback={
         <div className="flex flex-col items-center justify-center p-12">
           <div className="p-2.5 rounded-xl bg-[var(--zf-warning)]/10 mb-3">

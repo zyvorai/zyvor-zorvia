@@ -81,7 +81,7 @@ export default function PlacementAdvisor() {
             <div className="flex flex-col md:flex-row gap-3 items-start md:items-end">
               <div className="flex-1 w-full">
                 <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">VM</label>
-                <select value={selectedVm} onChange={(e) => setSelectedVm(e.target.value)} className="input-field text-sm w-full">
+                <select aria-label="VM" value={selectedVm} onChange={(e) => setSelectedVm(e.target.value)} className="input-field text-sm w-full">
                   {vms.map(vm => <option key={vm.name} value={vm.name}>{vm.name}</option>)}
                 </select>
               </div>
