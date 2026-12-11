@@ -148,6 +148,10 @@ pub mod web {
     mod mcp_handlers;
     use mcp_handlers::{mcp_get, mcp_post, McpInner};
 
+    #[path = "assistant_handlers.rs"]
+    mod assistant_handlers;
+    use assistant_handlers::{assistant_approve, assistant_chat, assistant_status};
+
     #[path = "audit_handlers.rs"]
     mod audit_handlers;
     use audit_handlers::*;
@@ -2030,6 +2034,17 @@ pub mod web {
         let mcp_inner = McpInner(Router::new().nest("/api", api_core.clone()).layer(
             middleware::from_fn_with_state(state.clone(), auth_middleware),
         ));
+        // The in-console assistant replays its tool calls through the same inner router.
+        let assistant_routes: Router = Router::new()
+            .route("/v1/assistant/status", get(assistant_status))
+            .route("/v1/assistant/chat", post(assistant_chat))
+            .route("/v1/assistant/approve", post(assistant_approve))
+            .with_state(state.clone())
+            .layer(axum::Extension(mcp_inner.clone()))
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::REQUEST_TIMEOUT,
+                std::time::Duration::from_secs(130),
+            ));
         let mcp_routes: Router = Router::new()
             .route("/mcp", post(mcp_post).get(mcp_get))
             .with_state(state.clone())
@@ -2047,7 +2062,10 @@ pub mod web {
             .route("/images/upload-config", get(get_upload_config_handler))
             .route("/images/validate", post(validate_image_handler))
             .with_state(state.clone());
-        let api = api_core.merge(mcp_routes).merge(upload_routes);
+        let api = api_core
+            .merge(mcp_routes)
+            .merge(assistant_routes)
+            .merge(upload_routes);
 
         Router::new()
             .route(

@@ -25,14 +25,14 @@ pub struct McpInner(pub Router);
 /// Largest REST response a tool call will read back.
 const MAX_REST_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
-struct RouterDispatcher {
+pub(super) struct RouterDispatcher {
     router: Router,
     /// The caller's credential headers (`x-api-key` and/or `authorization`), forwarded as-is.
     credentials: Vec<(header::HeaderName, header::HeaderValue)>,
 }
 
 impl RouterDispatcher {
-    fn new(router: Router, headers: &HeaderMap) -> Self {
+    pub(super) fn new(router: Router, headers: &HeaderMap) -> Self {
         let credentials = [
             header::HeaderName::from_static("x-api-key"),
             header::AUTHORIZATION,
@@ -102,7 +102,7 @@ impl Dispatcher for RouterDispatcher {
 }
 
 /// Stable string naming the credential, used to bind approval tokens to their caller.
-fn caller_id(id: &AuthIdentity) -> String {
+pub(super) fn caller_id(id: &AuthIdentity) -> String {
     let who = id
         .token_id
         .as_deref()

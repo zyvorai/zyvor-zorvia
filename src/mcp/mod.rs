@@ -13,6 +13,7 @@
 //! the REST layer exactly as for any other client. Nothing here decides who may do what.
 
 pub mod approval;
+pub mod assistant;
 mod resources;
 
 use crate::api::auth::permissions::required_permission;

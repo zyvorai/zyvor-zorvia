@@ -140,6 +140,19 @@ mcp:
   # Tools to withhold even when MCP is on, e.g. [delete_vm, delete_snapshot, revert_snapshot].
   disableTools: []
 
+# In-console AI assistant (see docs/ASSISTANT.md). Off by default. It calls an Anthropic-compatible
+# Messages API from the server with the key below; the key never reaches the browser. Tools run with the
+# signed-in user's own permissions, and anything that changes state needs the user's confirmation.
+assistant:
+  enabled: false
+  model: claude-sonnet-5-5
+  # Optional compatible gateway; empty means https://api.anthropic.com.
+  baseUrl: ""
+  maxTurns: 8
+  # Existing Secret holding the API key, for example: {name: zorvia-assistant, key: api-key}.
+  # Create it yourself (kubectl create secret generic ...); do not put the key in values.
+  apiKeySecret: {}
+
 # API process behaviour
 api:
   port: 5151

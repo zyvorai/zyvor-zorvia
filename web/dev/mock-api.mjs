@@ -48,6 +48,32 @@ createServer((req, res) => {
       return send(res, 200, { product: 'Zorvia', product_id: 'zorvia', version: '0.8.1', hostname: 'lab-01', deploy_mode: 'kubernetes', deploy_label: 'Kubernetes · NodePort 30152', kubernetes: true, kubernetes_namespace: 'zorvia-system' })
     }
     if (path === '/api/auth/me') return send(res, 200, USER)
+    if (path === '/api/assistant/status') return send(res, 200, { enabled: true, model: 'claude-sonnet-5-5' })
+    if (path === '/api/assistant/chat' && req.method === 'POST') {
+      const msgs = JSON.parse(body || '{}').messages || []
+      const last = String(msgs[msgs.length - 1]?.content || '').toLowerCase()
+      if (/\b(delete|remove)\b/.test(last)) {
+        const name = (last.match(/\b(?:delete|remove)\s+(?:vm\s+)?([a-z0-9][a-z0-9._-]*)/) || [])[1] || 'dev-sandbox'
+        return send(res, 200, {
+          status: 'needs_approval', reply: `I can delete ${name}. Please review and confirm.`, turns: 1, steps: [],
+          pending: {
+            tool: 'delete_vm', arguments: { name }, approval_token: 'mock-token', expires_at_unix: Math.floor(Date.now() / 1000) + 300,
+            plan: { preview: true, applied: false, tool: 'delete_vm', would_call: { method: 'DELETE', path: `/api/vms/${name}`, body: null },
+              impact: 'Permanently deletes the virtual machine. Its disks may be removed with it.', current_state: vms.find((v) => v.name === name) || null },
+          },
+        })
+      }
+      const stopped = vms.filter((v) => v.state !== 'running')
+      return send(res, 200, {
+        status: 'done', turns: 2,
+        reply: `${stopped.length} VMs are not running: ${stopped.map((v) => `${v.name} (${v.state})`).join(', ')}.`,
+        steps: [{ tool: 'list_vms', arguments: {}, ok: true, result: JSON.stringify(vms.map((v) => ({ name: v.name, state: v.state })), null, 2).slice(0, 1500) }],
+      })
+    }
+    if (path === '/api/assistant/approve' && req.method === 'POST') {
+      const b = JSON.parse(body || '{}')
+      return send(res, 200, { status: 'done', ok: true, tool: b.tool, result: 'OK (204)', step: { tool: b.tool, arguments: b.arguments || {}, ok: true, result: 'OK (204)' } })
+    }
     if (path === '/api/vms' && req.method === 'GET') return send(res, 200, vms)
     const one = path.match(/^\/api\/vms\/([^/]+)$/)
     if (one && req.method === 'GET') {

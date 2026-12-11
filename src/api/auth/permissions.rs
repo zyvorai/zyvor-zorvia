@@ -158,6 +158,13 @@ pub fn required_permission(method: &str, path: &str) -> Option<ApiPermission> {
         return None;
     }
 
+    // In-console assistant: same model as MCP. The endpoints are open to any authenticated
+    // caller; every tool the assistant runs is replayed with the caller's own credential and
+    // checked against the permission for that action.
+    if path.starts_with("/v1/assistant/") {
+        return None;
+    }
+
     // Audit JSONL export is admin-only even on GET
     if path == "/audit/export"
         || path.ends_with("/audit/export")
@@ -831,6 +838,13 @@ mod tests {
             Some(ApiPermission::VmPower)
         );
     }
+    #[test]
+    fn assistant_endpoints_are_open_to_any_authenticated_caller() {
+        assert_eq!(required_permission("GET", "/v1/assistant/status"), None);
+        assert_eq!(required_permission("POST", "/v1/assistant/chat"), None);
+        assert_eq!(required_permission("POST", "/v1/assistant/approve"), None);
+    }
+
     #[test]
     fn mcp_endpoint_is_open_to_any_authenticated_caller() {
         // The tool's real permission is enforced when the call is replayed through the REST

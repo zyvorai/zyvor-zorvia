@@ -16,6 +16,7 @@ import { useSequenceShortcuts } from '../hooks/useSequenceShortcut'
 import { ZorviaLockup } from './ZyvorMark'
 import ThemeToggle from './ThemeToggle'
 import WhatsNew from './WhatsNew'
+import AssistantLauncher from './AssistantPanel'
 import { GO_SHORTCUTS, focusPageFilter } from './navShortcuts'
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
 import { useRecordRecentPage } from '../hooks/useRecordRecentPage'
@@ -282,6 +283,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             <kbd className="console-search-label text-[10px] text-[var(--zf-muted)] ml-1">⌘K</kbd>
           </button>
           <ConnectionStatus />
+          <AssistantLauncher />
           <WhatsNew />
           <ThemeToggle />
           <span className="console-user" title={user?.username}>
