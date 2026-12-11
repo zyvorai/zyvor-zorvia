@@ -1555,6 +1555,12 @@ export default function CreateVM() {
               </button>
             )}
           </div>
+          {loading && wizardStep === 2 && (
+            <p role="status" className="mt-3 text-sm text-[var(--zf-muted)]">
+              The VM is created and started, then Zorvia waits up to 25 seconds for the guest to come up. This page opens
+              the new VM when that finishes.
+            </p>
+          )}
         </form>
       </div>
     </div>

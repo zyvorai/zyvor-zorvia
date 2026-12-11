@@ -52,7 +52,7 @@ spec:
       topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- if .Values.tls.inPod }}
+      {{- if and .Values.tls.inPod (not .Values.tls.existingSecret) }}
       initContainers:
         - name: gen-cert
           image: {{ .Values.tls.initImage }}
@@ -271,7 +271,15 @@ spec:
       volumes:
         {{- if .Values.tls.inPod }}
         - name: tls-certs
+          {{- if .Values.tls.existingSecret }}
+          # A stable certificate from a kubernetes.io/tls Secret (tls.crt, tls.key): it survives restarts,
+          # so browsers keep the exception you gave them. Group-readable for the non-root fsGroup above.
+          secret:
+            secretName: {{ .Values.tls.existingSecret | quote }}
+            defaultMode: 0440
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         {{- end }}
         {{- if include "zorvia.multiReplica" . }}
         # Replicas share PostgreSQL, not a volume: /data is scratch space.

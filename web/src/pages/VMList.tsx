@@ -50,15 +50,15 @@ function VMRowActions({ vm, onUpdate, canWrite }: { vm: VM; onUpdate: () => void
   return (
     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
       {vm.state === 'stopped' || vm.state === 'failed' ? (
-        <button onClick={handleStart} className="p-1.5 rounded-md text-[var(--zf-success-text)] hover:bg-[var(--zf-success-bg)] transition-colors" title="Start">
+        <button onClick={handleStart} className="p-1.5 rounded-md text-[var(--zf-success-text)] hover:bg-[var(--zf-success-bg)] transition-colors" title="Start" aria-label={`Start ${vm.name}`}>
           <Play className="w-3.5 h-3.5" />
         </button>
       ) : (
-        <button onClick={handleStop} className="p-1.5 rounded-md text-[var(--zf-danger)] hover:bg-[var(--zf-danger-bg)] transition-colors" title="Stop">
+        <button onClick={handleStop} className="p-1.5 rounded-md text-[var(--zf-danger)] hover:bg-[var(--zf-danger-bg)] transition-colors" title="Stop" aria-label={`Stop ${vm.name}`}>
           <Square className="w-3.5 h-3.5" />
         </button>
       )}
-      <Link to={`/app/vms/${vm.name}`} className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors" title="Details">
+      <Link to={`/app/vms/${vm.name}`} className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors" title="Details" aria-label={`Details for ${vm.name}`}>
         <MoreVertical className="w-3.5 h-3.5" />
       </Link>
     </div>
