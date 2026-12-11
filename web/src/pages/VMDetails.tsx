@@ -176,8 +176,8 @@ export default function VMDetails() {
       {!canWrite && <ReadOnlyNotice />}
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 min-w-0 flex-wrap">
-        <div>
+      <div className="vm-head flex items-start justify-between gap-4 min-w-0 flex-wrap">
+        <div className="min-w-0">
           <div className="flex items-center gap-3 mb-1 flex-wrap">
             <h1 className="text-2xl font-bold text-[var(--zf-ink)]">{vm.name}</h1>
             <StatusBadge status={vm.state} />
@@ -206,7 +206,7 @@ export default function VMDetails() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="vm-head-actions flex items-center gap-2 flex-wrap">
           {canWrite && (
             <>
               {vm.state === 'stopped' || vm.state === 'failed' ? (
@@ -258,7 +258,7 @@ export default function VMDetails() {
       {/* Tabs — auto-fill grid wraps into rows; never forces horizontal page scroll */}
       <div className="border-b border-[var(--zf-hairline)] min-w-0 max-w-full">
         <nav
-          className="grid w-full min-w-0 gap-x-0.5 gap-y-0 -mb-px"
+          className="vm-tabs grid w-full min-w-0 gap-x-0.5 gap-y-0 -mb-px"
           style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(7.25rem, 1fr))' }}
           aria-label="VM sections"
         >
@@ -1047,8 +1047,11 @@ function SnapshotsTab({ vm }: { vm: VM }) {
   if (loading) {
     return (
       <div className="zf-panel p-8 text-center">
-        <Loader2 className="w-6 h-6 text-[var(--zf-muted)] mx-auto mb-2 animate-spin" />
-        <p className="text-[var(--zf-muted)] text-sm">Loading snapshots...</p>
+        <div role="status" aria-label="Loading snapshots" className="space-y-2">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-3/4" />
+        </div>
       </div>
     )
   }

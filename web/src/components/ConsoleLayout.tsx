@@ -21,6 +21,7 @@ import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
 import { useRecordRecentPage } from '../hooks/useRecordRecentPage'
 import '../styles/topbar.css'
 import '../styles/polish.css'
+import '../styles/phone.css'
 
 const OPEN_DELAY_MS = 120
 const CLOSE_DELAY_MS = 450

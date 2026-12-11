@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { Search, ArrowRight, Server, Plus, Home, Terminal, RotateCw, Play, Square, Star, Clock, Pin, Keyboard, Info } from 'lucide-react'
+import { Search, ArrowRight, Server, Plus, Home, Terminal, RotateCw, Play, Square, Star, Clock, Pin, Keyboard, Info, Sun, Moon } from 'lucide-react'
 import { listVMs, startVM, stopVM, VM } from '../api/vm'
 import { useToastContext } from '../contexts/ToastContext'
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
@@ -12,6 +12,9 @@ import { toastFailure } from '../utils/toastError'
 import { getPageLabel } from '../utils/pageLabels'
 import { getPinnedPages, isPagePinned, togglePinnedPage } from '../utils/pinnedPages'
 import { getRecentPages, recordRecentPage } from '../utils/recentPages'
+import { rankCommands } from './commandPaletteRank'
+import { useFocusTrap } from '../hooks/useFocusTrap'
+import { useTheme } from '../contexts/ThemeContext'
 import type { HelpTab } from './HelpDialog'
 
 interface Command {
@@ -37,7 +40,9 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [vms, setVMs] = useState<VM[]>([])
+  const { theme, toggleTheme } = useTheme()
   const inputRef = useRef<HTMLInputElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
   const loadVMs = useCallback(async () => {
@@ -54,6 +59,8 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
       setTimeout(() => inputRef.current?.focus(), 50)
     }
   }, [isOpen, loadVMs])
+
+  useFocusTrap(dialogRef, isOpen)
 
   const close = useCallback(() => {
     setIsOpen(false)
@@ -170,6 +177,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
   staticCommands.push(
     { id: 'nav-dashboard', label: 'Dashboard', icon: <Home className="w-4 h-4" />, action: () => go('/app'), category: 'Quick Actions', keywords: ['home'] },
     { id: 'nav-create', label: 'Create VM', icon: <Plus className="w-4 h-4" />, action: () => go('/app/create'), category: 'Quick Actions', keywords: ['new'] },
+    { id: 'action-theme', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, action: toggleTheme, category: 'Quick Actions', keywords: ['theme', 'dark mode', 'light mode', 'appearance'] },
     { id: 'action-refresh', label: 'Refresh Page', icon: <RotateCw className="w-4 h-4" />, action: () => window.location.reload(), category: 'Quick Actions', keywords: ['reload'] },
   )
 
@@ -222,43 +230,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
 
   const commands = [...staticCommands, ...vmCommands]
 
-  const fuzzyMatch = (text: string, pattern: string): number => {
-    const t = text.toLowerCase()
-    const p = pattern.toLowerCase()
-    if (t.includes(p)) return 100
-    let score = 0
-    let pi = 0
-    let consecutive = 0
-    for (let ti = 0; ti < t.length && pi < p.length; ti++) {
-      if (t[ti] === p[pi]) {
-        score += 10
-        consecutive++
-        score += consecutive * 5
-        if (ti === 0 || t[ti - 1] === ' ' || t[ti - 1] === '-' || t[ti - 1] === '_') {
-          score += 15
-        }
-        pi++
-      } else {
-        consecutive = 0
-      }
-    }
-    return pi === p.length ? score : 0
-  }
-
-  const filteredCommands = query
-    ? commands
-        .map((cmd) => {
-          const q = query.toLowerCase()
-          const labelScore = fuzzyMatch(cmd.label, q)
-          const keywordScore = Math.max(...(cmd.keywords?.map((k) => fuzzyMatch(k, q)) || [0]))
-          const descScore = cmd.description ? fuzzyMatch(cmd.description, q) : 0
-          const score = Math.max(labelScore, keywordScore, descScore)
-          return { cmd, score }
-        })
-        .filter(({ score }) => score > 0)
-        .sort((a, b) => b.score - a.score)
-        .map(({ cmd }) => cmd)
-    : commands
+  const filteredCommands = rankCommands(commands, query)
 
   const groupedCommands = filteredCommands.reduce((acc, cmd) => {
     if (!acc[cmd.category]) acc[cmd.category] = []
@@ -313,6 +285,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
       onClick={close}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
@@ -331,6 +304,11 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
             onChange={(e) => setQuery(e.target.value)}
             className="flex-1 bg-transparent border-none outline-none text-sm text-[var(--zf-ink)] placeholder-[var(--zf-muted)]"
             autoFocus
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="cmdk-list"
+            aria-activedescendant={filteredCommands[selectedIndex] ? `cmdk-${filteredCommands[selectedIndex].id}` : undefined}
+            aria-label="Search commands, VMs and pages"
           />
           <kbd className="px-1.5 py-0.5 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded text-[10px] text-[var(--zf-muted)] font-mono shrink-0">
             ESC
@@ -338,7 +316,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
         </div>
 
         {/* Results */}
-        <div ref={listRef} className="overflow-y-auto max-h-[320px] sidebar-scroll">
+        <div ref={listRef} id="cmdk-list" role="listbox" className="overflow-y-auto max-h-[320px] sidebar-scroll">
           {filteredCommands.length === 0 ? (
             <div className="px-4 py-8 text-center">
               <p className="text-sm text-[var(--zf-muted)]">No results for "{query}"</p>
@@ -356,6 +334,10 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
                   return (
                     <button
                       key={cmd.id}
+                      id={`cmdk-${cmd.id}`}
+                      role="option"
+                      aria-selected={isSelected}
+                      tabIndex={-1}
                       data-selected={isSelected}
                       onClick={() => execute(cmd)}
                       onMouseEnter={() => setSelectedIndex(currentIndex)}

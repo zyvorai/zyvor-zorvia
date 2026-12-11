@@ -1513,7 +1513,7 @@ export default function CreateVM() {
             </div>
           )}
 
-          <div className="flex gap-3 pt-2">
+          <div className="wizard-actions flex gap-3 pt-2">
             {wizardStep > 0 && (
               <button
                 type="button"

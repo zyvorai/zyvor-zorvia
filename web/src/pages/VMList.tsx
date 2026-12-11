@@ -6,7 +6,7 @@ import { retryWithBackoff } from '../utils/retry'
 import { Link, useNavigate } from 'react-router'
 import { listVMs, startVM, stopVM, deleteVM, VM } from '../api/vm'
 import { createBackup } from '../api/backup'
-import { Search, X, Tag, Layers, Monitor, LayoutGrid, List, Play, Square, MoreVertical, CheckSquare, Trash2, Archive, Plus } from 'lucide-react'
+import { Search, X, Tag, Layers, Monitor, LayoutGrid, List, Play, Square, MoreVertical, CheckSquare, Trash2, Archive, Plus, Upload, BookOpen } from 'lucide-react'
 import VMCard from '../components/VMCard'
 import TagEditor, { getTagColor } from '../components/TagEditor'
 import { PageHeader, EmptyState, StatusBadge, DataTable, type DataTableColumn } from '../components/ui'
@@ -381,12 +381,23 @@ export default function VMList() {
         <div className="bg-[var(--zf-canvas)] rounded-xl border border-[var(--zf-hairline)]">
           <EmptyState
             icon={<Monitor className="w-16 h-16" />}
-            title="No virtual machines"
-            description="Create your first virtual machine to get started"
+            title="Welcome to your fleet"
+            description="No virtual machines yet. Create your first one, bring existing machines over, or read the quick start."
             action={
-              <Link to="/app/create" className="zf-btn zf-btn-primary mt-2">
-                Create VM
-              </Link>
+              <div className="zv-firstrun">
+                <Link to="/app/create" className="zf-btn zf-btn-primary">
+                  <Plus className="w-4 h-4" />
+                  Create VM
+                </Link>
+                <Link to="/app/batch-import" className="zf-btn zf-btn-ghost">
+                  <Upload className="w-4 h-4" />
+                  Import VMs
+                </Link>
+                <a href="https://zyvorai.github.io/zyvor-zorvia/docs/LAB" target="_blank" rel="noopener noreferrer" className="zf-btn zf-btn-ghost">
+                  <BookOpen className="w-4 h-4" />
+                  Docs
+                </a>
+              </div>
             }
           />
         </div>
