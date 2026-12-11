@@ -275,7 +275,33 @@ export async function getVMLogs(name: string, opts?: { lines?: number; grep?: st
   if (opts?.lines) params.set('lines', String(opts.lines))
   if (opts?.grep) params.set('grep', opts.grep)
   const qs = params.toString()
-  return apiGet<VMLogResponse>(`${API_BASE}/vms/${name}/logs${qs ? `?${qs}` : ''}`)
+  const raw = await apiGet<{ entries?: unknown[]; count?: number }>(`${API_BASE}/vms/${name}/logs${qs ? `?${qs}` : ''}`)
+  const entries = (Array.isArray(raw?.entries) ? raw.entries : []).map(normaliseLogEntry)
+  return { entries, count: entries.length }
+}
+
+/**
+ * The API returns `{ pod, line }` for KubeVirt VMs (the virt-launcher's own log, often one JSON
+ * object per line) and `{ timestamp, message, priority, ... }` for other backends. The console
+ * renders the second shape, so accept both and never leave a field undefined.
+ */
+export function normaliseLogEntry(raw: unknown): VMLogEntry {
+  const e = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const str = (v: unknown) => (typeof v === 'string' ? v : '')
+  let message = str(e.message) || str(e.line)
+  let timestamp = str(e.timestamp)
+  let priority = str(e.priority)
+  if (!str(e.message) && message.startsWith('{')) {
+    try {
+      const j = JSON.parse(message) as Record<string, unknown>
+      message = str(j.msg) || str(j.message) || message
+      timestamp = timestamp || str(j.timestamp) || str(j.ts)
+      priority = priority || str(j.level)
+    } catch {
+      /* not JSON: keep the raw line */
+    }
+  }
+  return { timestamp, hostname: str(e.hostname) || str(e.pod), unit: str(e.unit) || str(e.pod), message, priority }
 }
 
 /**
