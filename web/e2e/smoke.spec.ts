@@ -16,7 +16,7 @@ test.describe('console smoke', () => {
 
   test('public pages stay public when signed out', async ({ page }) => {
     // The API rejects anonymous calls; that must not bounce visitors to sign-in.
-    await page.route('**/api/**', (route) => route.fulfill({ status: 401, body: '{}' }))
+    await page.route((url) => url.pathname.startsWith('/api/'), (route) => route.fulfill({ status: 401, body: '{}' }))
     for (const path of ['/', '/product', '/platform', '/security']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')

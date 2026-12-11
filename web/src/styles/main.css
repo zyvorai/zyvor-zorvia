@@ -1139,7 +1139,7 @@ a.zf-btn-success {
   text-decoration: underline;
 }
 /* Unlayered display rules above beat Tailwind layered hidden and lg:hidden utilities, so these breakpoints live here. */
-@media (min-width: 1024px) {
+@media (min-width: 1180px) {
   .console-menu-toggle {
     display: none;
   }
@@ -1206,7 +1206,7 @@ a.zf-btn-success {
 .console-main .text-muted {
   color: var(--zf-muted);
 }
-@media (min-width: 1024px) {
+@media (min-width: 1180px) {
   .console-navlinks {
     display: flex;
     flex-direction: row;
@@ -1254,7 +1254,7 @@ a.zf-btn-success {
     gap: 20px 28px;
   }
 }
-@media (max-width: 1023px) {
+@media (max-width: 1179px) {
   .console-nav-trigger {
     min-height: 44px;
     height: 44px;

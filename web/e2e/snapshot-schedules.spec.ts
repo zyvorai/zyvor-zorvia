@@ -20,7 +20,7 @@ test('Snapshots tab: list, add (this VM only), pause and delete a schedule', asy
   const calls: string[] = []
 
   await page.addInitScript(() => localStorage.setItem('zorvia_token', 'test'))
-  await page.route('**/api/**', async (route) => {
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
     const json = (status: number, body: unknown) =>

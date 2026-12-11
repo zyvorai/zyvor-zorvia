@@ -11,7 +11,7 @@
   border-bottom: 1px solid var(--zf-hairline);
   gap: 14px;
 }
-.console-brand { gap: 0.6rem; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.03em; }
+.console-brand { gap: 0.6rem; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.03em; flex-shrink: 0; }
 .console-brand-word { color: var(--zf-ink); font-weight: 650; }
 
 .console-search-btn {
@@ -34,7 +34,17 @@
   border: 1px solid var(--zf-hairline);
   border-radius: 6px;
 }
-@media (min-width: 1280px) { .console-search-btn { min-width: 12.5rem; } .console-search-btn kbd { margin-left: auto; } }
+@media (min-width: 1440px) { .console-search-btn { min-width: 12.5rem; } .console-search-btn kbd { margin-left: auto; } }
+/* Laptop widths: ten nav items, the search box, status pill and account do not fit side by side, so
+ * the wordmark, the search label and the account name drop out (each keeps its accessible name). */
+@media (min-width: 1180px) and (max-width: 1439px) {
+  .console-brand-word { display: none; }
+  .console-search-btn { width: 36px; padding: 0; justify-content: center; }
+  .console-search-btn .console-search-label { display: none; }
+  .console-search-btn svg { flex: 0 0 auto; width: 16px; height: 16px; }
+  .console-user-name { display: none; }
+  .console-user { padding: 0.2rem; }
+}
 
 .console-icon-btn { width: 40px; height: 40px; min-height: 40px; }
 
@@ -47,7 +57,7 @@
 .console-user-name { font-size: 0.8125rem; font-weight: 550; color: var(--zf-ink); }
 @media (max-width: 767px) { .console-user { padding: 0.2rem; } .console-user-name { display: none; } }
 
-@media (min-width: 1024px) {
+@media (min-width: 1180px) {
   .console-navlinks { gap: 2px; }
   .console-nav-trigger {
     height: 34px;
