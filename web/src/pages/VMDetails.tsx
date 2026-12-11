@@ -1379,7 +1379,8 @@ function LogsTab({ vm }: { vm: VM }) {
           {displayLogs.map((log, i) => {
             let ts = ''
             try {
-              ts = new Date(log.timestamp).toLocaleTimeString(undefined, { hour12: false })
+              const d = new Date(log.timestamp)
+              if (log.timestamp && !Number.isNaN(d.getTime())) ts = d.toLocaleTimeString(undefined, { hour12: false })
             } catch { /* ignore */ }
             const pri = log.priority?.toLowerCase() || 'info'
             return (
