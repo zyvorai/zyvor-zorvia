@@ -100,3 +100,21 @@
   margin: 0 auto 2rem;
   color: var(--ifm-color-emphasis-700);
 }
+
+/* Aurora behind the hero and the console screenshot. */
+.heroBanner::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(50% 45% at 25% 12%, rgba(106, 92, 255, 0.35), transparent 70%),
+    radial-gradient(45% 40% at 78% 8%, rgba(0, 194, 255, 0.22), transparent 70%);
+}
+.heroBanner > * { position: relative; }
+.heroMediaWrap { position: relative; }
+.glow {
+  position: absolute; inset: 8% 6% -6%; z-index: 0; filter: blur(60px); opacity: 0.55;
+  background: linear-gradient(110deg, #6a5cff, #2f7bff 55%, #00c2ff); border-radius: 40px;
+}
+.heroMediaWrap .heroMedia { position: relative; z-index: 1; border-color: rgba(255, 255, 255, 0.14); }
+.heroMediaCaption { position: relative; z-index: 1; color: #a1a1aa; opacity: 1; }
+.heroBanner { flex-direction: column; align-items: stretch; }
+.heroBanner > .container { width: 100%; }
