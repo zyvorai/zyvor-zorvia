@@ -3,24 +3,6 @@
  *
  * Dashboard. Surfaces and ink come from the --zf-* tokens, so light and dark both follow the theme. */
 
-:root {
-  --zd-ok: #1f9d55;
-  --zd-info: #2f7bff;
-  --zd-warn: #d98100;
-  --zd-bad: #d93025;
-  --zd-idle: #98989f;
-  --zd-accent: linear-gradient(90deg, #6a5cff, #2f7bff 55%, #00c2ff);
-  --zd-tile-glow: rgba(47, 123, 255, 0.1);
-}
-:root[data-theme='dark'] {
-  --zd-ok: #30d158;
-  --zd-info: #64a8ff;
-  --zd-warn: #ff9f0a;
-  --zd-bad: #ff453a;
-  --zd-idle: #6e6e78;
-  --zd-tile-glow: rgba(100, 168, 255, 0.12);
-}
-
 .zd-page { display: grid; gap: 1.25rem; max-width: 1280px; margin: 0 auto; }
 
 .zd-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; padding: 0.5rem 0 0.25rem; }
@@ -45,23 +27,23 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 3px;
-  background: var(--zd-accent);
+  background: var(--zs-accent);
   opacity: 0.85;
 }
-.zd-tile[data-tone='ok']::before { background: var(--zd-ok); }
-.zd-tile[data-tone='warn']::before { background: var(--zd-warn); }
-.zd-tile[data-tone='bad']::before { background: var(--zd-bad); }
+.zd-tile[data-tone='ok']::before { background: var(--zs-ok); }
+.zd-tile[data-tone='warn']::before { background: var(--zs-warn); }
+.zd-tile[data-tone='bad']::before { background: var(--zs-bad); }
 .zd-tile:hover { transform: translateY(-2px); box-shadow: var(--zf-card-shadow-hover); }
 .zd-tile-top { display: flex; align-items: center; justify-content: space-between; }
 .zd-tile-label { font-size: 0.8125rem; font-weight: 500; color: var(--zf-muted); }
 .zd-tile-icon {
   display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 10px;
-  color: var(--zf-link); background: var(--zd-tile-glow);
+  color: var(--zf-link); background: var(--zs-tile-glow);
 }
 .zd-tile-icon svg { width: 1.05rem; height: 1.05rem; }
-.zd-tile[data-tone='ok'] .zd-tile-icon { color: var(--zd-ok); background: color-mix(in srgb, var(--zd-ok) 14%, transparent); }
-.zd-tile[data-tone='warn'] .zd-tile-icon { color: var(--zd-warn); background: color-mix(in srgb, var(--zd-warn) 14%, transparent); }
-.zd-tile[data-tone='bad'] .zd-tile-icon { color: var(--zd-bad); background: color-mix(in srgb, var(--zd-bad) 14%, transparent); }
+.zd-tile[data-tone='ok'] .zd-tile-icon { color: var(--zs-ok); background: color-mix(in srgb, var(--zs-ok) 14%, transparent); }
+.zd-tile[data-tone='warn'] .zd-tile-icon { color: var(--zs-warn); background: color-mix(in srgb, var(--zs-warn) 14%, transparent); }
+.zd-tile[data-tone='bad'] .zd-tile-icon { color: var(--zs-bad); background: color-mix(in srgb, var(--zs-bad) 14%, transparent); }
 .zd-tile-value { margin-top: 0.7rem; font-size: 2.6rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--zf-ink); }
 .zd-tile-value small { margin-left: 0.35rem; font-size: 0.95rem; font-weight: 500; letter-spacing: 0; color: var(--zf-muted); }
 .zd-tile-hint { margin-top: 0.55rem; font-size: 0.8125rem; color: var(--zf-muted); }
@@ -91,7 +73,7 @@
 .zd-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--zf-ink); text-decoration: none; font-weight: 500; }
 .zd-row-name:hover { color: var(--zf-link); }
 .zd-meter { height: 8px; overflow: hidden; border-radius: 999px; background: var(--zf-well); }
-.zd-meter span { display: block; height: 100%; border-radius: inherit; background: var(--zd-accent); }
+.zd-meter span { display: block; height: 100%; border-radius: inherit; background: var(--zs-accent); }
 .zd-row-val { min-width: 3.6rem; text-align: right; color: var(--zf-muted); font-variant-numeric: tabular-nums; }
 
 .zd-attn { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -101,9 +83,9 @@
 .zd-attn a:hover { color: var(--zf-link); }
 .zd-attn p { margin: 0.1rem 0 0; font-size: 0.8125rem; color: var(--zf-muted); overflow-wrap: anywhere; }
 .zd-attn-state { font-size: 0.75rem; font-weight: 600; color: var(--zf-muted); }
-.zd-attn-icon { width: 1rem; height: 1rem; color: var(--zd-bad); }
+.zd-attn-icon { width: 1rem; height: 1rem; color: var(--zs-bad); }
 .zd-empty { display: grid; justify-items: center; gap: 0.5rem; padding: 1.5rem 0; color: var(--zf-muted); text-align: center; }
-.zd-empty svg { width: 2rem; height: 2rem; color: var(--zd-ok); }
+.zd-empty svg { width: 2rem; height: 2rem; color: var(--zs-ok); }
 .zd-empty p { margin: 0; }
 
 .zd-section-title { display: flex; align-items: baseline; justify-content: space-between; margin: 0.5rem 0 0; }

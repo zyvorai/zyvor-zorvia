@@ -1,0 +1,24 @@
+/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+ * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+ *
+ * Shared design tokens added by the 2026 refresh. The older --zf-* tokens stay in main.css.
+ * State colours mean the same thing on every page: green running, blue changing, amber paused or
+ * pending, grey stopped or idle, red failed. See brand/README.md for the brand gradient. */
+
+:root {
+  --zs-ok: #1f9d55;
+  --zs-info: #2f7bff;
+  --zs-warn: #d98100;
+  --zs-bad: #d93025;
+  --zs-idle: #98989f;
+  --zs-accent: linear-gradient(90deg, #6a5cff, #2f7bff 55%, #00c2ff);
+  --zs-tile-glow: rgba(47, 123, 255, 0.1);
+}
+:root[data-theme='dark'] {
+  --zs-ok: #30d158;
+  --zs-info: #64a8ff;
+  --zs-warn: #ff9f0a;
+  --zs-bad: #ff453a;
+  --zs-idle: #6e6e78;
+  --zs-tile-glow: rgba(100, 168, 255, 0.12);
+}

@@ -6,7 +6,7 @@ import { retryWithBackoff } from '../utils/retry'
 import { Link, useNavigate } from 'react-router'
 import { listVMs, startVM, stopVM, deleteVM, VM } from '../api/vm'
 import { createBackup } from '../api/backup'
-import { Search, X, Tag, Layers, Monitor, LayoutGrid, List, Play, Square, MoreVertical, Cpu, HardDrive, CheckSquare, Trash2, Archive } from 'lucide-react'
+import { Search, X, Tag, Layers, Monitor, LayoutGrid, List, Play, Square, MoreVertical, CheckSquare, Trash2, Archive, Plus } from 'lucide-react'
 import VMCard from '../components/VMCard'
 import TagEditor, { getTagColor } from '../components/TagEditor'
 import { PageHeader, EmptyState, StatusBadge, DataTable, type DataTableColumn } from '../components/ui'
@@ -21,8 +21,20 @@ import ReadOnlyNotice from '../components/ReadOnlyNotice'
 import { usePermissions } from '../hooks/usePermissions'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CopyButton from '../components/CopyButton'
+import '../styles/vmlist.css'
 
 type ViewMode = 'grid' | 'table'
+type StateFilter = 'all' | VM['state']
+
+const STATE_CHIPS: { state: VM['state']; label: string }[] = [
+  { state: 'running', label: 'Running' },
+  { state: 'starting', label: 'Starting' },
+  { state: 'stopping', label: 'Stopping' },
+  { state: 'paused', label: 'Paused' },
+  { state: 'stopped', label: 'Stopped' },
+  { state: 'failed', label: 'Failed' },
+  { state: 'unknown', label: 'Unknown' },
+]
 
 function VMRowActions({ vm, onUpdate, canWrite }: { vm: VM; onUpdate: () => void; canWrite: boolean }) {
   const { handleStart, handleStop } = useVMActions(vm.name, onUpdate)
@@ -36,7 +48,7 @@ function VMRowActions({ vm, onUpdate, canWrite }: { vm: VM; onUpdate: () => void
   }
 
   return (
-    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
       {vm.state === 'stopped' || vm.state === 'failed' ? (
         <button onClick={handleStart} className="p-1.5 rounded-md text-[var(--zf-success-text)] hover:bg-[var(--zf-success-bg)] transition-colors" title="Start">
           <Play className="w-3.5 h-3.5" />
@@ -60,6 +72,7 @@ export default function VMList() {
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [stateFilter, setStateFilter] = useState<StateFilter>('all')
   const [groupByTags, setGroupByTags] = useState(false)
   const [selectedVMs, setSelectedVMs] = useState<Set<string>>(new Set())
   const [bulkAction, setBulkAction] = useState<'delete' | null>(null)
@@ -113,9 +126,10 @@ export default function VMList() {
       const matchesTags =
         selectedTags.length === 0 ||
         (vm.tags && selectedTags.every(tag => vm.tags!.includes(tag)))
-      return matchesSearch && matchesTags
+      const matchesState = stateFilter === 'all' || vm.state === stateFilter
+      return matchesSearch && matchesTags && matchesState
     })
-  }, [vms, searchQuery, selectedTags])
+  }, [vms, searchQuery, selectedTags, stateFilter])
 
   const groupedVMs = useMemo(() => {
     if (!groupByTags) return {}
@@ -214,12 +228,11 @@ export default function VMList() {
   const selectedRunning = vms.filter((vm) => selectedVMs.has(vm.name) && vm.state === 'running').length
   const selectedStopped = vms.filter((vm) => selectedVMs.has(vm.name) && vm.state === 'stopped').length
 
-  const statCounts = useMemo(() => ({
-    total: vms.length,
-    running: vms.filter((vm) => vm.state === 'running').length,
-    stopped: vms.filter((vm) => vm.state === 'stopped').length,
-    paused: vms.filter((vm) => vm.state === 'paused').length,
-  }), [vms])
+  const stateCounts = useMemo(() => {
+    const counts: Partial<Record<VM['state'], number>> = {}
+    vms.forEach((vm) => { counts[vm.state] = (counts[vm.state] ?? 0) + 1 })
+    return counts
+  }, [vms])
 
   if (loading) {
     return (
@@ -259,95 +272,76 @@ export default function VMList() {
         onRefresh={() => { setLoading(true); void loadVMs() }}
         refreshing={loading}
         actions={
-          <div className="flex items-center gap-2">
-            <div className="flex bg-[var(--zf-canvas)] border border-[var(--zf-hairline)] rounded-lg p-0.5">
-              <button
-                onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-[var(--zf-surface)] text-[var(--zf-ink)]' : 'text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'}`}
-                title="Grid view"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setViewMode('table')}
-                className={`p-1.5 rounded-md transition-colors ${viewMode === 'table' ? 'bg-[var(--zf-surface)] text-[var(--zf-ink)]' : 'text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'}`}
-                title="Table view"
-              >
-                <List className="w-4 h-4" />
-              </button>
-            </div>
-            <button
-              onClick={() => setGroupByTags(!groupByTags)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition ${
-                groupByTags ? 'bg-[var(--zf-link)]/20 text-[var(--zf-link)] border border-[var(--zf-link)]/30' : 'bg-[var(--zf-canvas)] border border-[var(--zf-hairline)] text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              Group
-            </button>
-          </div>
+          canWrite ? (
+            <Link to="/app/create" className="zf-btn zf-btn-primary">
+              <Plus className="w-4 h-4" />
+              Create VM
+            </Link>
+          ) : undefined
         }
       />
 
-      {/* Stats bar */}
       {vms.length > 0 && (
-        <div className="flex items-center gap-4 mb-5 text-sm">
-          <span className="text-[var(--zf-muted)]">
-            {filteredVMs.length === vms.length ? `${vms.length} VMs` : `${filteredVMs.length} of ${vms.length} VMs`}
-          </span>
-          <div className="h-3 w-px bg-[var(--zf-hairline)]" />
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[var(--zf-success)]" />
-            <span className="text-[var(--zf-muted)]">{statCounts.running} running</span>
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[var(--zf-danger)]" />
-            <span className="text-[var(--zf-muted)]">{statCounts.stopped} stopped</span>
-          </span>
-          {statCounts.paused > 0 && (
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[var(--zf-warning)]" />
-              <span className="text-[var(--zf-muted)]">{statCounts.paused} paused</span>
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Search + Select All */}
-      {vms.length > 0 && (
-        <div className="toolbar-pill">
-          <div className="relative flex-1 min-w-[12rem]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--zf-muted)] pointer-events-none" />
+        <div className="zv-toolbar">
+          <div className="zv-search">
+            <Search className="zv-search-icon" aria-hidden />
             <input
               type="text"
-              placeholder="Search VMs..."
+              placeholder="Search by name, image, state or tag"
+              aria-label="Search virtual machines"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="input-field !pl-9"
+              className="zv-search-input"
             />
             {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--zf-muted)] hover:text-[var(--zf-ink)] transition-colors"
-              >
+              <button type="button" onClick={() => setSearchQuery('')} className="zv-search-clear" aria-label="Clear search">
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
-          <div className="toolbar-pill__trailing">
+
+          <div className="zv-chips" role="group" aria-label="Filter by state">
+            <button type="button" className="zv-chip" aria-pressed={stateFilter === 'all'} onClick={() => setStateFilter('all')}>
+              All <b>{vms.length}</b>
+            </button>
+            {STATE_CHIPS.filter((c) => stateCounts[c.state]).map((c) => (
+              <button
+                key={c.state}
+                type="button"
+                className="zv-chip"
+                data-state={c.state}
+                aria-pressed={stateFilter === c.state}
+                onClick={() => setStateFilter(stateFilter === c.state ? 'all' : c.state)}
+              >
+                <i aria-hidden /> {c.label} <b>{stateCounts[c.state]}</b>
+              </button>
+            ))}
+          </div>
+
+          <div className="zv-tools">
             {filteredVMs.length > 1 && (
               <button
                 type="button"
                 onClick={selectAll}
-                className={`zf-btn zf-btn-ghost zf-btn-sm ${
-                  selectedVMs.size === filteredVMs.length ? '!border-[var(--zf-cta)] !text-[var(--zf-cta)]' : ''
-                }`}
+                className="zv-tool"
+                aria-pressed={selectedVMs.size === filteredVMs.length}
               >
-                <CheckSquare className="w-3.5 h-3.5" />
-                {selectedVMs.size === filteredVMs.length ? 'Deselect All' : 'Select All'}
+                <CheckSquare className="w-4 h-4" />
+                <span>{selectedVMs.size === filteredVMs.length ? 'Deselect all' : 'Select all'}</span>
               </button>
             )}
+            <button type="button" onClick={() => setGroupByTags(!groupByTags)} className="zv-tool" aria-pressed={groupByTags}>
+              <Layers className="w-4 h-4" />
+              <span>Group</span>
+            </button>
+            <div className="zv-seg" role="group" aria-label="View">
+              <button type="button" onClick={() => setViewMode('grid')} aria-pressed={viewMode === 'grid'} title="Grid view" aria-label="Grid view">
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={() => setViewMode('table')} aria-pressed={viewMode === 'table'} title="Table view" aria-label="Table view">
+                <List className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -515,11 +509,14 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
         sortable: true,
         sortValue: (vm) => vm.name.toLowerCase(),
         render: (vm) => (
-          <div className="flex items-center gap-1 group/name">
-            <Link to={`/app/vms/${vm.name}`} className="font-medium text-[var(--zf-ink)] hover:text-[var(--zf-link)] transition-colors">
-              {vm.name}
-            </Link>
-            <CopyButton text={vm.name} iconOnly className="opacity-0 group-hover/name:opacity-100" successMessage="VM name copied" />
+          <div className="group/name min-w-0">
+            <div className="flex items-center gap-1">
+              <Link to={`/app/vms/${vm.name}`} className="font-semibold text-[var(--zf-ink)] hover:text-[var(--zf-link)] transition-colors">
+                {vm.name}
+              </Link>
+              <CopyButton text={vm.name} iconOnly className="opacity-0 group-hover/name:opacity-100 focus-visible:opacity-100" successMessage="VM name copied" />
+            </div>
+            <p className="text-xs text-[var(--zf-muted)] truncate max-w-[16rem]">{vm.image}</p>
           </div>
         ),
       },
@@ -532,15 +529,10 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
       },
       {
         key: 'cpu',
-        header: 'CPU',
+        header: 'vCPU',
         sortable: true,
         sortValue: (vm) => vm.cpus,
-        render: (vm) => (
-          <div className="flex items-center gap-1.5 text-sm text-[var(--zf-muted)]">
-            <Cpu className="w-3.5 h-3.5 text-[var(--zf-muted)]" />
-            {vm.cpus}
-          </div>
-        ),
+        render: (vm) => <span className="text-sm text-[var(--zf-ink)] tabular-nums">{vm.cpus}</span>,
       },
       {
         key: 'memory',
@@ -548,16 +540,15 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
         sortable: true,
         sortValue: (vm) => vm.memory,
         render: (vm) => (
-          <div className="flex items-center gap-1.5 text-sm text-[var(--zf-muted)]">
-            <HardDrive className="w-3.5 h-3.5 text-[var(--zf-muted)]" />
-            {vm.memory >= 1024 ? `${(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`}
-          </div>
+          <span className="text-sm text-[var(--zf-ink)] tabular-nums">
+            {vm.memory >= 1024 ? `${+(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`}
+          </span>
         ),
       },
       {
-        key: 'image',
-        header: 'Image',
-        render: (vm) => <span className="text-sm text-[var(--zf-muted)] truncate block max-w-[200px]">{vm.image}</span>,
+        key: 'ip',
+        header: 'IP',
+        render: (vm) => <span className="font-mono text-xs text-[var(--zf-muted)]">{vm.ip || '—'}</span>,
       },
       {
         key: 'tags',
@@ -573,7 +564,7 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
               {vm.tags.length > 2 && <span className="text-[11px] text-[var(--zf-muted)]">+{vm.tags.length - 2}</span>}
             </div>
           ) : (
-            <span className="text-[var(--zf-muted)] text-sm">--</span>
+            <span className="text-[var(--zf-muted)] text-sm">—</span>
           ),
       },
       {

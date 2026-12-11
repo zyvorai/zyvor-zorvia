@@ -10,13 +10,13 @@ import '../../styles/dashboard.css'
 type VMState = VM['state']
 
 export const STATE_META: Record<VMState, { label: string; color: string }> = {
-  running: { label: 'Running', color: 'var(--zd-ok)' },
-  starting: { label: 'Starting', color: 'var(--zd-info)' },
-  stopping: { label: 'Stopping', color: 'var(--zd-info)' },
-  paused: { label: 'Paused', color: 'var(--zd-warn)' },
-  stopped: { label: 'Stopped', color: 'var(--zd-idle)' },
-  failed: { label: 'Failed', color: 'var(--zd-bad)' },
-  unknown: { label: 'Unknown', color: 'var(--zd-idle)' },
+  running: { label: 'Running', color: 'var(--zs-ok)' },
+  starting: { label: 'Starting', color: 'var(--zs-info)' },
+  stopping: { label: 'Stopping', color: 'var(--zs-info)' },
+  paused: { label: 'Paused', color: 'var(--zs-warn)' },
+  stopped: { label: 'Stopped', color: 'var(--zs-idle)' },
+  failed: { label: 'Failed', color: 'var(--zs-bad)' },
+  unknown: { label: 'Unknown', color: 'var(--zs-idle)' },
 }
 
 const STATE_ORDER: VMState[] = ['running', 'starting', 'stopping', 'paused', 'stopped', 'failed', 'unknown']

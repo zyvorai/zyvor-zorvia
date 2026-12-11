@@ -1,6 +1,7 @@
 /* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
  * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0 */
 @import "tailwindcss";
+@import "./tokens.css";
 
 :root {
   /* Netra / Apple UX contract — white page, graphite ink, blue = intent */
@@ -1361,6 +1362,11 @@ a.zf-btn-success {
   background: var(--zf-tile);
 }
 .zf-table-sort-btn {
+  /* Tailwind's preflight resets these on buttons, which made sortable headers differ from plain ones. */
+  text-transform: inherit;
+  letter-spacing: inherit;
+  font: inherit;
+  color: inherit;
   display: inline-flex;
   align-items: center;
   gap: 4px;

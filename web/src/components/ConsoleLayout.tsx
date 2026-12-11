@@ -13,12 +13,13 @@ import CommandPalette from './CommandPalette'
 import Breadcrumb from './Breadcrumb'
 import HelpDialog, { type HelpTab } from './HelpDialog'
 import { useSequenceShortcuts } from '../hooks/useSequenceShortcut'
-import { ZyvorLockup } from './ZyvorMark'
+import { ZorviaLockup } from './ZyvorMark'
 import ThemeToggle from './ThemeToggle'
 import WhatsNew from './WhatsNew'
 import { GO_SHORTCUTS, focusPageFilter } from './navShortcuts'
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
 import { useRecordRecentPage } from '../hooks/useRecordRecentPage'
+import '../styles/topbar.css'
 
 const OPEN_DELAY_MS = 120
 const CLOSE_DELAY_MS = 450
@@ -183,7 +184,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
           {mobileNav ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
         <Link to="/app" className="console-brand" aria-label="Zorvia" onClick={closeMega}>
-          <ZyvorLockup markClassName="w-6 h-6" showWordmark={false} />
+          <ZorviaLockup markClassName="w-7 h-7" showWordmark={false} />
           <span className="console-brand-word">Zorvia</span>
         </Link>
 
@@ -281,13 +282,12 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
           <ConnectionStatus />
           <WhatsNew />
           <ThemeToggle />
-          <Link
-            to="/"
-            className="text-xs text-[var(--zf-muted)] hidden md:inline hover:text-[var(--zf-ink)]"
-          >
-            Site
-          </Link>
-          <span className="text-xs text-[var(--zf-muted)] hidden sm:inline">{user?.username}</span>
+          <span className="console-user" title={user?.username}>
+            <span className="console-avatar" aria-hidden>
+              {(user?.username?.[0] ?? '?').toUpperCase()}
+            </span>
+            <span className="console-user-name">{user?.username}</span>
+          </span>
           <button
             type="button"
             className="console-icon-btn"

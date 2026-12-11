@@ -1,0 +1,87 @@
+/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+ * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+ *
+ * Console top bar. Loaded after main.css, so these rules refine the base `.console-*` ones there.
+ * Pill navigation on wide screens; the stacked mobile menu keeps the base styles. */
+
+:root { --console-topbar-height: 56px; }
+
+.console-topbar {
+  background: color-mix(in srgb, var(--zf-page) 74%, transparent);
+  backdrop-filter: saturate(190%) blur(26px);
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  border-bottom: 1px solid var(--zf-hairline);
+  gap: 14px;
+}
+.console-brand { gap: 0.6rem; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.03em; }
+.console-brand-word { color: var(--zf-ink); font-weight: 650; }
+
+.console-search-btn {
+  height: 36px;
+  min-width: 0;
+  gap: 0.5rem;
+  padding: 0 0.8rem;
+  color: var(--zf-muted);
+  background: var(--zf-well);
+  border: 1px solid var(--zf-hairline);
+  border-radius: 999px;
+}
+.console-search-btn:hover { color: var(--zf-ink); border-color: var(--zf-hairline-strong); }
+.console-search-btn kbd {
+  padding: 0.1rem 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--zf-muted);
+  background: var(--zf-tile);
+  border: 1px solid var(--zf-hairline);
+  border-radius: 6px;
+}
+@media (min-width: 1280px) { .console-search-btn { min-width: 12.5rem; } .console-search-btn kbd { margin-left: auto; } }
+
+.console-icon-btn { width: 40px; height: 40px; min-height: 40px; }
+
+.console-user { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: 0.25rem; padding: 0.2rem 0.65rem 0.2rem 0.2rem; background: var(--zf-well); border: 1px solid var(--zf-hairline); border-radius: 999px; }
+.console-avatar {
+  display: grid; place-items: center; width: 1.7rem; height: 1.7rem;
+  font-size: 0.8125rem; font-weight: 650; color: #fff; border-radius: 50%;
+  background: linear-gradient(135deg, #6a5cff, #2f7bff 55%, #00c2ff);
+}
+.console-user-name { font-size: 0.8125rem; font-weight: 550; color: var(--zf-ink); }
+@media (max-width: 767px) { .console-user { padding: 0.2rem; } .console-user-name { display: none; } }
+
+@media (min-width: 1024px) {
+  .console-navlinks { gap: 2px; }
+  .console-nav-trigger {
+    height: 34px;
+    min-height: 34px;
+    align-self: center;
+    padding: 0 0.8rem;
+    font-size: 0.84375rem;
+    font-weight: 500;
+    letter-spacing: -0.012em;
+    color: var(--zf-muted);
+    border-radius: 999px;
+    transition: background 0.2s var(--zf-ease), color 0.2s var(--zf-ease);
+  }
+  .console-nav-trigger::after { display: none; }
+  .console-nav-trigger:hover { color: var(--zf-ink); background: var(--zf-hover-tint); }
+  .console-nav-trigger.active,
+  .console-nav-trigger[aria-expanded='true'] { color: var(--zf-ink); background: var(--zf-active-tint); font-weight: 600; }
+  .console-nav-trigger:focus-visible { outline: 2px solid var(--zf-cta); outline-offset: 2px; }
+
+  .console-mega-panel {
+    top: calc(100% + 6px);
+    padding: 14px;
+    background: color-mix(in srgb, var(--zf-tile) 90%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(28px);
+    backdrop-filter: saturate(180%) blur(28px);
+    border: 1px solid var(--zf-hairline);
+    border-radius: 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+  }
+  .console-mega-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; }
+  .console-mega-link { padding: 10px 12px; border-radius: 14px; transition: background 0.15s var(--zf-ease); }
+  .console-mega-link-label { font-size: 0.875rem; font-weight: 600; }
+  .console-mega-link-blurb { font-size: 0.78125rem; }
+  .console-mega-link.active { background: color-mix(in srgb, var(--zf-cta) 10%, transparent); }
+}
