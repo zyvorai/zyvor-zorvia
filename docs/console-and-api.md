@@ -49,3 +49,10 @@ Set `ZORVIA_EXPOSE_HOST` for correct NodePort SSH/VNC/RDP hostnames in the UI.
 | GET | `/api/audit/export` | JSONL audit trail (`?format=jsonl`) |
 
 Password from `zorvia-auth` — not committed defaults. Lab smoke: [docs/LAB.md](LAB.md).
+
+
+## Assistant endpoints (opt-in)
+
+When `ZORVIA_ASSISTANT_ENABLED=1` and a key is configured, three routes are added under `/api/v1/assistant`:
+`GET /status`, `POST /chat` and `POST /approve`. They use the normal authentication and answer `404` when the assistant is off.
+See [ASSISTANT.md](ASSISTANT.md). The MCP endpoint is `POST /api/mcp` (also opt-in): [MCP.md](MCP.md).

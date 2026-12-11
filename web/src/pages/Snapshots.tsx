@@ -120,7 +120,7 @@ export default function Snapshots() {
   ]
 
   return (
-    <div className="p-8">
+    <div>
       {loadError && vmName && (
         <ErrorBanner
           title="Could not load snapshots"

@@ -1,13 +1,9 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-/**
- * Apple Store chapter login — full-bleed white hero (brand → title → lede → pill CTAs),
- * parchment second chapter for credentials. Mirrors hyper2kvm / apple.com store pattern.
- */
 import type { ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
-import '../zyvor-premium-login.css'
+import '../zorvia-login.css'
 
 export type PremiumLoginTone = 'sky' | 'violet' | 'emerald' | 'amber' | 'orange'
 
@@ -20,113 +16,81 @@ export type PremiumLoginPill = {
 export type PremiumLoginShellProps = {
   logo?: ReactNode
   productName: string
-  productWordmark?: string
-  productSubtitle?: string
+  heroEyebrow?: string
   heroTitle?: ReactNode
   heroSubheadline?: ReactNode
   heroCta?: ReactNode
-  accent?: PremiumLoginTone
-  chapterNote?: ReactNode
   pills?: PremiumLoginPill[]
-  /** Extra identity strip under the wordmark (host, k8s, version). */
+  /** Identity strip under the headline (host, k8s, version). */
   instanceMeta?: ReactNode
-  panelTitle?: string
   panelSubtitle?: ReactNode
   panelHint?: ReactNode
   footer?: ReactNode
   formClassName?: string
   className?: string
-  showSignInChapter?: boolean
   children?: ReactNode
 }
 
+/**
+ * Single-screen sign-in: an immersive dark stage (animated aurora, fine grid) with the
+ * product story on the left and a glass credentials card on the right. It stacks on phones.
+ * The stage is dark in both themes, like the product pages of apple.com.
+ */
 export function PremiumLoginShell({
   logo,
   productName,
-  productWordmark,
-  productSubtitle,
-  heroTitle = 'Private cloud control plane.',
+  heroEyebrow = 'Private cloud control plane',
+  heroTitle = 'Run VMs like a platform.',
   heroSubheadline,
   heroCta,
-  accent = 'sky',
-  chapterNote = 'Zorvia · sign in to continue',
   pills,
   instanceMeta,
-  panelTitle,
-  panelSubtitle,
+  panelSubtitle = 'Sign in',
   panelHint,
   footer,
   formClassName = '',
   className = '',
-  showSignInChapter = true,
   children,
 }: PremiumLoginShellProps) {
-  const tagline =
-    heroSubheadline ??
-    productSubtitle ??
-    'VMs, networking, and storage — driven by FluxVM. Scroll to sign in.'
-  const formHeading =
-    panelSubtitle ?? (panelTitle && panelTitle !== 'Sign in' ? panelTitle : 'Sign in')
-  const wordmark =
-    productWordmark !== undefined ? productWordmark.trim() : (productName || 'Zorvia').trim()
-  const pageClass = [
-    'login-page',
-    'login-store-page',
-    'min-h-screen',
-    'flex',
-    'flex-col',
-    accent === 'orange' ? 'login-accent-orange' : '',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ')
-
   return (
-    <div className={pageClass} data-tone={accent}>
-      <main className="login-store-scroll" aria-label="Sign in">
-        <section className="login-chapter login-chapter-hero" data-tone={accent} aria-label={productName}>
-          <div className="login-chapter-inner">
-            {logo ? <div className="login-logo inline-flex mb-5">{logo}</div> : null}
-            {wordmark ? (
-              <p className="login-wordmark" aria-label={productName}>
-                {wordmark}
-              </p>
-            ) : null}
-            {instanceMeta ? <div className="login-instance-meta">{instanceMeta}</div> : null}
-            <h1 className="login-hero-title">{heroTitle}</h1>
-            {tagline ? <p className="login-tagline">{tagline}</p> : null}
-            {pills?.length ? (
-              <div className="login-pill-row">
-                {pills.map((pill) => (
-                  <span key={pill.label} data-tone={pill.tone ?? accent} className="login-pill">
-                    <span className="login-pill-dot" aria-hidden />
-                    {pill.icon}
-                    {pill.label}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-            {heroCta ? <div className="login-cta">{heroCta}</div> : null}
-            {chapterNote ? <p className="login-chapter-note">{chapterNote}</p> : null}
-          </div>
+    <div className={['login-page', className].filter(Boolean).join(' ')}>
+      <div className="login-aurora" aria-hidden>
+        <i />
+        <i />
+        <i />
+        <span className="login-grid" />
+      </div>
+
+      <header className="login-top">{logo}</header>
+
+      <main className="login-stage" aria-label={`Sign in to ${productName}`}>
+        <section className="login-hero" aria-label={productName}>
+          {heroEyebrow ? <p className="login-eyebrow">{heroEyebrow}</p> : null}
+          <h1 className="login-hero-title">{heroTitle}</h1>
+          {heroSubheadline ? <p className="login-tagline">{heroSubheadline}</p> : null}
+          {pills?.length ? (
+            <ul className="login-pill-row" aria-label="Built on">
+              {pills.map((pill) => (
+                <li key={pill.label} data-tone={pill.tone ?? 'sky'} className="login-pill">
+                  <span className="login-pill-dot" aria-hidden />
+                  {pill.icon}
+                  {pill.label}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {heroCta ? <div className="login-cta">{heroCta}</div> : null}
+          {instanceMeta ? <div className="login-instance-meta">{instanceMeta}</div> : null}
         </section>
 
-        {showSignInChapter && children ? (
-          <section
-            id="login-sign-in"
-            className="login-chapter login-chapter-sign-in"
-            aria-label="Credentials"
-          >
-            <div className="login-chapter-inner login-sign-in-inner">
-              <p className="login-form-heading">{formHeading}</p>
-              <div className={`login-card ${formClassName}`.trim()}>{children}</div>
-              {panelHint ? <p className="login-hint">{panelHint}</p> : null}
-            </div>
-          </section>
-        ) : null}
+        <section id="login-sign-in" className="login-panel" aria-label="Credentials">
+          <p className="login-form-heading">{panelSubtitle}</p>
+          <div className={`login-card ${formClassName}`.trim()}>{children}</div>
+          {panelHint ? <p className="login-hint">{panelHint}</p> : null}
+        </section>
       </main>
 
-      {footer ? <footer>{footer}</footer> : null}
+      {footer ? <footer className="login-footer">{footer}</footer> : null}
     </div>
   )
 }

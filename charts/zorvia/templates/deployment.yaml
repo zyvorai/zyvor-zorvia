@@ -179,6 +179,25 @@ spec:
               value: {{ join "," . | quote }}
             {{- end }}
             {{- end }}
+            {{- if .Values.assistant.enabled }}
+            - name: ZORVIA_ASSISTANT_ENABLED
+              value: "1"
+            - name: ZORVIA_ASSISTANT_MODEL
+              value: {{ .Values.assistant.model | quote }}
+            {{- with .Values.assistant.baseUrl }}
+            - name: ZORVIA_ASSISTANT_BASE_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: ZORVIA_ASSISTANT_MAX_TURNS
+              value: {{ .Values.assistant.maxTurns | quote }}
+            {{- with .Values.assistant.apiKeySecret }}
+            - name: ZORVIA_ASSISTANT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name | quote }}
+                  key: {{ .key | default "api-key" | quote }}
+            {{- end }}
+            {{- end }}
             {{- if .Values.api.leaderElection }}
             - name: ZORVIA_LEADER_ELECTION
               value: "1"

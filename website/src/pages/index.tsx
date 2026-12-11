@@ -11,11 +11,12 @@ import FeatureHighlights from '@site/src/components/FeatureHighlights';
 import ProductTour from '@site/src/components/ProductTour';
 import Quickstart from '@site/src/components/Quickstart';
 import Migrate from '@site/src/components/Migrate';
+import AgentSection from '@site/src/components/AgentSection';
 
 import styles from './index.module.css';
 
 function HomepageHeader() {
-  const dashboard = useBaseUrl('/readme-dashboard.png');
+  const dashboard = useBaseUrl('/img/console-dashboard.jpg');
   return (
     <header className={clsx('hero hero--primary', styles.heroBanner)}>
       <div className="container">
@@ -23,15 +24,12 @@ function HomepageHeader() {
           <Heading as="h1" className="hero__title">
             The control plane
             <br />
-            for KubeVirt VMs.
+            <span className="zv-grad-text">for KubeVirt VMs.</span>
           </Heading>
           <p className="hero__subtitle">
-            Create, operate, and govern Kubernetes VMs end to end — CLI,
-            interactive TUI, and a signed-in web console on one API.
-            Templates and profiles to ship, hotplug and live migrate to run,
-            console/VNC/SSH to reach the guest, RBAC and quotas to stay safe,
-            audit export to prove who did what. Every action hits live
-            cluster objects.
+            Create, operate, and govern Kubernetes VMs from the CLI, the
+            terminal UI, a web console or an AI assistant. One API, real
+            cluster objects, and an audit trail for every change.
           </p>
           <div className={styles.buttons}>
             <Link
@@ -58,6 +56,7 @@ function HomepageHeader() {
         </div>
       </div>
       <div className={styles.heroMediaWrap}>
+        <div className={styles.glow} aria-hidden="true" />
         <img
           className={styles.heroMedia}
           src={dashboard}
@@ -219,6 +218,7 @@ export default function Home(): ReactNode {
         <DemoSection />
         <ProductTour />
         <FeatureHighlights />
+        <AgentSection />
         <DownloadSection />
         <Quickstart />
         <Migrate />

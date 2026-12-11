@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Play, Square, Trash2, Terminal, Cpu, HardDrive, Tag, MoreVertical, ExternalLink, AlertTriangle } from 'lucide-react'
+import { Play, Square, Trash2, Terminal, Tag, MoreVertical, ExternalLink, AlertTriangle } from 'lucide-react'
 import { VM } from '../api/vm'
 import { useVMActions } from '../hooks/useVMActions'
 import { usePermissions } from '../hooks/usePermissions'
@@ -52,7 +52,8 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
       <div
         onDoubleClick={handleCardDoubleClick}
         title="Double-click to open console"
-        className={`group bg-[var(--zf-canvas)] rounded-xl border border-[var(--zf-hairline)] hover:border-[var(--zf-hairline)] card-hover gradient-border state-bar state-bar-${vm.state}`}
+        className="group zv-card"
+        data-state={vm.state}
       >
         {/* Header */}
         <div className="px-5 pt-5 pb-3">
@@ -126,19 +127,20 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
           </div>
 
           {/* Resources */}
-          <div className="flex items-center gap-4 text-sm text-[var(--zf-muted)]">
-            <div className="flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5 text-[var(--zf-muted)]" />
-              <span>{vm.cpus} vCPU{vm.cpus !== 1 ? 's' : ''}</span>
+          <dl className="zv-facts">
+            <div>
+              <dt>vCPU</dt>
+              <dd>{vm.cpus}</dd>
             </div>
-            <div className="flex items-center gap-1.5">
-              <HardDrive className="w-3.5 h-3.5 text-[var(--zf-muted)]" />
-              <span>{vm.memory >= 1024 ? `${(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`}</span>
+            <div>
+              <dt>Memory</dt>
+              <dd>{vm.memory >= 1024 ? `${+(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`}</dd>
             </div>
-            {vm.ip && (
-              <span className="text-[var(--zf-muted)] font-mono text-xs">{vm.ip}</span>
-            )}
-          </div>
+            <div>
+              <dt>IP</dt>
+              <dd className="font-mono">{vm.ip ?? '—'}</dd>
+            </div>
+          </dl>
         </div>
 
         {/* Tags */}
@@ -163,7 +165,7 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
         )}
 
         {/* Actions */}
-        <div className="px-5 py-3 border-t border-[var(--zf-hairline)] bg-[var(--zf-surface)] flex items-center gap-2">
+        <div className="px-5 py-3 border-t border-[var(--zf-hairline)] flex items-center gap-2">
           {canWrite && (
             <>
               {vm.state === 'stopped' || vm.state === 'failed' ? (
@@ -177,7 +179,7 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
               ) : (
                 <button
                   onClick={handleStop}
-                  className="zf-btn zf-btn-danger zf-btn-sm"
+                  className="zf-btn zf-btn-ghost zf-btn-sm zv-stop"
                 >
                   <Square className="w-3.5 h-3.5" />
                   Stop

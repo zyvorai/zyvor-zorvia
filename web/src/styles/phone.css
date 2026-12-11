@@ -1,0 +1,56 @@
+/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+ * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+ *
+ * Phase 2 refresh: VM details header, create wizard, first-run panel, skeleton polish,
+ * and the phone pass (<= 430px). Loaded after polish.css. */
+
+/* Skeleton: honour reduced motion and keep the brand tint. */
+.skeleton { border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* First-run panel actions. */
+.zv-firstrun { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 0.5rem; }
+
+/* VM details header: name row + action cluster. */
+.vm-head h1 { letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
+.vm-head-actions { padding: 0.25rem; border-radius: 999px; background: var(--zf-tile); border: 1px solid var(--zf-hairline); }
+.vm-tabs button[aria-selected="true"], .vm-tabs button.text-\[var\(--zf-link\)\] { font-weight: 600; }
+
+/* Create wizard: stepper as a rail of numbered pills. */
+.wizard-stepper { border-radius: 18px; }
+.wizard-steps button[aria-current="step"] { background: var(--zs-accent); box-shadow: 0 4px 14px var(--zs-tile-glow); }
+
+@media (max-width: 430px) {
+  /* No horizontal overflow from the page frame; wide content scrolls in its own box. */
+  .console-main { overflow-x: clip; max-width: 100vw; }
+  .console-main .table-wrap, .console-main .table-embedded, .console-main .overflow-x-auto { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+  .console-main pre, .console-main code { overflow-wrap: anywhere; }
+  .console-main img, .console-main svg:not([width]) { max-width: 100%; }
+
+  /* Tap targets >= 44px for primary actions. */
+  .console-main .zf-btn, .console-main a.zf-btn, .console-main .zf-btn-sm,
+  .console-main .zf-btn-primary, .console-icon-btn { min-height: 44px; }
+  .console-icon-btn { min-width: 44px; }
+  .console-main .zv-search-input { height: 44px; }
+  .wizard-steps button, .vm-tabs button { min-height: 44px; }
+
+  /* Dashboard / list / events / storage: stack toolbars, single-column tiles. */
+  .zv-toolbar { gap: 0.6rem; }
+  .zv-search { flex: 1 1 100%; max-width: none; }
+
+  /* VM details header: actions wrap under the title, full width. */
+  .vm-head { flex-direction: column; align-items: stretch; }
+  .vm-head-actions { width: 100%; border-radius: 18px; }
+  .vm-head-actions > * { flex: 1 1 auto; justify-content: center; }
+
+  /* Wizard: sticky action bar pinned above the bottom edge. */
+  .wizard-actions {
+    position: sticky; bottom: 0; z-index: 20; margin-inline: -0.5rem; padding: 0.75rem 0.5rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--zf-canvas) 92%, transparent); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--zf-hairline);
+  }
+  .wizard-actions .zf-btn { min-height: 48px; }
+
+  .list-empty { padding: 2rem 1rem; }
+  .zv-firstrun .zf-btn { flex: 1 1 100%; }
+}

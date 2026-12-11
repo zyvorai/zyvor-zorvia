@@ -120,11 +120,11 @@ export default function CapacityPlanning() {
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">vCPUs</label>
-                <input type="number" min={1} value={fitCpu} onChange={(e) => setFitCpu(e.target.value)} className="input-field text-sm w-24" />
+                <input type="number" min={1} aria-label="vCPUs" value={fitCpu} onChange={(e) => setFitCpu(e.target.value)} className="input-field text-sm w-24" />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Memory (GiB)</label>
-                <input type="number" min={1} value={fitMemory} onChange={(e) => setFitMemory(e.target.value)} className="input-field text-sm w-24" />
+                <input type="number" min={1} aria-label="Memory (GiB)" value={fitMemory} onChange={(e) => setFitMemory(e.target.value)} className="input-field text-sm w-24" />
               </div>
               <button type="button" onClick={handleFit} disabled={fitting} className="zf-btn zf-btn-primary zf-btn-sm">
                 {fitting ? 'Estimating…' : 'Estimate'}

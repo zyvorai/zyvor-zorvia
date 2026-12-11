@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { retryWithBackoff } from '../utils/retry'
 import { listVMs, VM } from '../api/vm'
-import { ArrowUpRight } from 'lucide-react'
+import { Activity, AlertTriangle, ArrowUpRight, MemoryStick, Server } from 'lucide-react'
 import { useWebSocketContext } from '../contexts/WebSocketContext'
 import { useToastContext } from '../contexts/ToastContext'
 import { SkeletonDashboard } from '../components/Skeleton'
@@ -17,6 +17,14 @@ import { hintsForError } from '../utils/daemonHints'
 import { GettingStarted } from '../components/GettingStarted'
 import OnboardingChecklist from '../components/OnboardingChecklist'
 import { useCountUp } from '../hooks/useCountUp'
+import {
+  AttentionList,
+  Card,
+  FleetBar,
+  ResourceBars,
+  StatTile,
+  formatMemory,
+} from '../components/dashboard/DashboardWidgets'
 
 const recentVMColumns: DataTableColumn<VM>[] = [
   {
@@ -114,7 +122,6 @@ export default function Dashboard() {
 
   const totalCount = useCountUp(stats.total)
   const runningCount = useCountUp(stats.running)
-  const stoppedCount = useCountUp(stats.stopped)
   const memCount = useCountUp(
     Math.round(stats.totalMem >= 1024 ? stats.totalMem / 1024 : stats.totalMem),
   )
@@ -132,100 +139,115 @@ export default function Dashboard() {
           : 'Good evening'
   })()
 
-  const memLabel = stats.totalMem >= 1024 ? 'GB memory' : 'MB memory'
-  const stoppedTone = stats.stopped > 0 ? 'is-warn' : undefined
-  const runningTone =
-    stats.total > 0 && stats.running === 0 ? 'is-bad' : stats.running > 0 ? 'is-good' : undefined
+  const attention = vms.filter((v) => v.state === 'failed' || v.state === 'unknown' || v.state === 'paused').length
+  const runningPct = stats.total > 0 ? Math.round((stats.running / stats.total) * 100) : 0
+  const memGb = stats.totalMem / 1024
 
   return (
-    <div className="apple-section apple-section--tight space-y-8">
-      <header className="page-hero">
-        <p className="apple-eyebrow">{greeting}</p>
-        <h1 className="apple-display">Zorvia</h1>
-        <p className="apple-lede">
-          {stats.total === 0
-            ? 'Your private cloud control plane is ready. Create a VM to get started.'
-            : `Watching ${stats.total} VM${stats.total === 1 ? '' : 's'}. ${stats.running} running right now.`}
-        </p>
-        <div className="apple-cta-row">
-          <Link to="/app/create" className="zf-btn zf-btn-primary">
-            Create VM
-          </Link>
-          <button type="button" onClick={() => void loadVMs()} className="zf-btn zf-btn-ghost">
-            Refresh
-          </button>
-          {stats.total > 0 && (
-            <Link to="/app/vms" className="apple-text-link">
-              View all VMs
-            </Link>
-          )}
-        </div>
-      </header>
-
-      {!loading && !loadError && <OnboardingChecklist hasVMs={vms.length > 0} />}
-
-      {loadError && (
-        <ErrorBanner
-          title="Could not load dashboard"
-          headline={loadError}
-          hints={hintsForError(loadError)}
-          onRetry={loadVMs}
-        />
-      )}
-      {!loadError && refreshError && (
-        <ErrorBanner
-          title="Could not refresh dashboard"
-          headline={refreshError}
-          onRetry={loadVMs}
-          tone="amber"
-        />
-      )}
-
-      <div className="apple-metric-band" aria-label="Fleet summary">
-        <div>
-          <b>{totalCount}</b>
-          <span>Total VMs</span>
-        </div>
-        <div>
-          <b className={runningTone}>{runningCount}</b>
-          <span>Running</span>
-        </div>
-        <div>
-          <b className={stoppedTone}>{stoppedCount}</b>
-          <span>Stopped</span>
-        </div>
-        <div>
-          <b>
-            {memCount}
-            <span style={{ fontSize: '0.45em', fontWeight: 500, marginLeft: 6, color: 'var(--zf-muted)' }}>
-              {memLabel.replace(' memory', '')}
-            </span>
-          </b>
-          <span>
-            {stats.totalCPU} vCPU · memory
-          </span>
-        </div>
-      </div>
-
-      {vms.length === 0 ? (
-        <GettingStarted />
-      ) : (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[19px] font-semibold tracking-[-0.016em] text-[var(--zf-ink)]">
-              Virtual Machines
-            </h2>
-            <Link to="/app/vms" className="apple-text-link inline-flex items-center gap-1 text-[15px]">
-              View all <ArrowUpRight className="w-3.5 h-3.5" />
+    <div className="apple-section apple-section--tight">
+      <div className="zd-page">
+        <header className="zd-head">
+          <div>
+            <p className="zd-eyebrow">{greeting}</p>
+            <h1 className="zd-title">Fleet overview</h1>
+            <p className="zd-lede">
+              {stats.total === 0
+                ? 'Your private cloud control plane is ready. Create a VM to get started.'
+                : `${stats.running} of ${stats.total} VM${stats.total === 1 ? '' : 's'} running.`}
+            </p>
+          </div>
+          <div className="zd-actions">
+            <button type="button" onClick={() => void loadVMs()} className="zf-btn zf-btn-ghost">
+              Refresh
+            </button>
+            <Link to="/app/create" className="zf-btn zf-btn-primary">
+              Create VM
             </Link>
           </div>
-          <DataTable
-            columns={recentVMColumns}
-            rows={vms.slice(0, 8)}
-            getRowKey={(vm) => vm.name}
+        </header>
+
+        {loadError && (
+          <ErrorBanner
+            title="Could not load dashboard"
+            headline={loadError}
+            hints={hintsForError(loadError)}
+            onRetry={loadVMs}
           />
-        </section>
-      )}
+        )}
+        {!loadError && refreshError && (
+          <ErrorBanner
+            title="Could not refresh dashboard"
+            headline={refreshError}
+            onRetry={loadVMs}
+            tone="amber"
+          />
+        )}
+
+        <div className="zd-kpis" aria-label="Fleet summary">
+          <StatTile label="Total VMs" value={totalCount} icon={<Server />} hint={`${stats.totalCPU} vCPU allocated`} />
+          <StatTile
+            label="Running"
+            value={runningCount}
+            icon={<Activity />}
+            tone={stats.total > 0 && stats.running === 0 ? 'bad' : 'ok'}
+            hint={stats.total > 0 ? `${runningPct}% of the fleet` : 'No VMs yet'}
+          />
+          <StatTile
+            label="Need attention"
+            value={attention}
+            icon={<AlertTriangle />}
+            tone={attention > 0 ? 'bad' : 'ok'}
+            hint={attention > 0 ? 'Failed, paused or unknown' : 'Nothing to fix'}
+          />
+          <StatTile
+            label="Memory allocated"
+            value={memCount}
+            unit={stats.totalMem >= 1024 ? 'GB' : 'MB'}
+            icon={<MemoryStick />}
+            hint={`${stats.stopped} stopped · ${memGb >= 1 ? `${memGb.toFixed(0)} GB` : `${stats.totalMem} MB`} total`}
+          />
+        </div>
+
+        {vms.length === 0 ? (
+          <GettingStarted />
+        ) : (
+          <>
+            <div className="zd-grid">
+              <div className="zd-stack">
+                <Card title="Fleet health">
+                  <FleetBar vms={vms} />
+                </Card>
+                <Card title="Where the capacity goes">
+                  <div className="zd-split">
+                    <ResourceBars vms={vms} pick={(v) => v.memory} format={formatMemory} label="Memory" />
+                    <ResourceBars vms={vms} pick={(v) => v.cpus} format={(n) => `${n} vCPU`} label="vCPU" />
+                  </div>
+                </Card>
+              </div>
+              <Card
+                title="Not running"
+                action={
+                  <Link to="/app/vms" className="apple-text-link text-[14px]">
+                    All VMs
+                  </Link>
+                }
+              >
+                <AttentionList vms={vms} />
+              </Card>
+            </div>
+
+            <div className="zd-section-title">
+              <h2>Virtual machines</h2>
+              <Link to="/app/vms" className="apple-text-link inline-flex items-center gap-1 text-[15px]">
+                View all <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <DataTable columns={recentVMColumns} rows={vms.slice(0, 8)} getRowKey={(vm) => vm.name} />
+          </>
+        )}
+
+        {!loading && !loadError && <OnboardingChecklist hasVMs={vms.length > 0} />}
+      </div>
     </div>
   )
 }

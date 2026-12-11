@@ -1,0 +1,70 @@
+/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+ * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+ *
+ * VM list: toolbar, state chips, and the VM card. State colours come from tokens.css. */
+
+.zv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1.25rem; }
+.zv-search { position: relative; flex: 1 1 18rem; max-width: 26rem; }
+.zv-search-icon { position: absolute; left: 0.85rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%); color: var(--zf-muted); pointer-events: none; }
+.zv-search-input {
+  width: 100%; height: 2.5rem; padding: 0 2.2rem 0 2.5rem;
+  font-size: 0.9rem; color: var(--zf-ink); background: var(--zf-tile);
+  border: 1px solid var(--zf-hairline); border-radius: 999px; outline: none;
+  transition: border-color 0.2s var(--zf-ease), box-shadow 0.2s var(--zf-ease);
+}
+.zv-search-input::placeholder { color: var(--zf-muted); }
+.zv-search-input:focus { border-color: var(--zf-cta); box-shadow: var(--zf-focus-ring); }
+.zv-search-clear { position: absolute; right: 0.6rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 1.6rem; height: 1.6rem; color: var(--zf-muted); border-radius: 50%; }
+.zv-search-clear:hover { color: var(--zf-ink); background: var(--zf-hover-tint); }
+
+.zv-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.zv-chip {
+  display: inline-flex; align-items: center; gap: 0.4rem; height: 2.1rem; padding: 0 0.8rem;
+  font-size: 0.8125rem; font-weight: 500; color: var(--zf-muted);
+  background: var(--zf-tile); border: 1px solid var(--zf-hairline); border-radius: 999px; cursor: pointer;
+  transition: background 0.15s var(--zf-ease), color 0.15s var(--zf-ease), border-color 0.15s var(--zf-ease);
+}
+.zv-chip b { font-weight: 650; color: var(--zf-ink); font-variant-numeric: tabular-nums; }
+.zv-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--zs-idle); }
+.zv-chip[data-state='running'] i { background: var(--zs-ok); }
+.zv-chip[data-state='starting'] i, .zv-chip[data-state='stopping'] i { background: var(--zs-info); }
+.zv-chip[data-state='paused'] i { background: var(--zs-warn); }
+.zv-chip[data-state='failed'] i { background: var(--zs-bad); }
+.zv-chip:hover { color: var(--zf-ink); border-color: var(--zf-hairline-strong); }
+.zv-chip[aria-pressed='true'] { color: var(--zf-ink); background: color-mix(in srgb, var(--zf-cta) 12%, var(--zf-tile)); border-color: color-mix(in srgb, var(--zf-cta) 55%, transparent); }
+.zv-chip:focus-visible, .zv-tool:focus-visible, .zv-seg button:focus-visible { outline: 2px solid var(--zf-cta); outline-offset: 2px; }
+
+.zv-tools { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
+.zv-tool {
+  display: inline-flex; align-items: center; gap: 0.4rem; height: 2.1rem; padding: 0 0.75rem;
+  font-size: 0.8125rem; font-weight: 500; color: var(--zf-muted); background: transparent;
+  border: 1px solid transparent; border-radius: 999px; cursor: pointer;
+}
+.zv-tool:hover { color: var(--zf-ink); background: var(--zf-hover-tint); }
+.zv-tool[aria-pressed='true'] { color: var(--zf-link); background: color-mix(in srgb, var(--zf-cta) 10%, transparent); }
+.zv-seg { display: inline-flex; padding: 3px; background: var(--zf-well); border: 1px solid var(--zf-hairline); border-radius: 999px; }
+.zv-seg button { display: grid; place-items: center; width: 2.1rem; height: 1.7rem; color: var(--zf-muted); border-radius: 999px; cursor: pointer; }
+.zv-seg button[aria-pressed='true'] { color: var(--zf-ink); background: var(--zf-tile); box-shadow: var(--zf-shadow-1); }
+@media (max-width: 720px) { .zv-tool span { display: none; } .zv-tools { margin-left: 0; } }
+
+.zv-card {
+  position: relative; overflow: hidden;
+  background: var(--zf-tile); border: 1px solid var(--zf-hairline); border-radius: 20px;
+  box-shadow: var(--zf-card-shadow);
+  transition: transform 0.25s var(--zf-ease), box-shadow 0.25s var(--zf-ease), border-color 0.25s var(--zf-ease);
+}
+.zv-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--zs-idle); }
+.zv-card[data-state='running']::before { background: var(--zs-ok); }
+.zv-card[data-state='starting']::before, .zv-card[data-state='stopping']::before { background: var(--zs-info); }
+.zv-card[data-state='paused']::before { background: var(--zs-warn); }
+.zv-card[data-state='failed']::before { background: var(--zs-bad); }
+.zv-card:hover { transform: translateY(-2px); box-shadow: var(--zf-card-shadow-hover); border-color: var(--zf-hairline-strong); }
+.zv-facts { display: grid; grid-template-columns: auto auto 1fr; gap: 0.25rem 1.5rem; margin: 0.35rem 0 0; }
+.zv-facts dt { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--zf-muted); }
+.zv-facts dd { margin: 0.1rem 0 0; font-size: 0.9375rem; font-weight: 550; color: var(--zf-ink); font-variant-numeric: tabular-nums; }
+.zv-facts dd.font-mono { font-size: 0.8125rem; font-weight: 450; color: var(--zf-muted); }
+
+@media (prefers-reduced-motion: reduce) { .zv-card { transition: none; } .zv-card:hover { transform: none; } }
+
+/* Stopping a healthy VM is not the main action: stay quiet until hovered. */
+.zv-stop:hover, .zv-stop:focus-visible { color: #fff; background: var(--zs-bad); border-color: var(--zs-bad); }

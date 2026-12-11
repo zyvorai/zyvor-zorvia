@@ -4,14 +4,21 @@
 //! MCP (Model Context Protocol) server core.
 //!
 //! A deliberately small, dependency-free implementation of the request/response subset of MCP
-//! that AI clients need to manage VMs: `initialize`, `ping`, `tools/list` and `tools/call` over
-//! JSON-RPC 2.0 (the "Streamable HTTP" transport with plain JSON responses).
+//! that AI clients need to manage VMs: `initialize`, `ping`, `tools/list`, `tools/call`,
+//! `resources/*` and `prompts/*` over JSON-RPC 2.0 (the "Streamable HTTP" transport with plain JSON responses).
 //!
 //! Tools are a typed facade over the existing REST API. A tool call is turned into a REST request
 //! and handed to a [`Dispatcher`]; the server's real dispatcher replays it through the same router,
 //! so authentication, RBAC, namespace tenancy, rate limiting, audit and webhooks are enforced by
 //! the REST layer exactly as for any other client. Nothing here decides who may do what.
 
+pub mod approval;
+pub mod assistant;
+mod resources;
+
+use crate::api::auth::permissions::required_permission;
+use crate::api::auth::ApiPermission;
+use approval::ReplayStore;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::future::Future;
@@ -26,9 +33,11 @@ const MAX_RESULT_CHARS: usize = 200_000;
 
 const INSTRUCTIONS: &str = "Zorvia manages KubeVirt virtual machines. Use list_vms / get_vm to inspect, \
 start_vm / stop_vm / restart_vm for power, create_vm to provision, and the snapshot tools for recovery points. \
-Destructive tools (delete_vm, delete_snapshot, revert_snapshot) do nothing unless called with confirm=true; \
-describe the impact to the user and get their agreement first. Every action runs with the caller's own \
-permissions and is recorded in the audit trail.";
+Read-only tools (events, metrics, disks, interfaces, templates, audit) help diagnose. \
+Destructive tools (delete_vm, delete_snapshot, revert_snapshot) do nothing without approval: call plan_change \
+first, describe its preview to the user, and after they agree pass the returned approval_token (single use, \
+valid a few minutes) to the destructive tool; the older confirm=true is accepted unless the server requires \
+tokens. Every action runs with the caller's own permissions and is recorded in the audit trail.";
 
 // JSON-RPC error codes.
 const PARSE_ERROR: i64 = -32700;
@@ -46,12 +55,14 @@ pub struct DispatchResult {
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Performs the REST call behind a tool. `path` is relative to `/api` (for example `/vms/web-1/start`).
+/// `via` is the audit marker (`mcp; tool=<name>; client=<client>`) to send as `x-zorvia-via`.
 pub trait Dispatcher: Send + Sync {
     fn dispatch<'a>(
         &'a self,
         method: &'static str,
         path: String,
         body: Option<Value>,
+        via: String,
     ) -> BoxFuture<'a, DispatchResult>;
 }
 
@@ -60,6 +71,9 @@ pub trait Dispatcher: Send + Sync {
 pub struct McpConfig {
     /// Tool names that are not offered and cannot be called.
     pub disabled_tools: HashSet<String>,
+    /// `ZORVIA_MCP_REQUIRE_APPROVAL=1`: destructive tools accept only an `approval_token`
+    /// (from `plan_change`); `confirm: true` alone is refused.
+    pub require_approval: bool,
 }
 
 impl McpConfig {
@@ -71,7 +85,14 @@ impl McpConfig {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect();
-        Self { disabled_tools }
+        let require_approval = matches!(
+            std::env::var("ZORVIA_MCP_REQUIRE_APPROVAL").as_deref(),
+            Ok("1") | Ok("true") | Ok("TRUE") | Ok("yes")
+        );
+        Self {
+            disabled_tools,
+            require_approval,
+        }
     }
 }
 
@@ -83,6 +104,59 @@ pub fn enabled_from_env() -> bool {
     )
 }
 
+/// Per-request facts about the caller. None of it grants anything: it only shapes what is
+/// listed, what an approval token is bound to and what the audit marker says.
+pub struct McpContext<'a> {
+    /// Stable identity of the credential (used to bind approval tokens).
+    pub caller: String,
+    /// Permissions of the credential, if known. Used only to hide tools from `tools/list` and to
+    /// give `plan_change` an early, friendly refusal; REST still decides every real call.
+    /// `None`: unknown, list everything.
+    pub permissions: Option<Vec<ApiPermission>>,
+    /// Client label for the audit marker (sanitized before use).
+    pub client: String,
+    pub approval_key: [u8; 32],
+    pub replay: &'a ReplayStore,
+    /// Current unix time in seconds.
+    pub now: u64,
+}
+
+impl McpContext<'_> {
+    fn via(&self, tool: &str) -> String {
+        let clean = |s: &str| -> String {
+            s.chars()
+                .take(64)
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ' ') {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect()
+        };
+        let client = clean(&self.client);
+        let client = if client.trim().is_empty() {
+            "unknown".to_string()
+        } else {
+            client
+        };
+        format!("mcp; tool={}; client={client}", clean(tool))
+    }
+
+    fn can(&self, method: &str, path: &str) -> bool {
+        permitted(method, path, self.permissions.as_deref())
+    }
+}
+
+/// Would a credential holding `perms` pass the REST permission gate for this call? (`None`: unknown.)
+fn permitted(method: &str, path: &str, perms: Option<&[ApiPermission]>) -> bool {
+    match (required_permission(method, path), perms) {
+        (None, _) | (_, None) => true,
+        (Some(p), Some(perms)) => perms.contains(&p),
+    }
+}
+
 /// One MCP tool and the REST call it maps to.
 pub struct Tool {
     pub name: &'static str,
@@ -92,6 +166,8 @@ pub struct Tool {
     pub path: &'static str,
     /// Argument keys forwarded as the JSON request body (empty: no body).
     pub body_keys: &'static [&'static str],
+    /// Argument keys forwarded as URL query parameters (string values only).
+    pub query_keys: &'static [&'static str],
     pub read_only: bool,
     pub destructive: bool,
     pub idempotent: bool,
@@ -104,6 +180,14 @@ fn string_prop(description: &str) -> Value {
 
 fn vm_name_prop() -> Value {
     string_prop("VM name (Kubernetes name: letters, digits, '-', '.', '_').")
+}
+
+fn approval_token_prop() -> Value {
+    string_prop("Single-use token from plan_change for exactly these arguments (valid about 5 minutes). Preferred over confirm.")
+}
+
+fn confirm_prop() -> Value {
+    json!({ "type": "boolean", "description": "Legacy: true after the user agreed. Refused when the server requires approval tokens; prefer approval_token." })
 }
 
 fn schema_none() -> Value {
@@ -124,9 +208,10 @@ fn schema_vm_confirm() -> Value {
         "type": "object",
         "properties": {
             "name": vm_name_prop(),
-            "confirm": { "type": "boolean", "description": "Must be true. Set it only after the user has agreed to this destructive action." }
+            "approval_token": approval_token_prop(),
+            "confirm": confirm_prop()
         },
-        "required": ["name", "confirm"],
+        "required": ["name"],
         "additionalProperties": false
     })
 }
@@ -151,6 +236,33 @@ fn schema_create_vm() -> Value {
     })
 }
 
+fn schema_audit_query() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "user": string_prop("Only entries by this user or token name."),
+            "action": string_prop("Only this action, e.g. Create, Delete, Start, Stop, Restart, Snapshot."),
+            "resource_type": string_prop("Only this resource type, e.g. vm."),
+            "resource_name": string_prop("Only this resource name."),
+            "status": { "type": "string", "enum": ["success", "failure"], "description": "Only successful or failed actions." }
+        },
+        "additionalProperties": false
+    })
+}
+
+fn schema_plan_change() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "tool": string_prop("The mutating tool to preview, e.g. delete_vm, revert_snapshot, create_vm, stop_vm."),
+            "arguments": { "type": "object", "description": "The arguments you intend to pass to that tool (confirm / approval_token are ignored)." },
+            "desired": { "type": "object", "description": "Optional. A desired VM manifest (KubeVirt VirtualMachine or Zorvia VMConfig). When given with arguments.name, the server's change planner also reports the runtime impact of moving the VM to it (restart / recreate / online)." }
+        },
+        "required": ["tool", "arguments"],
+        "additionalProperties": false
+    })
+}
+
 fn schema_create_snapshot() -> Value {
     json!({
         "type": "object",
@@ -171,12 +283,16 @@ fn schema_snapshot_confirm() -> Value {
         "properties": {
             "name": vm_name_prop(),
             "id": string_prop("Snapshot id or name, as returned by list_snapshots."),
-            "confirm": { "type": "boolean", "description": "Must be true. Set it only after the user has agreed to this destructive action." }
+            "approval_token": approval_token_prop(),
+            "confirm": confirm_prop()
         },
-        "required": ["name", "id", "confirm"],
+        "required": ["name", "id"],
         "additionalProperties": false
     })
 }
+
+/// Name of the preview tool, which is handled specially (see [`plan_change`]).
+const PLAN_CHANGE: &str = "plan_change";
 
 /// Every tool the server can offer. This table is the whole attack surface of MCP: a tool is
 /// available only if it is listed here, and the REST permission model decides who may call it.
@@ -187,6 +303,7 @@ pub static TOOLS: &[Tool] = &[
         method: "GET",
         path: "/vms",
         body_keys: &[],
+        query_keys: &[],
         read_only: true,
         destructive: false,
         idempotent: true,
@@ -198,6 +315,7 @@ pub static TOOLS: &[Tool] = &[
         method: "GET",
         path: "/vms/{name}",
         body_keys: &[],
+        query_keys: &[],
         read_only: true,
         destructive: false,
         idempotent: true,
@@ -209,6 +327,7 @@ pub static TOOLS: &[Tool] = &[
         method: "GET",
         path: "/vms/{name}/snapshots",
         body_keys: &[],
+        query_keys: &[],
         read_only: true,
         destructive: false,
         idempotent: true,
@@ -220,6 +339,7 @@ pub static TOOLS: &[Tool] = &[
         method: "GET",
         path: "/health",
         body_keys: &[],
+        query_keys: &[],
         read_only: true,
         destructive: false,
         idempotent: true,
@@ -231,6 +351,7 @@ pub static TOOLS: &[Tool] = &[
         method: "POST",
         path: "/vms/{name}/start",
         body_keys: &[],
+        query_keys: &[],
         read_only: false,
         destructive: false,
         idempotent: true,
@@ -242,6 +363,7 @@ pub static TOOLS: &[Tool] = &[
         method: "POST",
         path: "/vms/{name}/stop",
         body_keys: &[],
+        query_keys: &[],
         read_only: false,
         destructive: false,
         idempotent: true,
@@ -253,6 +375,7 @@ pub static TOOLS: &[Tool] = &[
         method: "POST",
         path: "/vms/{name}/restart",
         body_keys: &[],
+        query_keys: &[],
         read_only: false,
         destructive: false,
         idempotent: false,
@@ -275,6 +398,7 @@ pub static TOOLS: &[Tool] = &[
             "labels",
             "expose_ssh",
         ],
+        query_keys: &[],
         read_only: false,
         destructive: false,
         idempotent: false,
@@ -286,6 +410,7 @@ pub static TOOLS: &[Tool] = &[
         method: "DELETE",
         path: "/vms/{name}",
         body_keys: &[],
+        query_keys: &[],
         read_only: false,
         destructive: true,
         idempotent: true,
@@ -297,6 +422,7 @@ pub static TOOLS: &[Tool] = &[
         method: "POST",
         path: "/vms/{name}/snapshots",
         body_keys: &["name", "description", "snapshot_type"],
+        query_keys: &[],
         read_only: false,
         destructive: false,
         idempotent: false,
@@ -308,6 +434,7 @@ pub static TOOLS: &[Tool] = &[
         method: "DELETE",
         path: "/vms/{name}/snapshots/{id}",
         body_keys: &[],
+        query_keys: &[],
         read_only: false,
         destructive: true,
         idempotent: true,
@@ -319,10 +446,96 @@ pub static TOOLS: &[Tool] = &[
         method: "POST",
         path: "/vms/{name}/snapshots/{id}/revert",
         body_keys: &[],
+        query_keys: &[],
         read_only: false,
         destructive: true,
         idempotent: false,
         schema: schema_snapshot_confirm,
+    },
+    Tool {
+        name: "list_events",
+        description: "Recent cluster events (warnings and notices) in the server's namespace.",
+        method: "GET",
+        path: "/events",
+        body_keys: &[],
+        query_keys: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+        schema: schema_none,
+    },
+    Tool {
+        name: "get_vm_metrics",
+        description: "CPU, memory and disk usage of one virtual machine.",
+        method: "GET",
+        path: "/vms/{name}/metrics",
+        body_keys: &[],
+        query_keys: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+        schema: schema_vm,
+    },
+    Tool {
+        name: "list_disks",
+        description: "List the disks of a virtual machine (source, size, bus).",
+        method: "GET",
+        path: "/vms/{name}/disks",
+        body_keys: &[],
+        query_keys: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+        schema: schema_vm,
+    },
+    Tool {
+        name: "list_vm_interfaces",
+        description: "List the network interfaces of a virtual machine. (The REST API has no cluster-wide network listing.)",
+        method: "GET",
+        path: "/vms/{name}/interfaces",
+        body_keys: &[],
+        query_keys: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+        schema: schema_vm,
+    },
+    Tool {
+        name: "list_templates",
+        description: "List the VM templates that can be deployed.",
+        method: "GET",
+        path: "/templates",
+        body_keys: &[],
+        query_keys: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+        schema: schema_none,
+    },
+    Tool {
+        name: "query_audit",
+        description: "Query the audit trail, newest first, optionally filtered. Needs cluster.admin; other callers get 403 and do not see this tool listed.",
+        method: "GET",
+        path: "/audit/logs",
+        body_keys: &[],
+        query_keys: &["user", "action", "resource_type", "resource_name", "status"],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+        schema: schema_audit_query,
+    },
+    Tool {
+        name: PLAN_CHANGE,
+        description: "Preview a change WITHOUT applying it: shows the target's current state and the REST call that would be made, and for destructive tools returns a single-use approval_token. A preview, not a simulation of the cluster's outcome. Show it to the user before calling the destructive tool.",
+        // The lookup it replays; the tool itself never mutates.
+        method: "GET",
+        path: "/vms/{name}",
+        body_keys: &[],
+        query_keys: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+        schema: schema_plan_change,
     },
 ];
 
@@ -338,6 +551,13 @@ fn tool_json(t: &Tool) -> Value {
             "openWorldHint": false
         }
     })
+}
+
+/// Whether `tools/list` shows this tool to the caller. Purely cosmetic: hiding a tool grants and
+/// removes nothing, because REST re-checks every call.
+fn tool_visible(t: &Tool, ctx: &McpContext<'_>) -> bool {
+    let path = t.path.replace("{name}", "x").replace("{id}", "x");
+    ctx.can(t.method, &path)
 }
 
 /// A path segment is a Kubernetes-style name. Anything else (slashes, dots-only, `..`, `?`, `#`,
@@ -372,6 +592,25 @@ pub fn build_request(
             ));
         }
         path = path.replace(&placeholder, value);
+    }
+
+    let mut query = Vec::new();
+    for key in tool.query_keys {
+        match args.get(*key) {
+            None | Some(Value::Null) => {}
+            Some(Value::String(v)) if v.len() <= 200 && !v.chars().any(char::is_control) => {
+                query.push(format!("{key}={}", urlencoding::encode(v)));
+            }
+            Some(_) => {
+                return Err(format!(
+                    "argument '{key}' must be a string of at most 200 characters"
+                ))
+            }
+        }
+    }
+    if !query.is_empty() {
+        path.push('?');
+        path.push_str(&query.join("&"));
     }
 
     let body = if tool.body_keys.is_empty() {
@@ -435,10 +674,80 @@ fn error_message(body: &Value) -> String {
     }
 }
 
+/// Render a REST outcome as a tool result.
+fn rest_result(res: &DispatchResult) -> Value {
+    if (200..300).contains(&res.status) {
+        let text = if res.body.is_null() {
+            format!("OK ({})", res.status)
+        } else {
+            serde_json::to_string_pretty(&res.body).unwrap_or_else(|_| res.body.to_string())
+        };
+        tool_text(text, false)
+    } else {
+        tool_text(rest_error_text(res), true)
+    }
+}
+
+fn rest_error_text(res: &DispatchResult) -> String {
+    let msg = error_message(&res.body);
+    let hint = match res.status {
+        401 => " (the credential was rejected)",
+        403 => " (the credential lacks permission for this action)",
+        404 => " (not found)",
+        _ => "",
+    };
+    format!("HTTP {}{hint}: {msg}", res.status)
+}
+
+/// Gate for destructive tools. `Ok(())` lets the call through to REST (which still checks
+/// permissions); `Err(text)` refuses it without touching the cluster.
+fn check_destructive(
+    tool: &Tool,
+    args: &Map<String, Value>,
+    cfg: &McpConfig,
+    ctx: &McpContext<'_>,
+) -> Result<(), String> {
+    match args.get("approval_token") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(token)) => {
+            // An explicit token must verify; there is no fallback to confirm=true.
+            return approval::verify_and_consume(
+                &ctx.approval_key,
+                ctx.replay,
+                token,
+                &ctx.caller,
+                tool.name,
+                args,
+                ctx.now,
+            )
+            .map_err(|why| format!("Refused: {why}. Nothing was changed."));
+        }
+        Some(_) => return Err("Refused: approval_token must be a string.".to_string()),
+    }
+    if cfg.require_approval {
+        return Err(format!(
+            "Refused: this server requires an approval_token for {0}. Call plan_change with tool=\"{0}\" and \
+             the same arguments, show the preview to the user, and pass the returned approval_token \
+             after they agree. confirm=true is not accepted here.",
+            tool.name
+        ));
+    }
+    if args.get("confirm").and_then(Value::as_bool) != Some(true) {
+        return Err(format!(
+            "Refused: {0} is destructive and was not confirmed. Call plan_change to preview it, explain \
+             the impact to the user, and pass the returned approval_token (or, if this server still \
+             allows it, confirm=true) only after they agree.",
+            tool.name
+        ));
+    }
+    Ok(())
+}
+
 async fn call_tool(
     params: &Value,
     disp: &dyn Dispatcher,
     cfg: &McpConfig,
+    ctx: &McpContext<'_>,
 ) -> Result<Value, (i64, String)> {
     let name = params.get("name").and_then(Value::as_str).ok_or((
         INVALID_PARAMS,
@@ -456,15 +765,14 @@ async fn call_tool(
         Some(_) => return Err((INVALID_PARAMS, "'arguments' must be an object".to_string())),
     };
 
-    if tool.destructive && args.get("confirm").and_then(Value::as_bool) != Some(true) {
-        return Ok(tool_text(
-            format!(
-                "Refused: {} is destructive and was not confirmed. Explain to the user what it will do, \
-                 and call it again with confirm=true only after they agree.",
-                tool.name
-            ),
-            true,
-        ));
+    if tool.name == PLAN_CHANGE {
+        return Ok(plan_change(args, disp, cfg, ctx).await);
+    }
+
+    if tool.destructive {
+        if let Err(text) = check_destructive(tool, args, cfg, ctx) {
+            return Ok(tool_text(text, true));
+        }
     }
 
     let (path, body) = match build_request(tool, args) {
@@ -472,27 +780,145 @@ async fn call_tool(
         Err(msg) => return Ok(tool_text(format!("Invalid arguments: {msg}"), true)),
     };
 
-    let res = disp.dispatch(tool.method, path, body).await;
-    if (200..300).contains(&res.status) {
-        let text = if res.body.is_null() {
-            format!("OK ({})", res.status)
-        } else {
-            serde_json::to_string_pretty(&res.body).unwrap_or_else(|_| res.body.to_string())
-        };
-        Ok(tool_text(text, false))
-    } else {
-        let msg = error_message(&res.body);
-        let hint = match res.status {
-            401 => " (the credential was rejected)",
-            403 => " (the credential lacks permission for this action)",
-            404 => " (not found)",
-            _ => "",
-        };
-        Ok(tool_text(format!("HTTP {}{hint}: {msg}", res.status), true))
+    let res = disp
+        .dispatch(tool.method, path, body, ctx.via(tool.name))
+        .await;
+    Ok(rest_result(&res))
+}
+
+fn impact_of(tool: &str) -> &'static str {
+    match tool {
+        "delete_vm" => "Permanently deletes the virtual machine. Its disks may be removed with it; recovery is possible only from snapshots or backups that exist elsewhere.",
+        "delete_snapshot" => "Permanently deletes this snapshot, which removes a recovery point.",
+        "revert_snapshot" => "Reverts the VM to the snapshot; changes made since the snapshot are discarded.",
+        "stop_vm" | "restart_vm" => "Interrupts workloads running in the guest.",
+        "create_vm" => "Creates a new VM and consumes cluster resources.",
+        _ => "Changes cluster state.",
     }
 }
 
-async fn handle_one(msg: &Value, disp: &dyn Dispatcher, cfg: &McpConfig) -> Option<Value> {
+/// `plan_change`: describe what a mutating tool call would do, without doing it. Everything it
+/// reads goes through the same replay as any other tool (the caller's credential), and the only
+/// side effect is minting an approval token for destructive tools. It is a preview of the REST
+/// call and the object's current state, not a prediction of the cluster's reaction.
+async fn plan_change(
+    args: &Map<String, Value>,
+    disp: &dyn Dispatcher,
+    cfg: &McpConfig,
+    ctx: &McpContext<'_>,
+) -> Value {
+    let err = |m: String| tool_text(m, true);
+    let Some(target_name) = args.get("tool").and_then(Value::as_str) else {
+        return err("Invalid arguments: 'tool' must be a string".to_string());
+    };
+    let target = TOOLS.iter().find(|t| {
+        t.name == target_name
+            && !cfg.disabled_tools.contains(t.name)
+            && !t.read_only
+            && t.name != PLAN_CHANGE
+    });
+    let Some(target) = target else {
+        return err(format!(
+            "Invalid arguments: '{target_name}' is not a mutating tool that can be planned"
+        ));
+    };
+    let target_args = match args.get("arguments") {
+        Some(Value::Object(m)) => m,
+        _ => return err("Invalid arguments: 'arguments' must be an object".to_string()),
+    };
+    let (path, body) = match build_request(target, target_args) {
+        Ok(r) => r,
+        Err(msg) => return err(format!("Invalid arguments: {msg}")),
+    };
+    if !ctx.can(target.method, &path) {
+        let need = required_permission(target.method, &path)
+            .map(|p| p.as_str())
+            .unwrap_or("a permission");
+        return err(format!(
+            "Not planned: this credential lacks {need}, so {target_name} would be refused (HTTP 403). \
+             No approval token was issued."
+        ));
+    }
+
+    let via = ctx.via(PLAN_CHANGE);
+    let mut out = json!({
+        "preview": true,
+        "applied": false,
+        "note": "Preview only; nothing was changed. This shows the object's current state and the REST call that would be made. It does not simulate the cluster's result.",
+        "tool": target_name,
+        "arguments": Value::Object(target_args.iter().filter(|(k, _)| k.as_str() != "approval_token" && k.as_str() != "confirm").map(|(k, v)| (k.clone(), v.clone())).collect()),
+        "would_call": { "method": target.method, "path": format!("/api{path}"), "body": body },
+        "impact": impact_of(target_name),
+    });
+
+    // Current state of the target VM (and snapshots, for snapshot tools), read as the caller.
+    if let Some(vm) = target_args.get("name").and_then(Value::as_str) {
+        if target.name != "create_vm" {
+            let vm_path = format!("/vms/{vm}");
+            let res = disp.dispatch("GET", vm_path, None, via.clone()).await;
+            if !(200..300).contains(&res.status) {
+                return err(format!(
+                    "Not planned: could not read the target ({}). No approval token was issued.",
+                    rest_error_text(&res)
+                ));
+            }
+            out["current_state"] = res.body;
+            if target_args.contains_key("id") {
+                let res = disp
+                    .dispatch("GET", format!("/vms/{vm}/snapshots"), None, via.clone())
+                    .await;
+                out["snapshots"] = if (200..300).contains(&res.status) {
+                    res.body
+                } else {
+                    json!({ "error": rest_error_text(&res) })
+                };
+            }
+            if let Some(desired) = args.get("desired").filter(|v| v.is_object()) {
+                let res = disp
+                    .dispatch(
+                        "POST",
+                        format!("/vms/{vm}/plan"),
+                        Some(json!({ "desired": desired })),
+                        via.clone(),
+                    )
+                    .await;
+                out["change_plan"] = if (200..300).contains(&res.status) {
+                    res.body
+                } else {
+                    json!({ "error": rest_error_text(&res) })
+                };
+            }
+        }
+    }
+
+    if target.destructive {
+        let (token, exp) = approval::issue(
+            &ctx.approval_key,
+            &ctx.caller,
+            target.name,
+            target_args,
+            ctx.now,
+        );
+        out["approval"] = json!({
+            "approval_token": token,
+            "expires_at_unix": exp,
+            "expires_in_seconds": approval::TOKEN_TTL_SECS,
+            "single_use": true,
+            "how_to_use": format!("After the user agrees, call {} with exactly these arguments plus approval_token.", target.name),
+        });
+    }
+    tool_text(
+        serde_json::to_string_pretty(&out).unwrap_or_else(|_| out.to_string()),
+        false,
+    )
+}
+
+async fn handle_one(
+    msg: &Value,
+    disp: &dyn Dispatcher,
+    cfg: &McpConfig,
+    ctx: &McpContext<'_>,
+) -> Option<Value> {
     let Some(obj) = msg.as_object() else {
         return Some(rpc_error(
             &Value::Null,
@@ -517,7 +943,11 @@ async fn handle_one(msg: &Value, disp: &dyn Dispatcher, cfg: &McpConfig) -> Opti
                 .unwrap_or(LATEST_PROTOCOL_VERSION);
             Ok(json!({
                 "protocolVersion": version,
-                "capabilities": { "tools": { "listChanged": false } },
+                "capabilities": {
+                    "tools": { "listChanged": false },
+                    "resources": { "subscribe": false, "listChanged": false },
+                    "prompts": { "listChanged": false }
+                },
                 "serverInfo": { "name": "zorvia", "version": env!("CARGO_PKG_VERSION") },
                 "instructions": INSTRUCTIONS
             }))
@@ -527,11 +957,17 @@ async fn handle_one(msg: &Value, disp: &dyn Dispatcher, cfg: &McpConfig) -> Opti
             let tools: Vec<Value> = TOOLS
                 .iter()
                 .filter(|t| !cfg.disabled_tools.contains(t.name))
+                .filter(|t| tool_visible(t, ctx))
                 .map(tool_json)
                 .collect();
             Ok(json!({ "tools": tools }))
         }
-        "tools/call" => call_tool(&params, disp, cfg).await,
+        "tools/call" => call_tool(&params, disp, cfg, ctx).await,
+        "resources/list" => Ok(resources::list(ctx)),
+        "resources/templates/list" => Ok(resources::templates()),
+        "resources/read" => resources::read(&params, disp, ctx).await,
+        "prompts/list" => Ok(resources::prompts_list()),
+        "prompts/get" => resources::prompt_get(&params),
         m if m.starts_with("notifications/") => return None,
         other => Err((METHOD_NOT_FOUND, format!("Method not found: {other}"))),
     };
@@ -549,6 +985,7 @@ pub async fn handle_payload(
     payload: &Value,
     disp: &dyn Dispatcher,
     cfg: &McpConfig,
+    ctx: &McpContext<'_>,
 ) -> Option<Value> {
     match payload {
         Value::Array(items) if items.is_empty() => {
@@ -557,7 +994,7 @@ pub async fn handle_payload(
         Value::Array(items) => {
             let mut out = Vec::new();
             for item in items {
-                if let Some(r) = handle_one(item, disp, cfg).await {
+                if let Some(r) = handle_one(item, disp, cfg, ctx).await {
                     out.push(r);
                 }
             }
@@ -567,7 +1004,7 @@ pub async fn handle_payload(
                 Some(Value::Array(out))
             }
         }
-        other => handle_one(other, disp, cfg).await,
+        other => handle_one(other, disp, cfg, ctx).await,
     }
 }
 
@@ -584,6 +1021,7 @@ mod tests {
     /// Records every REST call and answers with a canned result.
     struct Canned {
         calls: Mutex<Vec<(String, String, Option<Value>)>>,
+        vias: Mutex<Vec<String>>,
         reply: DispatchResult,
     }
 
@@ -591,11 +1029,15 @@ mod tests {
         fn new(status: u16, body: Value) -> Self {
             Self {
                 calls: Mutex::new(Vec::new()),
+                vias: Mutex::new(Vec::new()),
                 reply: DispatchResult { status, body },
             }
         }
         fn calls(&self) -> Vec<(String, String, Option<Value>)> {
             self.calls.lock().unwrap().clone()
+        }
+        fn vias(&self) -> Vec<String> {
+            self.vias.lock().unwrap().clone()
         }
     }
 
@@ -605,7 +1047,9 @@ mod tests {
             method: &'static str,
             path: String,
             body: Option<Value>,
+            via: String,
         ) -> BoxFuture<'a, DispatchResult> {
+            self.vias.lock().unwrap().push(via);
             self.calls
                 .lock()
                 .unwrap()
@@ -619,8 +1063,37 @@ mod tests {
         json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": name, "arguments": args } })
     }
 
+    fn store() -> &'static ReplayStore {
+        // One store per test binary is fine: every token carries a random id.
+        ReplayStore::global()
+    }
+
+    fn ctx_with(caller: &str, perms: Option<Vec<ApiPermission>>) -> McpContext<'static> {
+        McpContext {
+            caller: caller.to_string(),
+            permissions: perms,
+            client: "test-client".to_string(),
+            approval_key: approval::derive_key("unit-test-secret-unit-test-secret-0123"),
+            replay: store(),
+            now: 1_000_000,
+        }
+    }
+
+    fn ctx() -> McpContext<'static> {
+        ctx_with("api-token:t1", None)
+    }
+
     async fn run(msg: Value, d: &Canned) -> Option<Value> {
-        handle_payload(&msg, d, &McpConfig::default()).await
+        handle_payload(&msg, d, &McpConfig::default(), &ctx()).await
+    }
+
+    async fn run_as(
+        msg: Value,
+        d: &Canned,
+        cfg: &McpConfig,
+        c: &McpContext<'static>,
+    ) -> Option<Value> {
+        handle_payload(&msg, d, cfg, c).await
     }
 
     #[tokio::test]
@@ -670,28 +1143,30 @@ mod tests {
         }
         let del = tools.iter().find(|t| t["name"] == "delete_vm").unwrap();
         assert_eq!(del["annotations"]["destructiveHint"], true);
-        assert_eq!(del["inputSchema"]["required"], json!(["name", "confirm"]));
+        assert_eq!(del["inputSchema"]["required"], json!(["name"]));
+        assert!(del["inputSchema"]["properties"]["approval_token"].is_object());
+        assert!(del["inputSchema"]["properties"]["confirm"].is_object());
     }
 
     #[test]
-    fn tool_names_are_unique_and_destructive_tools_require_confirm() {
+    fn tool_names_are_unique_and_destructive_tools_accept_approval() {
         let mut seen = HashSet::new();
         for t in TOOLS {
             assert!(seen.insert(t.name), "duplicate tool {}", t.name);
             assert!(!(t.read_only && t.destructive), "{}", t.name);
             if t.destructive {
                 let schema = (t.schema)();
-                assert!(
-                    schema["required"]
-                        .as_array()
-                        .unwrap()
-                        .contains(&json!("confirm")),
-                    "{} must require confirm",
-                    t.name
-                );
+                for k in ["confirm", "approval_token"] {
+                    assert!(
+                        schema["properties"][k].is_object(),
+                        "{} must accept {k}",
+                        t.name
+                    );
+                }
             }
             if t.read_only {
                 assert_eq!(t.method, "GET", "{}", t.name);
+                assert!(t.body_keys.is_empty(), "{}", t.name);
             }
         }
     }
@@ -841,11 +1316,13 @@ mod tests {
 
         let cfg = McpConfig {
             disabled_tools: ["delete_vm".to_string()].into_iter().collect(),
+            ..Default::default()
         };
         let r = handle_payload(
             &call("delete_vm", json!({"name":"a","confirm":true})),
             &d,
             &cfg,
+            &ctx(),
         )
         .await
         .unwrap();
@@ -854,6 +1331,7 @@ mod tests {
             &json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}),
             &d,
             &cfg,
+            &ctx(),
         )
         .await
         .unwrap();
@@ -869,7 +1347,7 @@ mod tests {
     async fn unknown_method_and_batches() {
         let d = Canned::new(200, Value::Null);
         let r = run(
-            json!({"jsonrpc":"2.0","id":1,"method":"resources/list"}),
+            json!({"jsonrpc":"2.0","id":1,"method":"sampling/createMessage"}),
             &d,
         )
         .await
@@ -930,6 +1408,13 @@ mod tests {
             ("revert_snapshot", Some(VmCreate)),
             ("delete_vm", Some(VmDelete)),
             ("delete_snapshot", Some(VmDelete)),
+            ("list_events", None),
+            ("get_vm_metrics", None),
+            ("list_disks", None),
+            ("list_vm_interfaces", None),
+            ("list_templates", None),
+            ("query_audit", Some(ClusterAdmin)),
+            ("plan_change", None),
         ];
         assert_eq!(
             expected.len(),
@@ -940,6 +1425,8 @@ mod tests {
             let t = TOOLS.iter().find(|t| t.name == name).unwrap();
             let path = t.path.replace("{name}", "vm1").replace("{id}", "s1");
             assert_eq!(required_permission(t.method, &path), want, "{name}");
+            // and the table's own claim agrees with the REST gate
+            assert_eq!(t.read_only, t.method == "GET", "{name}");
         }
     }
 
@@ -948,7 +1435,12 @@ mod tests {
         use crate::api::auth::permissions::{permissions_for_role, required_permission};
         use crate::api::auth::Role;
         let viewer = permissions_for_role(&Role::Viewer);
-        for t in TOOLS.iter().filter(|t| t.read_only) {
+        // read-only tools either need nothing or something a viewer holds; the exception is the
+        // audit query, which REST reserves for cluster admins.
+        for t in TOOLS
+            .iter()
+            .filter(|t| t.read_only && t.name != "query_audit")
+        {
             let path = t.path.replace("{name}", "vm1");
             match required_permission(t.method, &path) {
                 None => {}
@@ -979,6 +1471,9 @@ mod tests {
                     t.name
                 );
             }
+            for k in t.query_keys {
+                assert!(props.contains_key(*k), "{}: query key {k}", t.name);
+            }
             // every body key must be something the schema advertises
             for k in t.body_keys {
                 let arg = if t.name == "create_snapshot" && *k == "name" {
@@ -1003,5 +1498,625 @@ mod tests {
             .as_str()
             .unwrap()
             .ends_with("[truncated]"));
+    }
+
+    // ---- role-filtered tools/list -------------------------------------------------------
+
+    async fn list_names(perms: Option<Vec<ApiPermission>>) -> Vec<String> {
+        let d = Canned::new(200, Value::Null);
+        let r = run_as(
+            json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}),
+            &d,
+            &McpConfig::default(),
+            &ctx_with("c", perms),
+        )
+        .await
+        .unwrap();
+        r["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn tools_list_is_filtered_by_the_callers_permissions() {
+        use crate::api::auth::permissions::permissions_for_role;
+        use crate::api::auth::Role;
+
+        let viewer = list_names(Some(permissions_for_role(&Role::Viewer))).await;
+        for t in TOOLS {
+            let expected = t.read_only && t.name != "query_audit";
+            assert_eq!(
+                viewer.iter().any(|n| n == t.name),
+                expected,
+                "viewer {}",
+                t.name
+            );
+        }
+        assert!(viewer.contains(&"plan_change".to_string()));
+
+        let user = list_names(Some(permissions_for_role(&Role::User))).await;
+        assert!(user.contains(&"create_vm".to_string()));
+        assert!(user.contains(&"stop_vm".to_string()));
+        assert!(!user.contains(&"delete_vm".to_string()));
+        assert!(!user.contains(&"delete_snapshot".to_string()));
+        assert!(!user.contains(&"query_audit".to_string()));
+
+        let admin = list_names(Some(permissions_for_role(&Role::Admin))).await;
+        assert_eq!(admin.len(), TOOLS.len());
+
+        // unknown permissions: nothing is hidden (REST still decides)
+        assert_eq!(list_names(None).await.len(), TOOLS.len());
+    }
+
+    #[tokio::test]
+    async fn hiding_a_tool_does_not_change_what_call_does() {
+        // A viewer can still *call* a hidden tool; the request goes to REST, which says no.
+        let d = Canned::new(403, json!({"message":"Missing permission: vm.power"}));
+        let viewer = ctx_with("c", Some(vec![ApiPermission::VmRead]));
+        let r = run_as(
+            call("stop_vm", json!({"name":"web-1"})),
+            &d,
+            &McpConfig::default(),
+            &viewer,
+        )
+        .await
+        .unwrap();
+        assert_eq!(r["result"]["isError"], true);
+        assert_eq!(d.calls().len(), 1, "the decision stays with REST");
+    }
+
+    // ---- new read-only tools ------------------------------------------------------------
+
+    #[tokio::test]
+    async fn new_read_tools_map_to_existing_get_routes() {
+        let d = Canned::new(200, json!([]));
+        for (tool, args, path) in [
+            ("list_events", json!({}), "/events"),
+            ("get_vm_metrics", json!({"name":"w"}), "/vms/w/metrics"),
+            ("list_disks", json!({"name":"w"}), "/vms/w/disks"),
+            (
+                "list_vm_interfaces",
+                json!({"name":"w"}),
+                "/vms/w/interfaces",
+            ),
+            ("list_templates", json!({}), "/templates"),
+            ("query_audit", json!({}), "/audit/logs"),
+        ] {
+            run(call(tool, args), &d).await.unwrap();
+            let last = d.calls().pop().unwrap();
+            assert_eq!(
+                (last.0.as_str(), last.1.as_str(), last.2),
+                ("GET", path, None),
+                "{tool}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn audit_query_filters_are_url_encoded_and_validated() {
+        let d = Canned::new(200, json!([]));
+        run(
+            call(
+                "query_audit",
+                json!({"user":"a b&c=d","resource_type":"vm","status":"success","bogus":"x"}),
+            ),
+            &d,
+        )
+        .await
+        .unwrap();
+        let path = d.calls()[0].1.clone();
+        assert!(path.starts_with("/audit/logs?"), "{path}");
+        assert!(path.contains("user=a%20b%26c%3Dd"), "{path}");
+        assert!(path.contains("resource_type=vm") && path.contains("status=success"));
+        assert!(!path.contains("bogus"));
+
+        let r = run(call("query_audit", json!({"user": 5})), &d)
+            .await
+            .unwrap();
+        assert_eq!(r["result"]["isError"], true);
+        assert_eq!(d.calls().len(), 1);
+    }
+
+    // ---- plan_change and approval tokens ------------------------------------------------
+
+    fn text_of(r: &Value) -> String {
+        r["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    async fn plan(d: &Canned, c: &McpContext<'static>, tool: &str, args: Value) -> Value {
+        run_as(
+            call("plan_change", json!({"tool": tool, "arguments": args})),
+            d,
+            &McpConfig::default(),
+            c,
+        )
+        .await
+        .unwrap()
+    }
+
+    fn token_of(r: &Value) -> String {
+        let v: Value = serde_json::from_str(&text_of(r)).unwrap();
+        v["approval"]["approval_token"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn plan_change_previews_and_never_mutates() {
+        let d = Canned::new(200, json!({"name":"web-1","status":"Running"}));
+        let c = ctx();
+        let r = plan(&d, &c, "delete_vm", json!({"name":"web-1"})).await;
+        assert_eq!(r["result"]["isError"], false, "{r}");
+        let v: Value = serde_json::from_str(&text_of(&r)).unwrap();
+        assert_eq!(v["preview"], true);
+        assert_eq!(v["applied"], false);
+        assert_eq!(v["would_call"]["method"], "DELETE");
+        assert_eq!(v["would_call"]["path"], "/api/vms/web-1");
+        assert_eq!(v["current_state"]["status"], "Running");
+        assert!(v["note"].as_str().unwrap().contains("does not simulate"));
+        assert_eq!(v["approval"]["single_use"], true);
+        // only reads reached REST, each tagged with the audit marker
+        assert!(d.calls().iter().all(|c| c.0 == "GET"), "{:?}", d.calls());
+        assert!(d
+            .vias()
+            .iter()
+            .all(|v| v == "mcp; tool=plan_change; client=test-client"));
+    }
+
+    #[tokio::test]
+    async fn plan_change_for_non_destructive_tool_issues_no_token() {
+        let d = Canned::new(200, json!({"name":"web-1"}));
+        let r = plan(&d, &ctx(), "stop_vm", json!({"name":"web-1"})).await;
+        let v: Value = serde_json::from_str(&text_of(&r)).unwrap();
+        assert!(v.get("approval").is_none());
+        assert_eq!(v["would_call"]["path"], "/api/vms/web-1/stop");
+    }
+
+    #[tokio::test]
+    async fn plan_change_includes_snapshots_and_the_change_planner() {
+        let d = Canned::new(200, json!({"x":1}));
+        let r = run_as(
+            call(
+                "plan_change",
+                json!({"tool":"revert_snapshot","arguments":{"name":"w","id":"s1"},"desired":{"kind":"VirtualMachine"}}),
+            ),
+            &d,
+            &McpConfig::default(),
+            &ctx(),
+        )
+        .await
+        .unwrap();
+        let paths: Vec<String> = d.calls().iter().map(|c| c.1.clone()).collect();
+        assert_eq!(paths, ["/vms/w", "/vms/w/snapshots", "/vms/w/plan"]);
+        assert_eq!(d.calls()[2].0, "POST");
+        assert_eq!(
+            d.calls()[2].2,
+            Some(json!({"desired":{"kind":"VirtualMachine"}}))
+        );
+        assert!(text_of(&r).contains("change_plan"));
+    }
+
+    #[tokio::test]
+    async fn plan_change_refuses_unknown_read_only_and_unreachable_targets() {
+        let d = Canned::new(200, json!({}));
+        for bad in ["get_vm", "plan_change", "drop_database"] {
+            let r = plan(&d, &ctx(), bad, json!({"name":"w"})).await;
+            assert_eq!(r["result"]["isError"], true, "{bad}");
+        }
+        // target cannot be read: no token
+        let gone = Canned::new(404, json!({"message":"VM not found"}));
+        let r = plan(&gone, &ctx(), "delete_vm", json!({"name":"nope"})).await;
+        assert_eq!(r["result"]["isError"], true);
+        assert!(!text_of(&r).contains("zat1."));
+        // credential lacks the permission: no token, and REST is not even asked
+        let d = Canned::new(200, json!({}));
+        let user = ctx_with(
+            "c",
+            Some(vec![ApiPermission::VmRead, ApiPermission::VmPower]),
+        );
+        let r = plan(&d, &user, "delete_vm", json!({"name":"w"})).await;
+        assert_eq!(r["result"]["isError"], true);
+        assert!(text_of(&r).contains("vm.delete"));
+        assert!(d.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn approval_token_authorizes_exactly_once() {
+        let d = Canned::new(200, json!({"name":"web-1"}));
+        let c = ctx();
+        let token = token_of(&plan(&d, &c, "delete_vm", json!({"name":"web-1"})).await);
+        let before = d.calls().len();
+        let cfg = McpConfig::default();
+        let go = || {
+            run_as(
+                call("delete_vm", json!({"name":"web-1","approval_token":token})),
+                &d,
+                &cfg,
+                &c,
+            )
+        };
+        let r = go().await.unwrap();
+        assert_eq!(r["result"]["isError"], false, "{r}");
+        assert_eq!(d.calls().len(), before + 1);
+        assert_eq!(d.calls().last().unwrap().0, "DELETE");
+        assert_eq!(
+            d.vias().last().unwrap(),
+            "mcp; tool=delete_vm; client=test-client"
+        );
+        // replay is refused and never reaches REST
+        let r = go().await.unwrap();
+        assert_eq!(r["result"]["isError"], true);
+        assert!(text_of(&r).contains("already used"));
+        assert_eq!(d.calls().len(), before + 1);
+    }
+
+    #[tokio::test]
+    async fn approval_token_is_bound_to_caller_tool_and_arguments() {
+        let d = Canned::new(200, json!({"name":"web-1"}));
+        let c = ctx_with("api-token:alice", None);
+        let token = token_of(&plan(&d, &c, "delete_vm", json!({"name":"web-1"})).await);
+        let before = d.calls().len();
+        let cfg = McpConfig::default();
+        let attempts: Vec<(&str, Value, McpContext<'static>)> = vec![
+            (
+                "delete_vm",
+                json!({"name":"web-2","approval_token":token}),
+                ctx_with("api-token:alice", None),
+            ),
+            (
+                "delete_vm",
+                json!({"name":"web-1","approval_token":token}),
+                ctx_with("api-token:mallory", None),
+            ),
+            (
+                "delete_snapshot",
+                json!({"name":"web-1","id":"s","approval_token":token}),
+                ctx_with("api-token:alice", None),
+            ),
+            (
+                "delete_vm",
+                json!({"name":"web-1","approval_token":"zat1.x.y"}),
+                ctx_with("api-token:alice", None),
+            ),
+            // a bad token does not fall back to confirm=true
+            (
+                "delete_vm",
+                json!({"name":"web-1","confirm":true,"approval_token":"junk"}),
+                ctx_with("api-token:alice", None),
+            ),
+        ];
+        for (tool, args, who) in attempts {
+            let r = run_as(call(tool, args.clone()), &d, &cfg, &who)
+                .await
+                .unwrap();
+            assert_eq!(r["result"]["isError"], true, "{tool} {args}");
+        }
+        assert_eq!(d.calls().len(), before, "no refused attempt may reach REST");
+        // the genuine holder can still use it: failed attempts did not burn it
+        let r = run_as(
+            call("delete_vm", json!({"name":"web-1","approval_token":token})),
+            &d,
+            &cfg,
+            &c,
+        )
+        .await
+        .unwrap();
+        assert_eq!(r["result"]["isError"], false);
+    }
+
+    #[tokio::test]
+    async fn expired_tokens_are_refused() {
+        let d = Canned::new(200, json!({"name":"w"}));
+        let c = ctx();
+        let token = token_of(&plan(&d, &c, "delete_vm", json!({"name":"w"})).await);
+        let mut later = ctx();
+        later.now += approval::TOKEN_TTL_SECS + 1;
+        let r = run_as(
+            call("delete_vm", json!({"name":"w","approval_token":token})),
+            &d,
+            &McpConfig::default(),
+            &later,
+        )
+        .await
+        .unwrap();
+        assert_eq!(r["result"]["isError"], true);
+        assert!(text_of(&r).contains("expired"));
+    }
+
+    #[tokio::test]
+    async fn confirm_still_works_unless_approval_is_required() {
+        let d = Canned::new(204, Value::Null);
+        let strict = McpConfig {
+            require_approval: true,
+            ..Default::default()
+        };
+        let r = run_as(
+            call("delete_vm", json!({"name":"w","confirm":true})),
+            &d,
+            &strict,
+            &ctx(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(r["result"]["isError"], true);
+        assert!(text_of(&r).contains("requires an approval_token"));
+        assert!(d.calls().is_empty());
+
+        // legacy mode unchanged
+        let r = run(call("delete_vm", json!({"name":"w","confirm":true})), &d)
+            .await
+            .unwrap();
+        assert_eq!(r["result"]["isError"], false);
+        assert_eq!(d.calls().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn tokens_work_for_every_destructive_tool_in_strict_mode() {
+        let d = Canned::new(200, json!({"name":"w"}));
+        let c = ctx();
+        let strict = McpConfig {
+            require_approval: true,
+            ..Default::default()
+        };
+        for (tool, args, method) in [
+            ("delete_vm", json!({"name":"w"}), "DELETE"),
+            ("delete_snapshot", json!({"name":"w","id":"s1"}), "DELETE"),
+            ("revert_snapshot", json!({"name":"w","id":"s1"}), "POST"),
+        ] {
+            let token = token_of(&plan(&d, &c, tool, args.clone()).await);
+            let mut a = args.as_object().unwrap().clone();
+            a.insert("approval_token".into(), json!(token));
+            let r = run_as(call(tool, Value::Object(a)), &d, &strict, &c)
+                .await
+                .unwrap();
+            assert_eq!(r["result"]["isError"], false, "{tool}: {r}");
+            assert_eq!(d.calls().last().unwrap().0, method);
+        }
+    }
+
+    // ---- resources and prompts ----------------------------------------------------------
+
+    #[tokio::test]
+    async fn initialize_advertises_resources_and_prompts() {
+        let d = Canned::new(200, Value::Null);
+        let r = run(
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}),
+            &d,
+        )
+        .await
+        .unwrap();
+        let caps = &r["result"]["capabilities"];
+        assert!(
+            caps["tools"].is_object()
+                && caps["resources"].is_object()
+                && caps["prompts"].is_object()
+        );
+    }
+
+    #[tokio::test]
+    async fn resources_list_is_role_filtered_and_reads_replay_rest() {
+        use crate::api::auth::permissions::permissions_for_role;
+        use crate::api::auth::Role;
+        let d = Canned::new(200, json!([{"name":"web-1"}]));
+        let cfg = McpConfig::default();
+        let admin_ctx = ctx_with("c", Some(permissions_for_role(&Role::Admin)));
+        let viewer_ctx = ctx_with("c", Some(permissions_for_role(&Role::Viewer)));
+        let admin = run_as(
+            json!({"jsonrpc":"2.0","id":1,"method":"resources/list"}),
+            &d,
+            &cfg,
+            &admin_ctx,
+        )
+        .await
+        .unwrap();
+        let uris = |v: &Value| -> Vec<String> {
+            v["result"]["resources"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| r["uri"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert_eq!(
+            uris(&admin),
+            [
+                "zorvia://vms",
+                "zorvia://cluster/health",
+                "zorvia://audit/recent"
+            ]
+        );
+        let viewer = run_as(
+            json!({"jsonrpc":"2.0","id":1,"method":"resources/list"}),
+            &d,
+            &cfg,
+            &viewer_ctx,
+        )
+        .await
+        .unwrap();
+        assert_eq!(uris(&viewer), ["zorvia://vms", "zorvia://cluster/health"]);
+
+        let t = run(
+            json!({"jsonrpc":"2.0","id":2,"method":"resources/templates/list"}),
+            &d,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            t["result"]["resourceTemplates"][0]["uriTemplate"],
+            "zorvia://vms/{name}"
+        );
+
+        for (uri, path) in [
+            ("zorvia://vms", "/vms"),
+            ("zorvia://vms/web-1", "/vms/web-1"),
+            ("zorvia://cluster/health", "/health"),
+            ("zorvia://audit/recent", "/audit/logs"),
+        ] {
+            let r = run(
+                json!({"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":uri}}),
+                &d,
+            )
+            .await
+            .unwrap();
+            assert_eq!(r["result"]["contents"][0]["uri"], uri, "{r}");
+            assert_eq!(r["result"]["contents"][0]["mimeType"], "application/json");
+            let last = d.calls().pop().unwrap();
+            assert_eq!((last.0.as_str(), last.1.as_str()), ("GET", path));
+        }
+        assert_eq!(
+            d.vias().last().unwrap(),
+            "mcp; tool=resources/read; client=test-client"
+        );
+    }
+
+    #[tokio::test]
+    async fn resource_reads_reject_unknown_unsafe_and_forbidden_uris() {
+        let d = Canned::new(200, json!([]));
+        for uri in [
+            "zorvia://nope",
+            "zorvia://vms/../x",
+            "zorvia://vms/a/b",
+            "http://x/vms",
+            "zorvia://vms/",
+        ] {
+            let r = run(
+                json!({"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":uri}}),
+                &d,
+            )
+            .await
+            .unwrap();
+            assert_eq!(r["error"]["code"], -32002, "{uri}");
+        }
+        // audit/recent for a credential without cluster.admin never reaches REST
+        let viewer = ctx_with("c", Some(vec![ApiPermission::VmRead]));
+        let r = run_as(
+            json!({"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"zorvia://audit/recent"}}),
+            &d,
+            &McpConfig::default(),
+            &viewer,
+        )
+        .await
+        .unwrap();
+        assert!(r["error"].is_object());
+        assert!(d.calls().is_empty());
+        // REST failures become JSON-RPC errors
+        let denied = Canned::new(403, json!({"message":"Missing permission: cluster.admin"}));
+        let r = run(json!({"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"zorvia://audit/recent"}}), &denied)
+            .await
+            .unwrap();
+        assert!(r["error"]["message"].as_str().unwrap().contains("403"));
+    }
+
+    #[tokio::test]
+    async fn audit_resource_is_capped() {
+        let many: Vec<Value> = (0..200).map(|i| json!({"id": i})).collect();
+        let d = Canned::new(200, Value::Array(many));
+        let r = run(json!({"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"zorvia://audit/recent"}}), &d)
+            .await
+            .unwrap();
+        let text = r["result"]["contents"][0]["text"].as_str().unwrap();
+        let v: Value = serde_json::from_str(text).unwrap();
+        assert_eq!(v.as_array().unwrap().len(), 50);
+    }
+
+    #[tokio::test]
+    async fn prompts_list_and_get() {
+        let d = Canned::new(200, Value::Null);
+        let r = run(json!({"jsonrpc":"2.0","id":1,"method":"prompts/list"}), &d)
+            .await
+            .unwrap();
+        let names: Vec<&str> = r["result"]["prompts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["provision-vm", "diagnose-vm", "right-size"]);
+
+        let r = run(
+            json!({"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":"diagnose-vm","arguments":{"name":"web-1","symptom":"slow disk"}}}),
+            &d,
+        )
+        .await
+        .unwrap();
+        let text = r["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap();
+        assert!(text.contains("'web-1'") && text.contains("slow disk"));
+        assert!(!text.contains('{'), "unfilled placeholder: {text}");
+        assert_eq!(r["result"]["messages"][0]["role"], "user");
+
+        // every tool a prompt mentions exists
+        for p in ["provision-vm", "diagnose-vm", "right-size"] {
+            let r = run(json!({"jsonrpc":"2.0","id":2,"method":"prompts/get","params":{"name":p,"arguments":{"name":"a"}}}), &d)
+                .await
+                .unwrap();
+            let text = r["result"]["messages"][0]["content"]["text"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            for word in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+                if (word.starts_with("list_")
+                    || word.starts_with("get_")
+                    || word.ends_with("_vm")
+                    || word == "plan_change"
+                    || word == "query_audit")
+                    && word.contains('_')
+                {
+                    assert!(
+                        TOOLS.iter().any(|t| t.name == word),
+                        "{p} mentions unknown tool {word}"
+                    );
+                }
+            }
+        }
+        assert!(d.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn prompt_arguments_are_validated() {
+        let d = Canned::new(200, Value::Null);
+        for params in [
+            json!({"name":"diagnose-vm"}),
+            json!({"name":"diagnose-vm","arguments":{"name":"../x"}}),
+            json!({"name":"diagnose-vm","arguments":{"name":"a","symptom":"x\ny"}}),
+            json!({"name":"nope"}),
+        ] {
+            let r = run(
+                json!({"jsonrpc":"2.0","id":1,"method":"prompts/get","params":params}),
+                &d,
+            )
+            .await
+            .unwrap();
+            assert_eq!(r["error"]["code"], INVALID_PARAMS, "{params}");
+        }
+    }
+
+    // ---- audit marker -------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn every_replayed_call_carries_a_sanitized_via_marker() {
+        let d = Canned::new(200, Value::Null);
+        let mut c = ctx();
+        c.client = "Evil\r\nx-api-key: z; \u{1b}[31m".to_string();
+        run_as(call("list_vms", json!({})), &d, &McpConfig::default(), &c)
+            .await
+            .unwrap();
+        let via = d.vias().pop().unwrap();
+        assert!(via.starts_with("mcp; tool=list_vms; client="), "{via}");
+        assert!(
+            !via.contains('\r') && !via.contains('\n') && !via.contains('\u{1b}'),
+            "{via:?}"
+        );
+        let mut c = ctx();
+        c.client = String::new();
+        assert_eq!(c.via("get_vm"), "mcp; tool=get_vm; client=unknown");
     }
 }

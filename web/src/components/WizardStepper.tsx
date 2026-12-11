@@ -13,11 +13,13 @@ type Props = {
 /** Horizontal step buttons for multi-step forms (Create VM, Import, etc.). */
 export default function WizardStepper({ steps, current, onStep, trailing }: Props) {
   return (
-    <div className="bg-[var(--zf-canvas)] rounded-xl p-4 border border-[var(--zf-hairline)] flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap gap-2">
+    <div className="wizard-stepper bg-[var(--zf-canvas)] rounded-xl p-4 border border-[var(--zf-hairline)] flex flex-wrap items-center justify-between gap-3">
+      <div className="wizard-steps flex flex-wrap gap-2" role="list">
         {steps.map((label, i) => (
           <button
             key={label}
+            role="listitem"
+            aria-current={i === current ? 'step' : undefined}
             type="button"
             onClick={() => onStep(i)}
             className={`text-xs px-2.5 py-1.5 rounded-lg transition font-medium ${

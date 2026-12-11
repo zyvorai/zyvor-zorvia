@@ -10,7 +10,7 @@ interface SkeletonProps {
  * skeleton treatment used both here and by PageSkeleton's route-level
  * fallback, so a loading state looks the same everywhere. */
 export function Skeleton({ className = '', style }: SkeletonProps) {
-  return <div className={`skeleton ${className}`} style={style} />
+  return <div className={`skeleton ${className}`} style={style} aria-hidden="true" />
 }
 
 export function SkeletonText({ className = '' }: SkeletonProps) {

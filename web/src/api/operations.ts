@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { apiGet, apiPost } from './client'
+import { asList } from '../utils/asList'
 
 const API_BASE = '/api'
 
@@ -35,7 +36,7 @@ export async function listOperations(kind?: string, limit = 50): Promise<Operati
   const q = new URLSearchParams({ limit: String(limit) })
   if (kind) q.set('kind', kind)
   const res = await apiGet<{ operations: Operation[] }>(`${API_BASE}/operations?${q}`)
-  return res.operations
+  return asList<Operation>(res, 'operations')
 }
 
 export async function getOperation(id: string): Promise<Operation> {

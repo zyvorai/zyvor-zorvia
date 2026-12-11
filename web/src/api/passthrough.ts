@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { apiDelete, apiGet, apiPost } from './client'
+import { asList } from '../utils/asList'
 
 export interface PassthroughDevice {
   name: string
@@ -60,7 +61,18 @@ export interface DevicePreflight {
 
 /** Cluster-admin only. */
 export async function getDeviceInventory(): Promise<DeviceInventory> {
-  return apiGet<DeviceInventory>('/api/v1/devices')
+  const raw = await apiGet<Partial<DeviceInventory> | null>('/api/v1/devices')
+  const inv: Partial<DeviceInventory> = raw && !Array.isArray(raw) ? raw : {}
+  const kv = inv.kubevirt
+  return {
+    ...inv,
+    nodes: asList<DeviceNode>(inv.nodes, 'nodes').map((n) => ({ ...n, devices: n.devices ?? {}, builtin: n.builtin ?? {} })),
+    sriov_pools: Array.isArray(inv.sriov_pools) ? inv.sriov_pools : undefined,
+    kubevirt: kv && !Array.isArray(kv)
+      ? { feature_gates: asList<string>(kv.feature_gates, ''), permitted: asList<PermittedDevice>(kv.permitted, 'permitted') }
+      : null,
+    multus_installed: inv.multus_installed ?? false,
+  }
 }
 
 /** Would these devices / SR-IOV networks start? Read-only; VM creation runs the same check. */

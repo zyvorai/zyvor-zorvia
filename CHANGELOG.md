@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Console assistant (off by default, `ZORVIA_ASSISTANT_ENABLED=1` plus `ZORVIA_ASSISTANT_API_KEY`): a slide-over chat that answers questions about your VMs with a server-side tool loop on the MCP tools, using the signed-in user's own permissions. Read-only tools run automatically; anything that changes state shows a plan and runs only after you click Confirm (`/api/v1/assistant/{status,chat,approve}`). See `docs/ASSISTANT.md`.
+- MCP: `tools/list` and `resources/list` are filtered by the caller's role; new read-only tools (`list_events`, `get_vm_metrics`, `list_disks`, `list_vm_interfaces`, `list_templates`, `query_audit`) and a `plan_change` preview tool.
+- MCP: single-use, five-minute, signed approval tokens for destructive tools (`plan_change` issues them). `confirm: true` keeps working unless `ZORVIA_MCP_REQUIRE_APPROVAL=1`.
+- MCP: resources (`zorvia://vms`, `zorvia://cluster/health`, `zorvia://audit/recent`) and prompts (`provision-vm`, `diagnose-vm`, `right-size`).
+- MCP calls carry an `x-zorvia-via` header and an audit note.
+- Console: new Zorvia mark, redesigned sign-in, dashboard, top bar and VM list, a command palette with a theme action, and a phone layout pass.
+
 ### Fixed
 - Disk hotplug and unplug always failed: they called the instance subresource, which KubeVirt refuses for an instance owned by a VM. They now go through the `VirtualMachine`, which needs the new `virtualmachines/addvolume` and `removevolume` RBAC rules (`helm upgrade`, or re-apply the manifest).
 - A webhook's shared secret was lost as soon as the webhook was saved, so deliveries never carried `X-Zorvia-Webhook-Secret`. Webhooks created with a secret before this fix must be created again.

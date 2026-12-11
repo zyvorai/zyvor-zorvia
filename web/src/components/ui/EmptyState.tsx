@@ -14,7 +14,7 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="list-empty">
-      {icon ? <div className="text-[var(--zf-muted)] mb-2 opacity-80">{icon}</div> : null}
+      {icon ? <div className="list-empty-icon" aria-hidden>{icon}</div> : null}
       <h3>{title}</h3>
       {description ? <p>{description}</p> : null}
       {action ? <div className="list-empty-action">{action}</div> : null}

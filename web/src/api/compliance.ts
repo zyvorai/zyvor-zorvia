@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { apiGet, apiPost } from './client'
+import { asList } from '../utils/asList'
 
 /** Mirrors the backend's real per-VM compliance scan
  * (src/api/http_server/web/compliance_handlers.rs), backed by
@@ -30,10 +31,28 @@ export interface ComplianceSummary {
 
 const API_BASE = '/api'
 
+function normalizeSummary(raw: Partial<ComplianceSummary> | null | undefined): ComplianceSummary {
+  const s: Partial<ComplianceSummary> = raw && !Array.isArray(raw) ? raw : {}
+  const checks = asList<ComplianceCheck>(s.checks, 'checks')
+  const categories = Array.isArray(s.categories)
+    ? s.categories
+    : Array.from(new Set(checks.map((c) => c.category).filter(Boolean)))
+  return {
+    score: s.score ?? 0,
+    total: s.total ?? checks.length,
+    passed: s.passed ?? 0,
+    warnings: s.warnings ?? 0,
+    failed: s.failed ?? 0,
+    categories,
+    checks,
+    last_scan: s.last_scan ?? '',
+  }
+}
+
 export async function getComplianceSummary(): Promise<ComplianceSummary> {
-  return apiGet<ComplianceSummary>(`${API_BASE}/system/compliance`)
+  return normalizeSummary(await apiGet<Partial<ComplianceSummary>>(`${API_BASE}/system/compliance`))
 }
 
 export async function rescan(): Promise<ComplianceSummary> {
-  return apiPost<ComplianceSummary>(`${API_BASE}/system/compliance/scan`)
+  return normalizeSummary(await apiPost<Partial<ComplianceSummary>>(`${API_BASE}/system/compliance/scan`))
 }

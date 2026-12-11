@@ -8,7 +8,9 @@
 //! direct REST call. See `crate::mcp` for the protocol and the tool table.
 
 use super::*;
-use crate::mcp::{BoxFuture, DispatchResult, Dispatcher, McpConfig};
+use crate::api::auth::AuthIdentity;
+use crate::mcp::approval::{self, ReplayStore};
+use crate::mcp::{BoxFuture, DispatchResult, Dispatcher, McpConfig, McpContext};
 use axum::body::{Body, Bytes};
 use axum::extract::{Json as AxumJson, Request};
 use axum::response::Response;
@@ -23,14 +25,14 @@ pub struct McpInner(pub Router);
 /// Largest REST response a tool call will read back.
 const MAX_REST_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
-struct RouterDispatcher {
+pub(super) struct RouterDispatcher {
     router: Router,
     /// The caller's credential headers (`x-api-key` and/or `authorization`), forwarded as-is.
     credentials: Vec<(header::HeaderName, header::HeaderValue)>,
 }
 
 impl RouterDispatcher {
-    fn new(router: Router, headers: &HeaderMap) -> Self {
+    pub(super) fn new(router: Router, headers: &HeaderMap) -> Self {
         let credentials = [
             header::HeaderName::from_static("x-api-key"),
             header::AUTHORIZATION,
@@ -51,9 +53,15 @@ impl Dispatcher for RouterDispatcher {
         method: &'static str,
         path: String,
         body: Option<serde_json::Value>,
+        via: String,
     ) -> BoxFuture<'a, DispatchResult> {
         Box::pin(async move {
             let mut builder = Request::builder().method(method).uri(format!("/api{path}"));
+            // Audit marker: which tool and client this replayed call came from. Informational
+            // (a direct REST caller can send the same header), never used for authorization.
+            if let Ok(v) = header::HeaderValue::from_str(&via) {
+                builder = builder.header("x-zorvia-via", v);
+            }
             for (name, value) in &self.credentials {
                 builder = builder.header(name, value);
             }
@@ -93,28 +101,55 @@ impl Dispatcher for RouterDispatcher {
     }
 }
 
+/// Stable string naming the credential, used to bind approval tokens to their caller.
+pub(super) fn caller_id(id: &AuthIdentity) -> String {
+    let who = id
+        .token_id
+        .as_deref()
+        .or(id.user_id.as_deref())
+        .or(id.username.as_deref())
+        .unwrap_or("anonymous");
+    format!("{:?}:{who}", id.kind)
+}
+
 pub async fn mcp_post(
+    State(state): State<SharedState>,
     Extension(inner): Extension<McpInner>,
+    identity: Option<Extension<AuthIdentity>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let enabled = crate::mcp::enabled_from_env();
+    let key = if enabled {
+        let secret = state.read().await.auth.jwt.secret().to_string();
+        approval::derive_key(&secret)
+    } else {
+        [0u8; 32]
+    };
     handle_mcp_post(
-        crate::mcp::enabled_from_env(),
+        enabled,
         &McpConfig::from_env(),
         inner.0,
         &headers,
         &body,
+        identity.as_ref().map(|e| &e.0),
+        key,
+        ReplayStore::global(),
     )
     .await
 }
 
 /// The endpoint's logic with its switches passed in, so tests need not touch process-wide env.
+#[allow(clippy::too_many_arguments)]
 async fn handle_mcp_post(
     enabled: bool,
     cfg: &McpConfig,
     router: Router,
     headers: &HeaderMap,
     body: &[u8],
+    identity: Option<&AuthIdentity>,
+    approval_key: [u8; 32],
+    replay: &ReplayStore,
 ) -> Response {
     if !enabled {
         // Off by default: indistinguishable from a route that does not exist.
@@ -125,7 +160,24 @@ async fn handle_mcp_post(
         Err(_) => return AxumJson(crate::mcp::parse_error()).into_response(),
     };
     let dispatcher = RouterDispatcher::new(router, headers);
-    match crate::mcp::handle_payload(&payload, &dispatcher, cfg).await {
+    let ctx = McpContext {
+        caller: identity.map(caller_id).unwrap_or_else(|| "unknown".into()),
+        permissions: identity.map(|i| i.permissions.clone()),
+        // MCP over plain HTTP has no session to carry `clientInfo`, so the client is whatever
+        // it calls itself in User-Agent.
+        client: headers
+            .get(header::USER_AGENT)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_string(),
+        approval_key,
+        replay,
+        now: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+    };
+    match crate::mcp::handle_payload(&payload, &dispatcher, cfg, &ctx).await {
         Some(reply) => AxumJson(reply).into_response(),
         // Only notifications/responses were sent: acknowledge without a body.
         None => StatusCode::ACCEPTED.into_response(),
@@ -159,6 +211,7 @@ mod tests {
                         "origin": h("origin"),
                         "x-forwarded-for": h("x-forwarded-for"),
                         "content-type": h("content-type"),
+                        "x-zorvia-via": h("x-zorvia-via"),
                     }))
                 }),
             )
@@ -212,7 +265,17 @@ mod tests {
     }
 
     async fn post_mcp(enabled: bool, headers: &HeaderMap, body: &[u8]) -> (StatusCode, Value) {
-        let resp = handle_mcp_post(enabled, &McpConfig::default(), stub(), headers, body).await;
+        let resp = handle_mcp_post(
+            enabled,
+            &McpConfig::default(),
+            stub(),
+            headers,
+            body,
+            None,
+            approval::derive_key("handler-test-secret-handler-test-0123"),
+            ReplayStore::global(),
+        )
+        .await;
         let status = resp.status();
         let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20)
             .await
@@ -260,6 +323,43 @@ mod tests {
             echoed["content-type"].is_null(),
             "bodyless POST must not claim a body"
         );
+    }
+
+    #[tokio::test]
+    async fn replay_marks_the_call_as_coming_from_mcp() {
+        let mut headers = creds(&[("x-api-key", "k"), ("user-agent", "claude-code/9")]);
+        // a client-supplied marker on the MCP request itself is not forwarded
+        headers.insert("x-zorvia-via", "forged".parse().unwrap());
+        let body = rpc(
+            "tools/call",
+            json!({"name":"start_vm","arguments":{"name":"web-1"}}),
+        );
+        let (_, v) = post_mcp(true, &headers, &body).await;
+        let echoed: Value = serde_json::from_str(&tool_text(&v)).unwrap();
+        assert_eq!(
+            echoed["x-zorvia-via"],
+            "mcp; tool=start_vm; client=claude-code/9"
+        );
+    }
+
+    #[test]
+    fn audit_message_carries_only_genuine_looking_mcp_markers() {
+        let mut h = HeaderMap::new();
+        assert_eq!(with_via_marker(Some("m".into()), &h), Some("m".into()));
+        h.insert(
+            "x-zorvia-via",
+            "mcp; tool=delete_vm; client=c".parse().unwrap(),
+        );
+        assert_eq!(
+            with_via_marker(Some("deleted".into()), &h).unwrap(),
+            "deleted [via mcp; tool=delete_vm; client=c]"
+        );
+        assert_eq!(
+            with_via_marker(None, &h).unwrap(),
+            "[via mcp; tool=delete_vm; client=c]"
+        );
+        h.insert("x-zorvia-via", "something else".parse().unwrap());
+        assert_eq!(with_via_marker(None, &h), None);
     }
 
     #[tokio::test]

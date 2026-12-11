@@ -148,6 +148,10 @@ pub mod web {
     mod mcp_handlers;
     use mcp_handlers::{mcp_get, mcp_post, McpInner};
 
+    #[path = "assistant_handlers.rs"]
+    mod assistant_handlers;
+    use assistant_handlers::{assistant_approve, assistant_chat, assistant_status};
+
     #[path = "audit_handlers.rs"]
     mod audit_handlers;
     use audit_handlers::*;
@@ -2030,8 +2034,20 @@ pub mod web {
         let mcp_inner = McpInner(Router::new().nest("/api", api_core.clone()).layer(
             middleware::from_fn_with_state(state.clone(), auth_middleware),
         ));
+        // The in-console assistant replays its tool calls through the same inner router.
+        let assistant_routes: Router = Router::new()
+            .route("/v1/assistant/status", get(assistant_status))
+            .route("/v1/assistant/chat", post(assistant_chat))
+            .route("/v1/assistant/approve", post(assistant_approve))
+            .with_state(state.clone())
+            .layer(axum::Extension(mcp_inner.clone()))
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::REQUEST_TIMEOUT,
+                std::time::Duration::from_secs(130),
+            ));
         let mcp_routes: Router = Router::new()
             .route("/mcp", post(mcp_post).get(mcp_get))
+            .with_state(state.clone())
             .layer(axum::Extension(mcp_inner))
             .layer(TimeoutLayer::with_status_code(
                 StatusCode::REQUEST_TIMEOUT,
@@ -2046,7 +2062,10 @@ pub mod web {
             .route("/images/upload-config", get(get_upload_config_handler))
             .route("/images/validate", post(validate_image_handler))
             .with_state(state.clone());
-        let api = api_core.merge(mcp_routes).merge(upload_routes);
+        let api = api_core
+            .merge(mcp_routes)
+            .merge(assistant_routes)
+            .merge(upload_routes);
 
         Router::new()
             .route(
@@ -4122,6 +4141,27 @@ pub mod web {
         "unknown".to_string()
     }
 
+    /// Appends the `x-zorvia-via` marker that MCP replays send (`mcp; tool=..; client=..`) to an
+    /// audit message. Informational only: any REST caller may send the header, so it labels
+    /// provenance but proves nothing. Only handlers that audit through `record_audit` carry it.
+    fn with_via_marker(message: Option<String>, headers: &HeaderMap) -> Option<String> {
+        let via = headers
+            .get("x-zorvia-via")
+            .and_then(|v| v.to_str().ok())
+            .map(|v| {
+                v.chars()
+                    .filter(|c| c.is_ascii_graphic() || *c == ' ')
+                    .take(200)
+                    .collect::<String>()
+            })
+            .filter(|v| v.starts_with("mcp;"));
+        match (message, via) {
+            (m, None) => m,
+            (Some(m), Some(v)) => Some(format!("{m} [via {v}]")),
+            (None, Some(v)) => Some(format!("[via {v}]")),
+        }
+    }
+
     /// Records one audit entry. `crate::audit_trail::AuditTrail` had real
     /// query/stats logic with zero callers anywhere in the codebase until
     /// this -- every mutating VM handler wired here closes that gap for
@@ -4140,6 +4180,7 @@ pub mod web {
         let user = audit_username(headers, &s.auth);
         let namespace = s.namespace.clone();
         drop(s);
+        let message = with_via_marker(message, headers);
         record_audit_as(
             state,
             user,
