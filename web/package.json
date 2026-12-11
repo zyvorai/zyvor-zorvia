@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dev:mock": "node dev/mock-api.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
