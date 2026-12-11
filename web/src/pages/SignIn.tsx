@@ -15,7 +15,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { formatUserError } from '../utils/apiError'
 import { safeReturnTo } from '../utils/returnTo'
-import { ZyvorLockup } from '../components/ZyvorMark'
+import { ZorviaLockup } from '../components/ZyvorMark'
 import {
   PremiumLoginShell,
   LoginError,
@@ -113,7 +113,7 @@ function PasswordHelp({ instance, open }: { instance: FabricInstanceInfo | null;
   }
 
   return (
-    <details className="login-help" open={open} style={{ marginTop: 14, fontSize: 13, color: '#6e6e73' }}>
+    <details className="login-help" open={open} style={{ marginTop: 14, fontSize: 13 }}>
       <summary style={{ cursor: 'pointer', fontWeight: 500 }}>Where do I find the password?</summary>
       {instance?.kubernetes === false ? (
         <p style={{ margin: '8px 0 0' }}>
@@ -131,14 +131,14 @@ function PasswordHelp({ instance, open }: { instance: FabricInstanceInfo | null;
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
             <code
               className="font-mono"
-              style={{ flex: 1, padding: '8px 10px', borderRadius: 8, background: '#f2f2f4', userSelect: 'all', overflowWrap: 'anywhere', fontSize: 12 }}
+              style={{ flex: 1, padding: '8px 10px', borderRadius: 8, userSelect: 'all', overflowWrap: 'anywhere', fontSize: 12 }}
             >
               {command}
             </code>
             <button
               type="button"
               onClick={copy}
-              style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid #d2d2d7', background: '#fff', cursor: 'pointer', fontSize: 12 }}
+              style={{ padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12 }}
             >
               {copied ? 'Copied' : 'Copy'}
             </button>
@@ -188,23 +188,16 @@ export default function SignIn() {
 
   const pills = useMemo(() => {
     const base = [
-      { label: 'Zyvor', tone: 'orange' as const },
       { label: 'KubeVirt', tone: 'emerald' as const },
       { label: 'Kubernetes', tone: 'violet' as const },
-      { label: 'CLI + Web', tone: 'sky' as const },
+      { label: 'CLI, TUI and web', tone: 'sky' as const },
+      { label: 'MCP for agents', tone: 'orange' as const },
     ]
-    if (instance?.kubernetes) {
-      return [{ label: 'NodePort', tone: 'sky' as const }, ...base]
-    }
-    return [{ label: 'Bare metal', tone: 'amber' as const }, ...base]
+    return [{ label: instance?.kubernetes ? 'On Kubernetes' : 'Bare metal', tone: 'amber' as const }, ...base]
   }, [instance?.kubernetes])
 
   if (!loading && isAuthenticated) {
     return <Navigate to={returnTo} replace />
-  }
-
-  const scrollToForm = () => {
-    document.getElementById('login-sign-in')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   const handleContinue = (e: FormEvent) => {
@@ -285,21 +278,9 @@ export default function SignIn() {
   ) : null
 
   const storeCta = (
-    <>
-      <a
-        href="#login-sign-in"
-        className="login-cta-primary"
-        onClick={(e) => {
-          e.preventDefault()
-          scrollToForm()
-        }}
-      >
-        Sign in
-      </a>
-      <Link to="/" className="login-cta-secondary">
-        Learn more
-      </Link>
-    </>
+    <Link to="/" className="login-cta-secondary">
+      What is Zorvia?
+    </Link>
   )
 
   const panelSubtitle =
@@ -311,56 +292,28 @@ export default function SignIn() {
       'Sign in to Zorvia'
     )
 
-  const chapterNote = instance
-    ? `${instance.product} · ${instance.deploy_label} · ${instance.hostname}`
-    : 'Zorvia · sign in to continue'
-
   return (
     <PremiumLoginShell
       logo={
-        <a
-          href="https://zyvor.dev"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="login-zyvor-mark"
-          aria-label="zyvor.dev"
-          title="zyvor.dev"
-        >
-          <span className="inline-flex items-center gap-2">
-            <ZyvorLockup
-              markClassName="w-9 h-9"
-              wordmarkClassName="text-[1.35rem] text-[#1d1d1f]"
-            />
-            <span className="text-[1.15rem] font-medium text-[#6e6e73] tracking-[-0.02em] leading-none">
-              Zorvia
-            </span>
-          </span>
+        <a href="https://zyvor.dev" target="_blank" rel="noopener noreferrer" className="login-brand" aria-label="Zorvia by Zyvor">
+          <ZorviaLockup markClassName="w-9 h-9" wordmarkClassName="text-[1.5rem] text-[#f5f5f7]" />
         </a>
       }
       productName="Zorvia"
-      productWordmark=""
-      heroTitle="Craft VMs. One console."
-      heroSubheadline="KubeVirt VMs for private cloud — manage the fleet from one control plane."
-      accent="orange"
+      heroTitle="Run VMs like a platform."
+      heroSubheadline="Create, operate and govern KubeVirt virtual machines from one control plane: console, CLI and AI agents on a single API."
       pills={pills}
       instanceMeta={instanceMeta}
       heroCta={storeCta}
-      chapterNote={chapterNote}
       panelSubtitle={panelSubtitle}
       footer={
-        <p className="login-hint" style={{ marginTop: 0, marginBottom: '1.25rem' }}>
+        <p className="login-hint">
           © 2026 Zyvor ·{' '}
-          <a
-            href="https://zyvor.dev"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="login-zyvor-link"
-          >
+          <a href="https://zyvor.dev" target="_blank" rel="noopener noreferrer" className="login-zyvor-link">
             zyvor.dev
           </a>
         </p>
       }
-      showSignInChapter
     >
       {step === 'identify' ? (
         <form
@@ -445,7 +398,7 @@ export default function SignIn() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 transition-colors"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
