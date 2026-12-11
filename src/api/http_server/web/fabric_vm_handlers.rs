@@ -692,6 +692,7 @@ pub async fn fabric_create_vm(
 
 pub async fn fabric_add_port_forward(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path(name): Path<String>,
     AxumJson(body): AxumJson<FabricPortForward>,
 ) -> impl IntoResponse {
@@ -704,7 +705,7 @@ pub async fn fabric_add_port_forward(
     } else {
         None
     };
-    match client
+    let added = client
         .add_port_forward(
             &namespace,
             &name,
@@ -712,8 +713,21 @@ pub async fn fabric_add_port_forward(
             &body.protocol,
             preferred,
         )
-        .await
-    {
+        .await;
+    record_audit(
+        &state,
+        &headers,
+        crate::audit_trail::AuditAction::ConfigChange,
+        "vm",
+        &name,
+        added.is_ok(),
+        Some(match &added {
+            Ok(_) => format!("expose guest port {}/{}", body.guest_port, body.protocol),
+            Err(e) => sanitize_error(e),
+        }),
+    )
+    .await;
+    match added {
         Ok(_) => match client.get_vm(&namespace, &name).await {
             Ok(vm) => {
                 let ip = client.get_vm_ip(&namespace, &name).await.unwrap_or(None);
@@ -750,16 +764,30 @@ pub async fn fabric_add_port_forward(
 
 pub async fn fabric_remove_port_forward(
     State(state): State<SharedState>,
+    headers: HeaderMap,
     Path((name, host_port)): Path<(String, i32)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
     let namespace = s.namespace.clone();
     let client = s.client();
     drop(s);
-    match client
+    let removed = client
         .remove_port_forward(&namespace, &name, host_port)
-        .await
-    {
+        .await;
+    record_audit(
+        &state,
+        &headers,
+        crate::audit_trail::AuditAction::ConfigChange,
+        "vm",
+        &name,
+        removed.is_ok(),
+        Some(match &removed {
+            Ok(()) => format!("remove forward on host port {host_port}"),
+            Err(e) => sanitize_error(e),
+        }),
+    )
+    .await;
+    match removed {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => {
             let (st, j) = if e.to_string().starts_with("No port-forward found") {

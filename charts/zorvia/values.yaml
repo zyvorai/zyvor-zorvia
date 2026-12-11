@@ -89,6 +89,12 @@ tls:
   # In-pod self-signed cert via init container (lab). Disable when using Ingress TLS.
   inPod: true
   initImage: alpine/openssl:3.5.9
+  # Name of a kubernetes.io/tls Secret (keys tls.crt and tls.key) to serve instead of a certificate made at
+  # every pod start. Set it and the certificate, and so the browser's trust exception, survives restarts:
+  #   openssl req -x509 -nodes -days 3650 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+  #     -keyout tls.key -out tls.crt -subj "/CN=zorvia" -addext "subjectAltName=DNS:<host>,IP:<ip>"
+  #   kubectl -n zorvia-system create secret tls zorvia-tls-stable --cert=tls.crt --key=tls.key
+  existingSecret: ""
 
 devices:
   # Let cluster admins permit/remove passthrough devices in the KubeVirt CR from Zorvia

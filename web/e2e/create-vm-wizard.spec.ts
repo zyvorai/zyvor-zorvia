@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 test('Next into Review does not create the VM; Create submits exactly once', async ({ page }) => {
   let vmPosts = 0
   await page.addInitScript(() => localStorage.setItem('zorvia_token', 'test'))
-  await page.route('**/api/**', async (route) => {
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (req.method() === 'POST' && path === '/api/vms') {

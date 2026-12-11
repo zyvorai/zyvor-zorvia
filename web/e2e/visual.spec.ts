@@ -17,7 +17,7 @@ const VMS = [
 
 async function stubApi(page: Page) {
   await page.addInitScript(() => localStorage.setItem('zorvia_token', 'test'))
-  await page.route('**/api/**', async (route) => {
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
     const path = new URL(route.request().url()).pathname
     const json = (body: unknown) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })

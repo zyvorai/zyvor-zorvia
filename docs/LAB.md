@@ -37,6 +37,20 @@ helm upgrade --install zorvia charts/zorvia -n zorvia-system --create-namespace 
   --set auth.existingSecret=zorvia-auth
 ```
 
+**A certificate that survives restarts.** By default the pod makes a new self-signed certificate every time it starts, so the browser shows the
+"Privacy error" page again after each restart (and API clients that pinned the old one fail). To keep one, create a TLS Secret once and point the
+chart at it:
+
+```bash
+openssl req -x509 -nodes -days 3650 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+  -keyout tls.key -out tls.crt -subj "/CN=zorvia" -addext "subjectAltName=DNS:<host>,IP:<ip>"
+kubectl -n zorvia-system create secret tls zorvia-tls-stable --cert=tls.crt --key=tls.key
+helm upgrade --install zorvia charts/zorvia -n zorvia-system -f charts/zorvia/values-lab.yaml \
+  --set auth.existingSecret=zorvia-auth --set tls.existingSecret=zorvia-tls-stable
+```
+
+Accept the warning once; it stays accepted until the certificate expires. A certificate from your own CA, or an Ingress with cert-manager, removes the warning entirely.
+
 ## Smoke
 
 ```bash

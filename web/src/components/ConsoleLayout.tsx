@@ -219,10 +219,10 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
                 key={entry.label}
                 className="console-navgroup"
                 onMouseEnter={() => {
-                  if (window.matchMedia('(min-width: 1024px)').matches) scheduleOpen(entry.label)
+                  if (window.matchMedia('(min-width: 1180px)').matches) scheduleOpen(entry.label)
                 }}
                 onMouseLeave={() => {
-                  if (window.matchMedia('(min-width: 1024px)').matches) scheduleClose()
+                  if (window.matchMedia('(min-width: 1180px)').matches) scheduleClose()
                 }}
               >
                 <button
