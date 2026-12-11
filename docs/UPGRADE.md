@@ -112,7 +112,7 @@ Only what the repository already commits to is stated here. Anything beyond that
 - **Not committed to anywhere in the repository**, so not promised here: API deprecation periods, a stability guarantee for `/api/v1` routes, notice before
   removing a config or environment variable, CLI flag stability, chart `values.yaml` compatibility, or a supported downgrade path between releases.
 
-## Unreleased (after v0.8.1)
+## v0.8.1 -> v0.9.0
 
 ### Required ops
 - **New RBAC: `virtualmachines/addvolume` and `virtualmachines/removevolume`** (`subresources.kubevirt.io`), used by disk hotplug. `helm upgrade`, or re-apply `deploy/k8s.yaml`.

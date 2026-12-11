@@ -3,10 +3,11 @@
 ## Supported Versions
 
 We release patches for security vulnerabilities for the following versions
-(the current release is **0.8.1**):
+(the current release is **0.9.0**):
 
 | Version | Supported                         |
 | ------- | --------------------------------- |
+| 0.9.x   | :white_check_mark:                |
 | 0.8.x   | :white_check_mark:                |
 | 0.7.x   | :warning: security fixes only     |
 | 0.6.x and older | :x:                       |

@@ -9,7 +9,7 @@ Levels used by Zorvia (also exposed at `GET /api/v1/features` when the API is ru
 | **Experimental** | Behind `ZORVIA_EXPERIMENTAL=1` (most also need their own per-feature switch, listed in the row); no production promise |
 | **Model only** | Internal types / demos — not marketed as working |
 
-## Current matrix (0.8.1)
+## Current matrix (0.9.0)
 
 | ID | Feature | Level | Notes |
 |----|---------|-------|-------|
