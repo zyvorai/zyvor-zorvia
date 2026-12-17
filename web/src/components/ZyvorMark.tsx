@@ -1,11 +1,11 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-import { useId } from 'react'
+// Sources of truth are in brand/ (regenerate with brand/generate.py). These inline copies follow the page ink
+// through currentColor so they work in light and dark. The orange is the single brand accent.
+const ORANGE = '#f97316'
 
-const Z_PATH = 'M150 168H340L172 344H362'
-
-/** The Zorvia mark: a Z drawn as one stroke with a translucent copy behind it (brand/README.md). */
+/** The in-app z: three strokes, the diagonal in the accent. No background tile. */
 export default function ProductMark({
   className = 'w-6 h-6',
   title,
@@ -13,7 +13,6 @@ export default function ProductMark({
   className?: string
   title?: string
 }) {
-  const id = useId().replace(/:/g, '')
   return (
     <svg
       viewBox="0 0 512 512"
@@ -22,37 +21,51 @@ export default function ProductMark({
       aria-label={title}
       aria-hidden={title ? undefined : true}
       focusable="false"
+      fill="none"
+      strokeWidth="46"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ color: 'var(--zf-ink, #1d1d1f)' }}
     >
       {title ? <title>{title}</title> : null}
-      <defs>
-        <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6a5cff" />
-          <stop offset="0.55" stopColor="#2f7bff" />
-          <stop offset="1" stopColor="#00c2ff" />
-        </linearGradient>
-        <linearGradient id={`${id}h`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
-          <stop offset="0.5" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <rect width="512" height="512" rx="116" fill={`url(#${id}g)`} />
-      <rect width="512" height="512" rx="116" fill={`url(#${id}h)`} />
-      <path
-        d={Z_PATH}
-        transform="translate(22 22)"
-        fill="none"
-        stroke="#fff"
-        strokeOpacity="0.38"
-        strokeWidth="44"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d={Z_PATH} fill="none" stroke="#fff" strokeWidth="44" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M130 150H382" stroke="currentColor" />
+      <path d="M382 150L130 362" stroke={ORANGE} />
+      <path d="M130 362H382" stroke="currentColor" />
     </svg>
   )
 }
 
-/** Mark followed by the "Zorvia" wordmark. */
+/** The Zorvia wordmark. Height follows the font size of the parent (1.05em); colour follows `color`. */
+export function Wordmark({ className = '', title = 'Zorvia' }: { className?: string; title?: string }) {
+  return (
+    <svg
+      viewBox="-3 -9 358 98"
+      className={className}
+      style={{ height: '1.05em', width: 'auto', color: 'var(--zf-ink, #1d1d1f)' }}
+      role="img"
+      aria-label={title}
+      focusable="false"
+      fill="none"
+      strokeWidth="14"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <title>{title}</title>
+      <g stroke="currentColor">
+        <path d="M8 24H58L8 76H58" />
+        <circle cx="100" cy="50" r="28" />
+        <path d="M146 24V76M146 48Q146 24 176 26" />
+        <path d="M262 24V76" />
+        <circle cx="318" cy="50" r="28" />
+        <path d="M346 24V76" />
+      </g>
+      <path stroke={ORANGE} d="M198 24L224 76L250 24" />
+      <circle cx="262" cy="2" r="7" fill={ORANGE} stroke="none" />
+    </svg>
+  )
+}
+
+/** The wordmark is the lockup. With showWordmark={false} only the small z is drawn. */
 export function ZorviaLockup({
   className = '',
   markClassName = 'w-6 h-6',
@@ -65,15 +78,8 @@ export function ZorviaLockup({
   showWordmark?: boolean
 }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 ${className}`.trim()}>
-      <ProductMark className={markClassName} />
-      {showWordmark ? (
-        <span
-          className={`font-semibold tracking-[-0.03em] text-[1.1em] leading-none text-[var(--zf-ink,#1d1d1f)] ${wordmarkClassName}`.trim()}
-        >
-          Zorvia
-        </span>
-      ) : null}
+    <span className={`inline-flex items-center ${className}`.trim()}>
+      {showWordmark ? <Wordmark className={wordmarkClassName} /> : <ProductMark className={markClassName} />}
     </span>
   )
 }

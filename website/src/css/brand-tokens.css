@@ -1,0 +1,72 @@
+/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+ * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+ *
+ * Zorvia design tokens: the single source for the console and the website.
+ * Edit this file, then run `python3 brand/generate.py`, which copies it to
+ *   web/src/styles/brand-tokens.css  and  website/src/css/brand-tokens.css.
+ * See docs/DESIGN_SYSTEM.md. Orange is a brand accent (logo, highlights, empty states). Interactive controls stay
+ * blue so that colour keeps meaning "you can act here". */
+:root {
+  /* Brand */
+  --zb-brand: #f97316;
+  --zb-brand-soft: #fb923c;
+  --zb-brand-glow: rgba(249, 115, 22, 0.12);
+  --zb-on-brand: #1a0a00; /* text on an orange fill: about 7:1 (white would be 2.8:1) */
+  --zb-ink: #1d1d1f;
+  --zb-snow: #f5f5f7;
+  --zb-tile: #0f0f12;
+  --zb-link: #0066cc;
+  --zb-action: #0071e3;
+
+  /* State colours: the same meaning on every page. green running, blue changing, amber paused or pending,
+     grey stopped or idle, red failed. */
+  --zb-ok: #1f9d55;
+  --zb-info: #2f7bff;
+  --zb-warn: #d98100;
+  --zb-bad: #d93025;
+  --zb-idle: #98989f;
+
+  /* Type */
+  --zb-font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', 'Inter Variable', sans-serif;
+  --zb-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --zb-text-xs: 0.75rem;
+  --zb-text-sm: 0.8125rem;
+  --zb-text-base: 0.9375rem;
+  --zb-text-lg: 1.125rem;
+  --zb-text-xl: 1.5rem;
+  --zb-text-2xl: 2rem;
+  --zb-text-3xl: clamp(2.25rem, 5vw, 3.5rem);
+  --zb-tracking-tight: -0.03em;
+
+  /* Shape and space */
+  --zb-radius-sm: 10px;
+  --zb-radius: 14px;
+  --zb-radius-lg: 22px;
+  --zb-radius-pill: 980px;
+  --zb-space-1: 4px;
+  --zb-space-2: 8px;
+  --zb-space-3: 12px;
+  --zb-space-4: 16px;
+  --zb-space-6: 24px;
+  --zb-space-8: 32px;
+  --zb-space-12: 48px;
+
+  /* Motion. Respect prefers-reduced-motion by zeroing durations (see the block at the end). */
+  --zb-ease: cubic-bezier(0.28, 0.11, 0.32, 1);
+  --zb-dur-fast: 120ms;
+  --zb-dur: 220ms;
+  --zb-dur-slow: 480ms;
+}
+:root[data-theme='dark'],
+[data-theme='dark'] {
+  --zb-brand-glow: rgba(249, 115, 22, 0.16);
+  --zb-link: #2997ff;
+  --zb-ok: #30d158;
+  --zb-info: #64a8ff;
+  --zb-warn: #ff9f0a;
+  --zb-bad: #ff453a;
+  --zb-idle: #6e6e78;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --zb-dur-fast: 0ms; --zb-dur: 0ms; --zb-dur-slow: 0ms; }
+}

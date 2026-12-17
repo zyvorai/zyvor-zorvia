@@ -11,7 +11,8 @@ test.describe('console smoke', () => {
   test('sign-in page loads with brand', async ({ page }) => {
     await page.goto('/sign-in')
     await expect(page.locator('body')).toBeVisible()
-    await expect(page.getByText(/zorvia|zyvor|sign in|continue/i).first()).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Zorvia' }).first()).toBeVisible()
+    await expect(page.getByText(/sign in|continue/i).first()).toBeVisible()
   })
 
   test('public pages stay public when signed out', async ({ page }) => {
