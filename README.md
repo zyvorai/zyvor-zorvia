@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src="brand/zorvia-mark.svg" alt="" width="72" height="72">
-
-# Zorvia
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.svg">
+  <img src="brand/wordmark.svg" alt="Zorvia" height="56">
+</picture>
 
 **The control plane for KubeVirt VMs.** CLI, terminal UI, web console and AI assistants on one API.
 

@@ -74,11 +74,11 @@ const config: Config = {
       respectPrefersColorScheme: false,
     },
     navbar: {
-      title: 'Zorvia',
       logo: {
-        // Decorative: the navbar title beside it already says "Zorvia".
-        alt: '',
-        src: 'img/zorvia-mark.svg',
+        alt: 'Zorvia',
+        src: 'img/wordmark.svg',
+        srcDark: 'img/wordmark-dark.svg',
+        height: 26,
       },
       hideOnScroll: false,
       items: [

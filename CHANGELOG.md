@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Brand: new identity. A hand-drawn monoline wordmark with an orange v and i-dot, a "zo" app icon, a "z" for in-app chrome, and one orange accent on neutral ink replacing the indigo-to-cyan gradient. Console, sign-in, website, README, favicon, apple-touch and desktop icons are updated. See brand/README.md.
+- Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added

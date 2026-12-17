@@ -18,7 +18,7 @@
 
 /* Create wizard: stepper as a rail of numbered pills. */
 .wizard-stepper { border-radius: 18px; }
-.wizard-steps button[aria-current="step"] { background: var(--zs-accent); box-shadow: 0 4px 14px var(--zs-tile-glow); }
+.wizard-steps button[aria-current="step"] { background: var(--zs-accent); color: var(--zb-on-brand); box-shadow: 0 4px 14px var(--zs-tile-glow); }
 
 @media (max-width: 430px) {
   /* No horizontal overflow from the page frame; wide content scrolls in its own box. */

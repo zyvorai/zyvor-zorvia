@@ -12,7 +12,8 @@
   gap: 14px;
 }
 .console-brand { gap: 0.6rem; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.03em; flex-shrink: 0; }
-.console-brand-word { color: var(--zf-ink); font-weight: 650; }
+.console-brand-word { font-size: 1.35rem; margin-left: 0.1rem; }
+.console-brand-mark { display: none; }
 
 .console-search-btn {
   height: 36px;
@@ -39,6 +40,7 @@
  * the wordmark, the search label and the account name drop out (each keeps its accessible name). */
 @media (min-width: 1180px) and (max-width: 1439px) {
   .console-brand-word { display: none; }
+  .console-brand-mark { display: block; }
   .console-search-btn { width: 36px; padding: 0; justify-content: center; }
   .console-search-btn .console-search-label { display: none; }
   .console-search-btn svg { flex: 0 0 auto; width: 16px; height: 16px; }
@@ -51,8 +53,8 @@
 .console-user { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: 0.25rem; padding: 0.2rem 0.65rem 0.2rem 0.2rem; background: var(--zf-well); border: 1px solid var(--zf-hairline); border-radius: 999px; }
 .console-avatar {
   display: grid; place-items: center; width: 1.7rem; height: 1.7rem;
-  font-size: 0.8125rem; font-weight: 650; color: #fff; border-radius: 50%;
-  background: linear-gradient(135deg, #6a5cff, #2f7bff 55%, #00c2ff);
+  font-size: 0.8125rem; font-weight: 650; color: var(--zb-on-brand); border-radius: 50%;
+  background: var(--zb-brand);
 }
 .console-user-name { font-size: 0.8125rem; font-weight: 550; color: var(--zf-ink); }
 @media (max-width: 767px) { .console-user { padding: 0.2rem; } .console-user-name { display: none; } }

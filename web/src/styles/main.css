@@ -1169,6 +1169,9 @@ a.zf-btn-success {
   .console-brand-word {
     display: none;
   }
+  .console-brand-mark {
+    display: block;
+  }
 }
 .console-body {
   display: flex;

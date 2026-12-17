@@ -1,3 +1,4 @@
+@import './brand-tokens.css';
 /**
  * Any CSS included here will be global. The classic template
  * bundles Infima by default. Infima is a CSS framework designed to
@@ -15,17 +16,17 @@
    Shared across the whole Zyvor docs-site family. */
 :root {
   /* Zorvia brand: violet -> blue -> cyan. Light-mode primary is deep enough for 4.5:1 on white. */
-  --ifm-color-primary: #3b49df;
-  --ifm-color-primary-dark: #3542c9;
-  --ifm-color-primary-darker: #313dbd;
-  --ifm-color-primary-darkest: #28329b;
-  --ifm-color-primary-light: #5460e4;
-  --ifm-color-primary-lighter: #6570e7;
-  --ifm-color-primary-lightest: #8a93ee;
+  --ifm-color-primary: #0071e3;
+  --ifm-color-primary-dark: #0066cc;
+  --ifm-color-primary-darker: #005fb8;
+  --ifm-color-primary-darkest: #004f9a;
+  --ifm-color-primary-light: #1a82ea;
+  --ifm-color-primary-lighter: #3392ee;
+  --ifm-color-primary-lightest: #66aaf2;
   --ifm-code-font-size: 95%;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
 
-  --zv-grad: linear-gradient(110deg, #6a5cff 0%, #2f7bff 55%, #00c2ff 100%);
+  --zv-grad: linear-gradient(110deg, #f97316 0%, #fb923c 100%);
   --zv-ink-dark: #0b0d14;
   --zv-raise-dark: #12151f;
 
@@ -39,11 +40,11 @@
 }
 
 [data-theme='dark'] {
-  --ifm-color-primary: #8f9bff;
-  --ifm-color-primary-dark: #7683ff;
-  --ifm-color-primary-darker: #4f5bd5;
-  --ifm-color-primary-darkest: #3f49b0;
-  --ifm-color-primary-light: #a3adff;
+  --ifm-color-primary: #2997ff;
+  --ifm-color-primary-dark: #0a8bff;
+  --ifm-color-primary-darker: #0080ff;
+  --ifm-color-primary-darkest: #006edb;
+  --ifm-color-primary-light: #4aa8ff;
   --ifm-color-primary-lighter: #b4bcff;
   --ifm-color-primary-lightest: #d0d5ff;
   --ifm-background-color: var(--zv-ink-dark);
@@ -211,4 +212,4 @@ article .markdown li {
   color: transparent;
 }
 .hero--primary .button--secondary { background: #fff; border-color: #fff; }
-.navbar__logo img { border-radius: 8px; }
+.navbar__logo img { height: 26px; width: auto; }

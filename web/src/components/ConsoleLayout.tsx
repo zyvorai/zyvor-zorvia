@@ -13,7 +13,7 @@ import CommandPalette from './CommandPalette'
 import Breadcrumb from './Breadcrumb'
 import HelpDialog, { type HelpTab } from './HelpDialog'
 import { useSequenceShortcuts } from '../hooks/useSequenceShortcut'
-import { ZorviaLockup } from './ZyvorMark'
+import ProductMark, { Wordmark } from './ZyvorMark'
 import ThemeToggle from './ThemeToggle'
 import WhatsNew from './WhatsNew'
 import AssistantLauncher from './AssistantPanel'
@@ -187,8 +187,8 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
           {mobileNav ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
         <Link to="/app" className="console-brand" aria-label="Zorvia" onClick={closeMega}>
-          <ZorviaLockup markClassName="w-7 h-7" showWordmark={false} />
-          <span className="console-brand-word">Zorvia</span>
+          <ProductMark className="console-brand-mark w-7 h-7" />
+          <Wordmark className="console-brand-word" />
         </Link>
 
         <nav className={`console-navlinks ${mobileNav ? 'mobile-open' : ''}`} aria-label="Console">

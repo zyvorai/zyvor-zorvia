@@ -30,8 +30,8 @@ export const CHART_FALLBACKS: Record<ChartTokenName, string> = {
   surface: '#ffffff',
 }
 
-/** Brand gradient stops (match --zs-accent). */
-export const CHART_BRAND_STOPS = ['#6a5cff', '#2f7bff', '#00c2ff'] as const
+/** Brand accent stops (orange, from brand/tokens.css). */
+export const CHART_BRAND_STOPS = ['#f97316', '#fb923c', '#fdba74'] as const
 
 /** CSS colour reference for use in SVG/CSS (live: follows theme changes without re-render). */
 export function chartVar(name: ChartTokenName): string {
