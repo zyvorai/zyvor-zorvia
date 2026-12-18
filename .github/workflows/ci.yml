@@ -158,6 +158,15 @@ jobs:
       - run: npm --prefix website ci
       - run: npm --prefix website run build
 
+  deploy-scripts:
+    name: Deploy scripts (TLS init)
+    # Always GitHub-hosted: needs bash, python3 and openssl, which ubuntu-latest guarantees.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Certificate survives restarts (k3s manifest, k8s.yaml, Helm chart)
+        run: bash tests/deploy/tls-init-test.sh
+
   docker:
     name: Docker Build
     needs: [test]

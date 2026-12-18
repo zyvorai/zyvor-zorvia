@@ -225,7 +225,7 @@ spec:
                 if [ "$reuse" = yes ]; then
                   echo "gen-cert: reusing the persisted certificate"
                 else
-                  SAN="DNS:zorvia-api,DNS:zorvia-api.zorvia-system.svc,DNS:localhost,IP:127.0.0.1"
+                  SAN="${SAN_BASE:-DNS:zorvia-api,DNS:zorvia-api.zorvia-system.svc,DNS:localhost,IP:127.0.0.1}"
                   if [ -n "$HOST" ]; then
                     case "$HOST" in
                       *[!0-9.]*) SAN="$SAN,DNS:$HOST" ;;

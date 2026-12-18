@@ -1,27 +1,44 @@
 #!/usr/bin/env bash
-# Runs the gen-cert init-container script from the plain manifests against temp directories and
-# checks that the HTTPS certificate is stable across "pod restarts". Needs bash, python3 (PyYAML), openssl.
+# Runs the gen-cert init-container script from every install path against temp directories and
+# checks that the HTTPS certificate is stable across "pod restarts". Needs bash, python3 and openssl
+# (no PyYAML: the script is cut out of the files as text, which also works for the Helm template).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+MANIFESTS="deploy/k3s-zorvia-web.yaml deploy/k8s.yaml charts/zorvia/templates/deployment.yaml"
 FAIL=0
 ok()  { echo "  ok   $*"; }
 bad() { echo "  FAIL $*"; FAIL=1; }
 
-extract() { # manifest -> script on stdout
+extract() { # file -> the gen-cert init script on stdout (the literal block under its "args: - |")
   python3 - "$1" <<'PY'
-import sys, yaml
-for d in yaml.safe_load_all(open(sys.argv[1])):
-    if d and d.get("kind") == "Deployment":
-        ic = d["spec"]["template"]["spec"]["initContainers"][0]
-        assert ic["name"] == "gen-cert"
-        print(ic["args"][0])
+import sys
+lines = open(sys.argv[1]).read().split("\n")
+i = next(n for n, l in enumerate(lines) if l.strip() == "- name: gen-cert")
+i = next(n for n in range(i, len(lines)) if lines[n].strip() == "args:")
+assert lines[i + 1].strip() == "- |", "gen-cert args is not a literal block"
+indent = len(lines[i + 2]) - len(lines[i + 2].lstrip())
+out = []
+for l in lines[i + 2:]:
+    if l.strip() and len(l) - len(l.lstrip()) < indent:
+        break
+    out.append(l[indent:] if l.strip() else "")
+print("\n".join(out).rstrip("\n"))
 PY
 }
 
 fp() { openssl x509 -in "$1" -noout -fingerprint -sha256; }
 
-for manifest in deploy/k3s-zorvia-web.yaml deploy/k8s.yaml; do
+echo "== the script is identical in every install path"
+first=""
+for m in $MANIFESTS; do
+  s="$(extract "$ROOT/$m")"
+  if [ -z "$first" ]; then first="$s"; ref="$m"
+  elif [ "$s" = "$first" ]; then ok "$m matches $ref"
+  else bad "$m differs from $ref"; fi
+done
+
+for manifest in $MANIFESTS; do
   echo "== $manifest"
   T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
   extract "$ROOT/$manifest" > "$T/init.sh"
@@ -50,6 +67,11 @@ for manifest in deploy/k3s-zorvia-web.yaml deploy/k8s.yaml; do
   fold="$(fp "$T/data/tls/tls.crt")"
   out="$(run "")"; fnew="$(fp "$T/out/tls.crt")"
   [ "$fold" != "$fnew" ] && ok "certificate expiring within 30 days is replaced" || bad "near-expiry certificate was reused"
+
+  rm -f "$T/data/tls/"*
+  out="$(SAN_BASE="DNS:my-release,DNS:localhost" TLS_DATA_DIR="$T/data" TLS_OUT_DIR="$T/out" TLS_IN_DIR="$T/in" EXPOSE_HOST="" sh "$T/init.sh" 2>&1)"
+  openssl x509 -in "$T/out/tls.crt" -noout -ext subjectAltName | grep -q "my-release" \
+    && ok "SAN_BASE from the environment sets the names (how the chart passes its service name)" || bad "SAN_BASE ignored"
 
   before="$(fp "$T/data/tls/tls.crt")"
   openssl req -x509 -nodes -days 30 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
