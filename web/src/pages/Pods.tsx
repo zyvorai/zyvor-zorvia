@@ -354,7 +354,7 @@ export default function Pods() {
       <PageHeader
         eyebrow="Ops"
         title="Pods"
-        description="Every pod in the cluster. Stream colorized logs, open a shell, inspect events and YAML — Terminal.app style."
+        description="Every pod in the cluster. Stream colorized logs, open a shell, inspect events and YAML."
         onRefresh={() => void load()}
         refreshing={refreshing}
       />

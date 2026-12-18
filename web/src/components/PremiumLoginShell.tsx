@@ -207,7 +207,7 @@ export function LoginSubmit({
 export function LoginRemember({
   checked,
   onChange,
-  label = 'Remember me on this device',
+  label = 'Remember my username on this device',
   hint,
 }: {
   checked: boolean

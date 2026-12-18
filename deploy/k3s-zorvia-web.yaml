@@ -99,6 +99,20 @@ roleRef:
   name: zorvia
   apiGroup: rbac.authorization.k8s.io
 ---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: zorvia-auth-data
+  namespace: zorvia-system
+  labels:
+    app.kubernetes.io/name: zorvia
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -121,8 +135,7 @@ spec:
     spec:
       serviceAccountName: zorvia
       # See deploy/k8s.yaml -- same non-root uid needs write access to
-      # /data (auth-data volume) regardless of whether it's an emptyDir or
-      # a PVC.
+      # /data (auth-data volume, a PVC).
       securityContext:
         fsGroup: 10001
       initContainers:
@@ -266,8 +279,11 @@ spec:
       volumes:
         - name: tls-certs
           emptyDir: {}
+        # Persistent: holds the auth, audit and ops databases (users, sessions, API tokens, audit
+        # trail). An emptyDir here wiped them on every pod restart and every redeploy.
         - name: auth-data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: zorvia-auth-data
 ---
 # Auth Secret is NOT committed. Create it before apply:
 #   ./scripts/create-auth-secret.sh
