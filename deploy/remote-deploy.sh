@@ -360,7 +360,14 @@ step "Step 1/${TOTAL_STEPS}: Syncing repository to ${HOST}"
 # The web console is built here, on the machine running the script. Stop rather than
 # deploy a server without it.
 if [ -f "$REPO_DIR/web/package.json" ]; then
-    if [ ! -f "$REPO_DIR/web/dist/index.html" ]; then
+    # Rebuild when dist is missing or older than the sources: web/dist is gitignored, so a leftover
+    # copy from an earlier checkout would otherwise ship a stale console with a fresh binary.
+    WEB_STALE=
+    if [ -f "$REPO_DIR/web/dist/index.html" ]; then
+        WEB_STALE="$(find "$REPO_DIR/web/src" "$REPO_DIR/web/index.html" "$REPO_DIR/web/package.json" "$REPO_DIR/web/package-lock.json" \
+            -newer "$REPO_DIR/web/dist/index.html" -print -quit 2>/dev/null)"
+    fi
+    if [ ! -f "$REPO_DIR/web/dist/index.html" ] || [ -n "$WEB_STALE" ]; then
         command -v npm >/dev/null 2>&1 \
             || error "npm not found: install Node.js 24 on this machine to build the web console, or deploy the published image with --image"
         echo "  Building web UI (npm ci --legacy-peer-deps && npm run build)…"
@@ -368,7 +375,7 @@ if [ -f "$REPO_DIR/web/package.json" ]; then
         (cd "$REPO_DIR/web" && npm ci --legacy-peer-deps >/dev/null) || error "web npm ci failed"
         (cd "$REPO_DIR/web" && npm run build) || error "web build failed"
     else
-        echo "  web/dist present — skipping local npm build"
+        echo "  web/dist is up to date — skipping local npm build"
     fi
 fi
 
@@ -420,6 +427,12 @@ _ssh "command -v docker >/dev/null 2>&1 || command -v podman >/dev/null 2>&1" \
 _ssh "
     set -eo pipefail
     source \$HOME/.cargo/env 2>/dev/null || true
+    # A broken rustup shim (dangling ~/.cargo/bin/cargo) must not block the build: fall back to the
+    # toolchain's own cargo when the shim does not run.
+    if ! cargo --version >/dev/null 2>&1; then
+        TC_BIN=\$(ls -d \$HOME/.rustup/toolchains/stable-*/bin 2>/dev/null | head -1)
+        if [ -n \"\$TC_BIN\" ]; then export PATH=\"\$TC_BIN:\$PATH\"; fi
+    fi
     cd $REMOTE_DIR
     cargo build --release 2>&1 | tail -5
     strip target/release/zorvia 2>/dev/null || true

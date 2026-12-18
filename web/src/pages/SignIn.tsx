@@ -417,7 +417,7 @@ export default function SignIn() {
               setRememberMe(checked)
               if (!checked) localStorage.removeItem(SAVE_KEY)
             }}
-            label="Remember me on this device"
+            label="Remember my username on this device"
           />
           <LoginSubmit loading={submitting} disabled={!password}>
             {submitting ? (

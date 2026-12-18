@@ -579,7 +579,7 @@ export default function CreateVM() {
                         aria-label="Cloud-init hostname"
                         value={ciHostname}
                         onChange={(e) => setCiHostname(e.target.value)}
-                        placeholder={name || 'hostname'}
+                        placeholder={VM_NAME_REGEX.test(name) ? name : 'hostname'}
                         className="w-full px-3 py-2 border border-[var(--zf-hairline)] rounded-lg text-sm"
                       />
                     </div>
