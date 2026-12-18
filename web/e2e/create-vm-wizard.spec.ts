@@ -74,3 +74,45 @@ test('failed Next brings the validation error into view and announces it', async
   await expect(alert).toBeInViewport()
   await expect(alert).toBeFocused()
 })
+
+// Regression: Expose SSH/VNC used to fail silently. The server creates the VM, then exposes the
+// ports, and a failed expose still answered 201, so the console said "created" while the port was
+// never opened. The failure must reach the user.
+test('a failed port expose is shown instead of a plain success', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('zorvia_token', 'test'))
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (req.method() === 'POST' && path === '/api/vms') {
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          name: 'wizard-vm',
+          state: 'starting',
+          port_forward_errors: [
+            { guest_port: 22, protocol: 'tcp', code: 'RBAC_FORBIDDEN', message: 'Zorvia is not allowed to create Services.' },
+          ],
+        }),
+      })
+    }
+    if (path.includes('auth/me')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '1', role: 'admin', username: 'admin' }) })
+    }
+    const isList = /\/(vms|images|templates|nodes|networks|devices|zones|snapshots|backups|catalog|pods|alerts)\/?$/.test(path)
+    return route.fulfill({ status: 200, contentType: 'application/json', body: isList ? '[]' : '{}' })
+  })
+
+  await page.goto('/app/create')
+  await page.locator('#vm-name').fill('wizard-vm')
+  await page.locator('#vm-image').fill('quay.io/kubevirt/cirros-container-disk-demo')
+  await page.getByRole('button', { name: /^next$/i }).click()
+  await page.locator('#vm-memory').fill('1024')
+  await page.locator('#vm-disk').fill('2')
+  await page.getByRole('button', { name: /^next$/i }).click()
+  await page.getByRole('button', { name: /create virtual machine/i }).click()
+
+  await expect(page.getByText(/could not be exposed/i)).toBeVisible()
+  await expect(page.getByText(/SSH \(22\): Zorvia is not allowed to create Services/)).toBeVisible()
+  await expect(page.getByText("VM 'wizard-vm' created", { exact: true })).toHaveCount(0)
+})
