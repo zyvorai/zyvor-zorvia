@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { assistantApprove, assistantChat, getAssistantStatus } from '../assistant'
+import { assistantApprove, assistantChat, getAssistantStatus, resetAssistantStatusCache } from '../assistant'
 
 const storage = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
@@ -23,6 +23,7 @@ const okJson = (data: unknown, status = 200) =>
 
 beforeEach(() => {
   storage.clear()
+  resetAssistantStatusCache()
   fetchMock.mockReset()
   storage.set('zorvia_token', 'jwt-1')
 })
@@ -39,10 +40,34 @@ describe('assistant API', () => {
   it('treats 404 (off), errors and enabled:false as unavailable', async () => {
     fetchMock.mockResolvedValueOnce(okJson({ error: 'NOT_FOUND' }, 404))
     expect(await getAssistantStatus()).toBeNull()
+    resetAssistantStatusCache()
     fetchMock.mockRejectedValueOnce(new Error('network'))
     expect(await getAssistantStatus()).toBeNull()
+    resetAssistantStatusCache()
     fetchMock.mockResolvedValueOnce(okJson({ enabled: false, model: 'm' }))
     expect(await getAssistantStatus()).toBeNull()
+  })
+
+  it('asks the server only once per session, even when off or concurrent', async () => {
+    fetchMock.mockResolvedValue(okJson({ error: 'NOT_FOUND' }, 404))
+    const [a, b] = await Promise.all([getAssistantStatus(), getAssistantStatus()])
+    expect(a).toBeNull()
+    expect(b).toBeNull()
+    expect(await getAssistantStatus()).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('caches the enabled result and asks again after the token changes', async () => {
+    fetchMock.mockImplementation(async () => okJson({ enabled: true, model: 'm' }))
+    await getAssistantStatus()
+    await getAssistantStatus()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    storage.set('zorvia_token', 'jwt-2')
+    expect(await getAssistantStatus()).toEqual({ enabled: true, model: 'm' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    storage.delete('zorvia_token')
+    await getAssistantStatus()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it('posts the chat history as JSON', async () => {

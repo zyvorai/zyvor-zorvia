@@ -1,7 +1,7 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-import { ApiError, apiGet, apiPost } from './client'
+import { apiGet, apiPost, getToken } from './client'
 import { API_BASE_URL } from './config'
 
 /** One role/content pair sent to the server. */
@@ -53,18 +53,34 @@ export interface AssistantApproveResponse {
 
 const BASE = `${API_BASE_URL}/v1/assistant`
 
-/**
- * Whether the assistant is available. The server answers 404 when it is off (the default), and any
- * other failure also hides the panel: the assistant is optional and must never break the console.
- */
-export async function getAssistantStatus(): Promise<AssistantStatus | null> {
+let statusCache: { token: string | null; promise: Promise<AssistantStatus | null> } | null = null
+
+/** Forget the cached status so the next call asks the server again. */
+export function resetAssistantStatusCache(): void {
+  statusCache = null
+}
+
+async function fetchAssistantStatus(): Promise<AssistantStatus | null> {
   try {
     const s = await apiGet<AssistantStatus>(`${BASE}/status`)
     return s && s.enabled === true ? s : null
-  } catch (e) {
-    if (e instanceof ApiError || e instanceof Error) return null
-    throw e
+  } catch {
+    // 404 means off (the default); any other failure also hides the panel. Never throw into the UI.
+    return null
   }
+}
+
+/**
+ * Whether the assistant is available. Asked at most once per session: the result (including "off")
+ * is cached, and the cache is dropped when the signed-in token changes (sign-in, sign-out, expiry).
+ * The server answers 404 when the assistant is off; that and every other failure resolve to null.
+ */
+export function getAssistantStatus(): Promise<AssistantStatus | null> {
+  const token = getToken()
+  if (!statusCache || statusCache.token !== token) {
+    statusCache = { token, promise: fetchAssistantStatus() }
+  }
+  return statusCache.promise
 }
 
 export function assistantChat(messages: AssistantMessage[]): Promise<AssistantChatResponse> {
