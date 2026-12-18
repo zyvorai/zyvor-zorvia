@@ -1,22 +1,22 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Zorvia share card (dark)</title>
-<!-- 1200x630 Open Graph / README card. Palette: ink #0b0d14, brand gradient #6a5cff -> #2f7bff -> #00c2ff.
-     Build: ./docs/social/build-social-cards.sh -->
+<!-- 1200x630 Open Graph / README card (dark). Brand: brand/README.md. Tile #0f0f12, snow #f5f5f7, accent #f97316,
+     text on orange #1a0a00. No external fonts. Build: ./docs/social/build-social-cards.sh -->
 <style>
 *{box-sizing:border-box;margin:0}
-html,body{width:1200px;height:630px;overflow:hidden;background:#0b0d14}
-.card{position:relative;width:1200px;height:630px;color:#f5f5f7;font-family:-apple-system,'SF Pro Display','Helvetica Neue',Helvetica,Arial,sans-serif;
- background:radial-gradient(620px 460px at 18% 12%,rgba(106,92,255,.42),transparent 70%),radial-gradient(560px 420px at 92% 88%,rgba(0,194,255,.28),transparent 70%),#0b0d14}
-.brand{position:absolute;left:72px;top:56px;display:flex;align-items:center;gap:16px}
-.mark{width:56px;height:56px}
-.brand b{font-size:30px;font-weight:700;letter-spacing:-.02em}
+html,body{width:1200px;height:630px;overflow:hidden;background:#0f0f12}
+.card{position:relative;width:1200px;height:630px;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,SF Pro Display,SF Pro Text,Helvetica Neue,Helvetica,Arial,sans-serif;
+ background:radial-gradient(640px 440px at 14% 8%,rgba(249,115,22,.16),transparent 70%),#0f0f12}
+.brand{position:absolute;left:72px;top:56px;display:flex;align-items:center}
+.wm{height:56px;width:auto;display:block}
 h1{position:absolute;left:72px;top:176px;font-size:104px;line-height:1.02;font-weight:700;letter-spacing:-.045em}
-h1 span{background:linear-gradient(110deg,#8a7dff,#4f93ff 55%,#19cdff);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 span{color:#f97316}
 p{position:absolute;left:72px;top:416px;width:760px;font-size:28px;line-height:1.4;color:#a1a1aa}
 .pills{position:absolute;left:72px;top:520px;display:flex;gap:10px}
-.pills i{font-style:normal;font-size:15px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#d4d4d8}
+.pills i{font-style:normal;font-size:15px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.22);color:#d4d4d8}
+.pills i:first-child{background:#f97316;border-color:#f97316;color:#1a0a00}
 </style></head><body><div class="card">
-<div class="brand"><svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Zorvia">  <title>Zorvia</title>  <defs>    <linearGradient id="zv-g" x1="0" y1="0" x2="1" y2="1">      <stop offset="0" stop-color="#6a5cff"/>      <stop offset="0.55" stop-color="#2f7bff"/>      <stop offset="1" stop-color="#00c2ff"/>    </linearGradient>    <linearGradient id="zv-h" x1="0" y1="0" x2="0" y2="1">      <stop offset="0" stop-color="#fff" stop-opacity="0.28"/>      <stop offset="0.5" stop-color="#fff" stop-opacity="0"/>    </linearGradient>  </defs>  <rect width="512" height="512" rx="116" fill="url(#zv-g)"/>  <rect width="512" height="512" rx="116" fill="url(#zv-h)"/>  <path d="M150 168H340L172 344H362" transform="translate(22 22)" fill="none" stroke="#fff" stroke-opacity="0.38" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>  <path d="M150 168H340L172 344H362" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Zorvia</b></div>
+<div class="brand"><svg class="wm" xmlns="http://www.w3.org/2000/svg" viewBox="-3 -9 358 98" role="img" aria-label="Zorvia" fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><g stroke="#f5f5f7"><path d="M8 24H58L8 76H58"/><circle cx="100" cy="50" r="28"/><path d="M146 24V76M146 48Q146 24 176 26"/><path d="M262 24V76"/><circle cx="318" cy="50" r="28"/><path d="M346 24V76"/></g><path stroke="#f97316" d="M198 24L224 76L250 24"/><circle cx="262" cy="2" r="7" fill="#f97316" stroke="none"/></svg></div>
 <h1>The control plane<br><span>for KubeVirt VMs.</span></h1>
 <p>CLI, terminal UI, web console and AI assistants on one API.</p>
 <div class="pills"><i>CLI</i><i>TUI</i><i>Web</i><i>MCP</i></div>

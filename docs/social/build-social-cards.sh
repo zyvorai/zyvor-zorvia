@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 # Render docs/social HTML cards to PNG/JPEG for README, OG, LinkedIn, and X.
-# Needs Google Chrome and macOS `sips` (both already on a Mac); nothing is installed.
+# macOS only: needs Google Chrome in /Applications and `sips` (both already on a Mac); nothing is installed.
 #   ./docs/social/build-social-cards.sh
 set -euo pipefail
+[[ "$(uname -s)" == "Darwin" ]] || { echo "macOS only: needs Google Chrome and sips" >&2; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 [[ -x "$CHROME" ]] || { echo "Google Chrome not found (set CHROME=...)" >&2; exit 1; }

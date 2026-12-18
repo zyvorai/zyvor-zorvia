@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 # Render docs/social/zorvia-hero-dark.html to zorvia-hero-dark.jpg (2400x1260): README hero and GitHub social preview.
-# Needs Google Chrome and macOS `sips`; nothing is installed.
+# macOS only: needs Google Chrome in /Applications and `sips`; nothing is installed.
 #   ./docs/social/build-hero-dark.sh
 set -euo pipefail
+[[ "$(uname -s)" == "Darwin" ]] || { echo "macOS only: needs Google Chrome and sips" >&2; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 [[ -x "$CHROME" ]] || { echo "Google Chrome not found (set CHROME=...)" >&2; exit 1; }
