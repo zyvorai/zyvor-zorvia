@@ -88,7 +88,7 @@ export default function Analytics() {
                   className="bg-[var(--zf-link)] h-full rounded-full flex items-center justify-end pr-2 transition-all"
                   style={{ width: `${Math.max(5, (row[metric] / maxValue) * 100)}%` }}
                 >
-                  <span className="text-xs text-white font-medium whitespace-nowrap">{formatValue(metric, row[metric])}</span>
+                  <span className="text-xs text-[var(--zf-canvas)] font-medium whitespace-nowrap">{formatValue(metric, row[metric])}</span>
                 </div>
               </div>
               <span className="text-[10px] text-[var(--zf-muted)] w-20 shrink-0">{row.source}</span>

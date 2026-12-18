@@ -157,7 +157,7 @@ export default function DiskImages() {
           </div>
         }
       >
-        <div className="whitespace-pre text-[#f2f2f2]" data-testid="disk-images-terminal">
+        <div className="whitespace-pre text-[var(--zf-term-fg)]" data-testid="disk-images-terminal">
           <div>
             {prompt}
             <span>zorvia template images</span>
@@ -208,7 +208,7 @@ export default function DiskImages() {
                         }}
                       >
                         <td style={{ color: on ? '#31e722' : '#4a4a4c' }}>{on ? '●' : '○'}</td>
-                        <td className="font-semibold text-white">{img.name}</td>
+                        <td className="font-semibold text-[var(--zf-term-fg)]">{img.name}</td>
                         <td style={{ color: formatColor(img.format) }}>{img.format}</td>
                         <td className="text-right" style={{ color: img.size_bytes ? '#f935f8' : DIM }}>
                           {img.size_bytes ? formatBytes(img.size_bytes) : '—'}

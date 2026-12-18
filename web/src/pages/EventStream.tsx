@@ -99,7 +99,7 @@ export default function EventStream() {
         bodyClassName="max-h-[70vh] min-h-[22rem] overflow-y-auto px-4 py-3"
         trailing={
           <div className="flex items-center gap-1.5 shrink-0" data-testid="event-stream-controls">
-            {!connected && <span className="text-[11px] mr-1 text-[#ffd60a]">Reconnecting…</span>}
+            {!connected && <span className="text-[11px] mr-1 text-[var(--zf-term-warn)]">Reconnecting…</span>}
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
@@ -127,7 +127,7 @@ export default function EventStream() {
           </div>
         }
       >
-        <div className="text-[#f2f2f2]" data-testid="event-stream-terminal">
+        <div className="text-[var(--zf-term-fg)]" data-testid="event-stream-terminal">
           <div className="whitespace-pre">
             <span style={{ color: TERM_HEX.green }}>zorvia@events</span>
             <span style={{ color: TERM_HEX.dim }}>:</span>
@@ -151,7 +151,7 @@ export default function EventStream() {
             </div>
           ) : (
             filtered.map((ev) => (
-              <div key={ev.id} className="flex gap-3 py-0.5 hover:bg-white/[0.06] rounded px-1 -mx-1">
+              <div key={ev.id} className="flex gap-3 py-0.5 hover:bg-[var(--zf-term-hover)] rounded px-1 -mx-1">
                 <span className="shrink-0 tabular-nums" style={{ color: TERM_HEX.dim }}>
                   {ev.timestamp.toLocaleTimeString(undefined, { hour12: false })}
                 </span>

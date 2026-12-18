@@ -4,6 +4,13 @@
 @import "./tokens.css";
 
 :root {
+  /* Terminal panels stay dark in both themes (Event Stream, Disk Images, Pods and VM logs) */
+  --zf-term-fg: #f5f5f7;
+  --zf-term-dim: rgba(245, 245, 247, 0.6);
+  --zf-term-hover: rgba(255, 255, 255, 0.06);
+  --zf-term-warn: #ffd60a;
+  --zf-term-bad: #ff453a;
+  --zf-term-info: #64d2ff;
   /* Netra / Apple UX contract — white page, graphite ink, blue = intent */
   --zf-ink: #1d1d1f;
   --zf-secondary: #636366;
@@ -1418,6 +1425,7 @@ textarea.zf-terminal-input {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 .zf-terminal .text-white,
+.zf-terminal [class*="--zf-term-fg"],
 .zf-terminal .text-\[\#f5f5f7\],
 .zf-terminal [class*="text-white/"] {
   color: #f5f5f7 !important;

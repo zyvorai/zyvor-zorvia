@@ -1546,7 +1546,7 @@ export default function CreateVM() {
               >
                 {loading ? (
                   <>
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                     Creating...
                   </>
                 ) : (
@@ -1717,7 +1717,7 @@ function GoldenImageModal({ onClose, onCreated }: { onClose: () => void; onCreat
               disabled={submitting || !name || !vmName}
               className="zf-btn zf-btn-primary zf-btn-sm"
             >
-              {submitting && <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
+              {submitting && <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />}
               {submitting ? 'Creating…' : 'Create Image'}
             </button>
             <button
@@ -1890,7 +1890,7 @@ function DownloadImageModal({ existingImages, onClose, onDownloaded }: {
           disabled={submitting || !selected}
           className="zf-btn zf-btn-primary zf-btn-sm"
         >
-          {submitting && <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
+          {submitting && <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />}
           {submitting
             ? 'Downloading…'
             : selected && existingImages.some((e) => e.name === selected.name)

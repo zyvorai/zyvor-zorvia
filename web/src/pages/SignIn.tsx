@@ -296,7 +296,7 @@ export default function SignIn() {
     <PremiumLoginShell
       logo={
         <a href="https://zyvor.dev" target="_blank" rel="noopener noreferrer" className="login-brand" aria-label="Zorvia by Zyvor">
-          <ZorviaLockup markClassName="w-9 h-9" wordmarkClassName="text-[1.5rem] text-[#f5f5f7]" />
+          <ZorviaLockup markClassName="w-9 h-9" wordmarkClassName="text-[1.75rem]" />
         </a>
       }
       productName="Zorvia"
@@ -345,8 +345,12 @@ export default function SignIn() {
                 className="login-input"
                 placeholder="admin"
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 autoFocus
                 required
+                aria-invalid={error ? true : undefined}
               />
             </LoginField>
           </div>
@@ -354,7 +358,7 @@ export default function SignIn() {
             <span>Continue</span>
             <ArrowRight className="h-4 w-4" />
           </LoginSubmit>
-          <PasswordHelp instance={instance} open />
+          <PasswordHelp instance={instance} open={false} />
         </form>
       ) : (
         <form
@@ -393,13 +397,15 @@ export default function SignIn() {
                 autoComplete="current-password"
                 autoFocus
                 required
-                disabled={submitting}
+                aria-invalid={error ? true : undefined}
+                readOnly={submitting}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 transition-colors"
+                className="login-reveal"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
