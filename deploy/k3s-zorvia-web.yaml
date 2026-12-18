@@ -50,6 +50,33 @@ rules:
   - apiGroups: [""]
     resources: ["pods/exec"]
     verbs: ["create", "get"]
+  # KubeVirt subresources: serial console, noVNC, pause/resume, freeze, guest info, hotplug.
+  # Without these the console shows 403 and Pause/Resume fail. Same rule as deploy/k8s.yaml.
+  - apiGroups: ["subresources.kubevirt.io"]
+    resources:
+      - virtualmachineinstances/console
+      - virtualmachineinstances/vnc
+      - virtualmachineinstances/pause
+      - virtualmachineinstances/unpause
+      - virtualmachineinstances/freeze
+      - virtualmachineinstances/unfreeze
+      - virtualmachineinstances/guestosinfo
+      - virtualmachineinstances/filesystemlist
+      - virtualmachineinstances/userlist
+      - virtualmachineinstances/addvolume
+      - virtualmachineinstances/removevolume
+      - virtualmachineinstances/addinterface
+      - virtualmachineinstances/removeinterface
+      - virtualmachines/addvolume
+      - virtualmachines/removevolume
+    verbs: ["get", "update", "patch"]
+  # CDI: OS image download and golden images (DataVolumes / DataSources).
+  - apiGroups: ["cdi.kubevirt.io"]
+    resources: ["datavolumes", "datasources"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["update", "patch"]
   # Expose SSH/VNC/RDP: each exposed port is a NodePort Service. Without this the VM is created but
   # the port-forward silently fails. Same rule as deploy/k8s.yaml.
   - apiGroups: [""]
