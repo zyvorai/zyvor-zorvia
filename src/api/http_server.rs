@@ -2126,6 +2126,8 @@ pub mod web {
             log::info!("Starting HTTPS server on {}", addr);
 
             // Install the ring crypto provider (already used by kube-client)
+            // ring is chosen on purpose; see crate::tls_provider::install_default.
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
 
             let rustls_config =
