@@ -50,6 +50,11 @@ rules:
   - apiGroups: [""]
     resources: ["pods/exec"]
     verbs: ["create", "get"]
+  # Scheduler leader election (ZORVIA_LEADER_ELECTION): without this the API logs a 403 warning
+  # on every lease renewal. Same rule as deploy/k8s.yaml.
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
   # Rescue mode (cluster.admin only in the API): a privileged Job per
   # request that mounts a VM's own PVC and runs GuestKit against it.
   - apiGroups: ["batch"]
