@@ -1,7 +1,7 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { createVM, listVMs } from '../api/vm'
 import { getDeviceInventory, suggestedResources } from '../api/passthrough'
@@ -117,6 +117,18 @@ export default function CreateVM() {
   const [imagesLoading, setImagesLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [validationError, setValidationError] = useState('')
+  // Bumped on every failed validation so the banner is brought into view even when the message
+  // is identical to the previous one (the Next/Create buttons sit far below it on a long page).
+  const [validationTick, setValidationTick] = useState(0)
+  const validationRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (validationTick === 0) return
+    const el = validationRef.current
+    if (!el) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    el.focus({ preventScroll: true })
+  }, [validationTick])
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [imagesError, setImagesError] = useState<string | null>(null)
   const [showAdvanced, setShowAdvanced] = useState(false)
@@ -338,6 +350,7 @@ export default function CreateVM() {
     const msg = validateStep(wizardStep)
     if (msg) {
       setValidationError(msg)
+      setValidationTick((t) => t + 1)
       return
     }
     setValidationError('')
@@ -354,6 +367,7 @@ export default function CreateVM() {
     const msg = validateStep(0) || validateStep(1)
     if (msg) {
       setValidationError(msg)
+      setValidationTick((t) => t + 1)
       return
     }
 
@@ -494,7 +508,12 @@ export default function CreateVM() {
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
           {validationError && (
-            <div className="p-3 bg-[var(--zf-danger)]/10 border border-[var(--zf-danger)]/25 rounded-lg text-[var(--zf-danger)] text-sm">
+            <div
+              ref={validationRef}
+              role="alert"
+              tabIndex={-1}
+              className="p-3 bg-[var(--zf-danger)]/10 border border-[var(--zf-danger)]/25 rounded-lg text-[var(--zf-danger)] text-sm scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--zf-danger)]/50"
+            >
               {validationError}
             </div>
           )}
