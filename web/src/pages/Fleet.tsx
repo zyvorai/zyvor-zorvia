@@ -4,10 +4,13 @@ import { getFleet, type FleetSnapshot } from '../api/fleet'
 import { fleetIsStale, fleetRows, inventoryCount } from '../utils/fleet'
 import { formatUserError } from '../utils/apiError'
 import { PageHeader } from '../components/ui'
+import ExperimentalDisabledNotice from '../components/ExperimentalDisabledNotice'
+import { isExperimentalDisabled } from '../utils/experimental'
 
 export default function Fleet() {
   const [snapshot, setSnapshot] = useState<FleetSnapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [disabled, setDisabled] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [now, setNow] = useState(Date.now())
   const [query, setQuery] = useState('')
@@ -21,8 +24,12 @@ export default function Fleet() {
     setLoading(true)
     try {
       const data = await getFleet()
-      if (mounted.current) { setSnapshot(data); setError(null) }
-    } catch (e) { if (mounted.current) setError(formatUserError(e)) }
+      if (mounted.current) { setSnapshot(data); setError(null); setDisabled(null) }
+    } catch (e) {
+      if (!mounted.current) return
+      if (isExperimentalDisabled(e)) setDisabled(e.message)
+      else setError(formatUserError(e))
+    }
     finally { inFlight.current = false; if (mounted.current) setLoading(false) }
   }, [])
   useEffect(() => {
@@ -38,9 +45,10 @@ export default function Fleet() {
   return <div className="space-y-6">
     <PageHeader title="Fleet" description="Read-only VM inventory and node readiness across enrolled clusters." onRefresh={() => void refresh()} refreshing={loading} />
     <p className="text-sm text-[var(--zf-muted)]">Experimental. Clusters and namespace scopes are enrolled by your administrator. Refreshes every 30 seconds.</p>
+    {disabled !== null && <ExperimentalDisabledNotice feature="Fleet" message={disabled} hint="and ZORVIA_FEATURE_FLEET=1" />}
     {error && <p role="alert" className="text-[var(--zf-danger)]">{error}{snapshot && ' Displaying the last successful response; it may be outdated.'}</p>}
     {stale && <p role="alert" className="text-[var(--zf-danger)]">Inventory is stale. Treat these counts and readiness results as historical.</p>}
-    {!snapshot && !error && <p role="status">Loading fleet inventory…</p>}
+    {!snapshot && !error && disabled === null && <p role="status">Loading fleet inventory…</p>}
     {snapshot && <>
       <p className="text-sm text-[var(--zf-muted)]">{snapshot.observed_at ? `Observed ${new Date(snapshot.observed_at).toLocaleString()}.` : 'Observation time unknown.'} {snapshot.totals.complete_clusters}/{snapshot.totals.configured_clusters} clusters fully observed. {snapshot.totals.partial ? 'Partial totals: ' : 'Totals: '}{snapshot.totals.observed_vms.toLocaleString()} observed VMs, {snapshot.totals.observed_nodes.toLocaleString()} observed nodes.</p>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
