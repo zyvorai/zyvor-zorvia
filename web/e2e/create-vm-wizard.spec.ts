@@ -40,3 +40,37 @@ test('Next into Review does not create the VM; Create submits exactly once', asy
   await create.click()
   await expect.poll(() => vmPosts).toBe(1)
 })
+
+// Regression: on this long page the validation banner sits far above the Next button. A failed
+// Next used to look like a dead button. The banner must be announced, focused and scrolled into
+// view, every time, even when the message repeats.
+test('failed Next brings the validation error into view and announces it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.addInitScript(() => localStorage.setItem('zorvia_token', 'test'))
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path.includes('auth/me')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '1', role: 'admin', username: 'admin' }) })
+    }
+    const isList = /\/(vms|images|templates|nodes|networks|devices|zones|snapshots|backups|catalog|pods|alerts)\/?$/.test(path)
+    return route.fulfill({ status: 200, contentType: 'application/json', body: isList ? '[]' : '{}' })
+  })
+
+  await page.goto('/app/create')
+  await page.locator('#vm-name').fill('My VM!_bad')
+  const next = page.getByRole('button', { name: /^next$/i })
+  await next.scrollIntoViewIfNeeded()
+  await next.click()
+
+  const alert = page.getByRole('alert').filter({ hasText: /VM name must start/ })
+  await expect(alert).toBeVisible()
+  await expect(alert).toBeInViewport()
+  await expect(alert).toBeFocused()
+
+  // Scroll back down and fail again with the same message: it must be brought back into view.
+  await next.scrollIntoViewIfNeeded()
+  await expect(alert).not.toBeInViewport()
+  await next.click()
+  await expect(alert).toBeInViewport()
+  await expect(alert).toBeFocused()
+})
