@@ -1384,8 +1384,8 @@ function LogsTab({ vm }: { vm: VM }) {
             } catch { /* ignore */ }
             const pri = log.priority?.toLowerCase() || 'info'
             return (
-              <div key={i} className="flex gap-2.5 py-[1px] hover:bg-white/[0.04] rounded px-1 -mx-1">
-                <span className="text-white/25 shrink-0 tabular-nums w-[4.5rem] text-right select-none">
+              <div key={i} className="flex gap-2.5 py-[1px] hover:bg-[var(--zf-term-hover)] rounded px-1 -mx-1">
+                <span className="text-[var(--zf-term-dim)] shrink-0 tabular-nums w-[4.5rem] text-right select-none">
                   {ts}
                 </span>
                 <span
@@ -1421,19 +1421,19 @@ function LogsTab({ vm }: { vm: VM }) {
             >
               {activity.map((log) => (
                 <div key={log.id} className="flex gap-3 py-0.5">
-                  <span className="text-white/40 shrink-0 tabular-nums">
+                  <span className="text-[var(--zf-term-dim)] shrink-0 tabular-nums">
                     {new Date(log.timestamp).toLocaleTimeString()}
                   </span>
                   <span
                     className="shrink-0 w-14 uppercase"
-                    style={{ color: log.status === 'success' ? '#64d2ff' : '#ff453a' }}
+                    style={{ color: log.status === 'success' ? 'var(--zf-term-info)' : 'var(--zf-term-bad)' }}
                   >
                     {log.status === 'success' ? 'INFO' : 'ERROR'}
                   </span>
-                  <span className="text-white/50 shrink-0 w-16">{log.action}</span>
+                  <span className="text-[var(--zf-term-dim)] shrink-0 w-16">{log.action}</span>
                   <span className="min-w-0 break-words">
                     {log.details || `${log.action} by ${log.user}`}
-                    {log.error && <span className="text-[#ff453a] ml-2">({log.error})</span>}
+                    {log.error && <span className="text-[var(--zf-term-bad)] ml-2">({log.error})</span>}
                   </span>
                 </div>
               ))}
