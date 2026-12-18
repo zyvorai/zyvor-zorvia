@@ -30,12 +30,15 @@ test.describe('accessibility: signed-in routes', () => {
           localStorage.setItem('zorvia-theme', t)
         }, theme)
         await page.goto(route)
-        await page.waitForLoadState('networkidle')
+        // Not 'networkidle': the console holds an SSE stream (/api/events/stream) open, so the
+        // network never goes idle. Wait for the page shell instead.
+        await page.waitForLoadState('load')
         await expect(page).toHaveURL(new RegExp(`${route}$`))
         // Dark sets data-theme="dark" on <html>; light removes the attribute.
         if (theme === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
         else await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
         await expect(page.locator('main, [role="main"]').first()).toBeVisible()
+        await page.waitForTimeout(600) // let lazy route chunks and data settle
         const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
         const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
         expect(

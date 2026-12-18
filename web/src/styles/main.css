@@ -25,6 +25,7 @@
   --zf-cta-hover: #0077ed;
   --zf-accent: #1d1d1f;
   --zf-success: #1e7b34; /* WCAG AA as text on white/page surfaces */
+  --zf-success-pill-text: #176a2b; /* 4.5:1+ on the 10% success tint over the page canvas */
   --zf-danger: #c41e14;
   --zf-warning: #a35200;
   --zf-radius-sm: 10px;
@@ -92,6 +93,7 @@
   --zf-cta-hover: #0077ed;
   --zf-accent: #f5f5f7;
   --zf-success: #32d74b;
+  --zf-success-pill-text: #32d74b;
   --zf-danger: #ff453a;
   --zf-warning: #ff9f0a;
   --zf-fill-tertiary: rgba(255, 255, 255, 0.08);
