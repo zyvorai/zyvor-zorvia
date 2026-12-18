@@ -1,5 +1,5 @@
 // Copyright 2026 Zyvor AI Labs · SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
-import { apiGet } from './client'
+import { featureJson } from './experimental'
 import { asList } from '../utils/asList'
 
 export interface FleetVm {
@@ -34,7 +34,7 @@ export interface FleetSnapshot {
   }
 }
 export async function getFleet(): Promise<FleetSnapshot> {
-  const response = await apiGet<{ success: boolean; data?: Partial<FleetSnapshot> | null } | null>('/api/v1/enterprise/fleet')
+  const response = await featureJson<{ success: boolean; data?: Partial<FleetSnapshot> | null } | null>('/api/v1/enterprise/fleet')
   const raw = response && !Array.isArray(response) && response.data && !Array.isArray(response.data) ? response.data : {}
   const clusters = asList<Partial<FleetCluster>>(raw.clusters, 'clusters').map((c) => ({
     ...c,
