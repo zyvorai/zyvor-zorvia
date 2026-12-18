@@ -2,7 +2,7 @@
 
 A feature-maturity registry, not a marketing slide.
 
-[Back to the README](../README.md) · [Docs index](README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) · [Docs index](README.md)
 
 The roadmap is a feature-maturity registry, not a marketing slide: see
 **[docs/FEATURE_MATURITY.md](FEATURE_MATURITY.md)** for GA / Beta /
@@ -20,8 +20,8 @@ Capabilities that need genuinely new infrastructure (not yet shipped):
 | Autoscaling | Policy-driven automatic VM scaling | An opt-in loop with metrics-API/Prometheus load is Experimental and recommendation-only by default ([AUTOSCALER_LOOP.md](AUTOSCALER_LOOP.md)); its executor is not verified on a live cluster |
 | Datacenters & resource pools | vCenter-style hierarchical grouping | Label-based datacenter/cluster/folder inventory exists; resource pools (labels + advisory limits) are Experimental, see [RESOURCE_POOLS.md](RESOURCE_POOLS.md); no Kubernetes primitive, so limits are not enforced |
 | Enterprise SSO | OIDC/SAML with PKCE + JWKS | OIDC Beta via `ZORVIA_OIDC_ENABLED=1`; SAML is Experimental, login only in a `saml`-feature build and untested against a real IdP ([SAML.md](SAML.md)) |
-| S3 immutable backup / Transiva / GPU-NUMA | Phase 5 plan APIs | [docs/PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md) |
+| S3 immutable backup / Transiva / GPU-NUMA | Phase 5 plan APIs | [docs/PHASE5_ENTERPRISE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/PHASE5_ENTERPRISE.md) |
 
 If one of these is a blocker for adopting Zorvia in your environment, that's
-exactly the kind of thing worth a conversation — [reach out](../README.md#get-involved)
+exactly the kind of thing worth a conversation — [reach out](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md#get-involved)
 and tell us what you need.

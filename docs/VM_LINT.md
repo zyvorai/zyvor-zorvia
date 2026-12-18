@@ -3,7 +3,7 @@
 `zorvia change lint` checks a KubeVirt `VirtualMachine` (or a Zorvia `VMConfig`) for day-2 pitfalls **before**
 it is applied. Drift Guard compares two states and the maintenance plan reasons about a running node; the
 linter answers "will this definition bite me later?" from the manifest alone. It is offline and read-only:
-no cluster access, nothing is changed. See [RESEARCH-VM-PLATFORM-2026.md](RESEARCH-VM-PLATFORM-2026.md) for why
+no cluster access, nothing is changed. See [RESEARCH-VM-PLATFORM-2026.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/RESEARCH-VM-PLATFORM-2026.md) for why
 these rules were chosen.
 
 ```bash

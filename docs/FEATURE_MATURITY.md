@@ -70,4 +70,4 @@ only on this page (their gates are the ones named in the row). The registry text
 verification yet"; this page follows the 0.8.0 source (verification behind the `saml` cargo feature).
 
 Set `ZORVIA_EXPERIMENTAL=1` only in non-production environments to exercise model-only / experimental surfaces.
-See [PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md) for env flags and endpoints.
+See [PHASE5_ENTERPRISE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/PHASE5_ENTERPRISE.md) for env flags and endpoints.

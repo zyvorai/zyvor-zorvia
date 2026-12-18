@@ -2,12 +2,12 @@
 
 Advanced operator surfaces: security, cost, tenancy, backup and DR, HA, automation, observability.
 
-[Back to the README](../README.md) · [Docs index](README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) · [Docs index](README.md)
 
 The quickstart above is the everyday path. Underneath it, Zorvia's CLI
 carries roughly **250 commands** (35 top-level groups, about 213 subcommands) across operator-grade surfaces most teams
 grow into over time — security, cost, multi-tenancy, backup/DR, HA,
-automation, observability. Per [DEVELOPMENT.md](../DEVELOPMENT.md)'s own scope
+automation, observability. Per [DEVELOPMENT.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/DEVELOPMENT.md)'s own scope
 note, treat these as **advanced surfaces, not every-cluster guarantees**: the
 always-supported path is create → day-2 → snapshots → drift → plan → golden
 images → Terraform. Several of the commands below are

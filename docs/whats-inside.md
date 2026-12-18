@@ -2,7 +2,7 @@
 
 The reasoning behind Zorvia and every capability, grouped by the job it does.
 
-[Back to the README](../README.md) · [Docs index](README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) · [Docs index](README.md)
 
 ## Why teams pick Zorvia
 
@@ -17,7 +17,7 @@ web console, all driving the same Kubernetes objects underneath —
 capacity, real KubeVirt migration phases. If a page shows a number, it came
 from the cluster. If a button says it does something, it does it.
 
-Run the [quickstart](getting-started.md#quick-start) in five minutes, or [talk to us](../README.md#get-involved)
+Run the [quickstart](getting-started.md#quick-start) in five minutes, or [talk to us](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md#get-involved)
 about running it in production.
 
 ## What's inside

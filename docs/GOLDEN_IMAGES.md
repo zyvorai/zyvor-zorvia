@@ -205,7 +205,7 @@ curl -sk -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application
   https://HOST:30152/api/v1/enterprise/golden-pipeline/plan
 ```
 
-See [PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md).
+See [PHASE5_ENTERPRISE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/PHASE5_ENTERPRISE.md).
 
 ### Scan and sign gates (experimental, operator-configured)
 

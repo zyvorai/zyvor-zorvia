@@ -704,10 +704,10 @@ impl CiliumNetworkPolicy {
 
 ## Examples
 
-The commands above are the worked examples; there are no network-specific example scripts. See the repository [examples/](../examples/) directory for general VM and blueprint examples.
+The commands above are the worked examples; there are no network-specific example scripts. See the repository [examples/](https://github.com/zyvorai/zyvor-zorvia/blob/main/examples) directory for general VM and blueprint examples.
 
 ## Related
 
 - [WEB_CONSOLE.md](WEB_CONSOLE.md) — NodePort expose (SSH/VNC/RDP)
 - [GUEST_INSIGHT.md](GUEST_INSIGHT.md) — guest interfaces from QEMU GA
-- [README.md](../README.md)
+- [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md)

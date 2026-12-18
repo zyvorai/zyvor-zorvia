@@ -1,0 +1,40 @@
+---
+title: First sign-in
+sidebar_position: 2
+---
+
+# First sign-in
+
+## The certificate warning
+
+Zorvia generates its own certificate on first start, so the browser shows a full-page warning such as **Your connection is not private** (`ERR_CERT_AUTHORITY_INVALID` in Chrome). This is expected on a fresh install.
+
+1. Choose **Advanced**, then **Proceed to `<address>` (unsafe)**.
+2. The certificate is kept on the data volume, so the warning does not return after a pod restart while you keep using the same address. If you change the address the console is served on, a new certificate is issued and the browser asks again.
+
+To remove the warning permanently, supply your own certificate with the chart value `tls.existingSecret` (see [TLS rotation](../TLS_ROTATION.md)).
+
+## Find the admin password
+
+The username is `admin`. The password lives in the Secret you created:
+
+```bash
+kubectl -n zorvia-system get secret zorvia-auth \
+  -o jsonpath='{.data.admin-password}' | base64 -d; echo
+```
+
+Enter it on the sign-in page. Signing in can take a few seconds on a busy node; wait for the result before retrying.
+
+:::note
+**Remember me on this device** stores only the username, not the password.
+:::
+
+## If sign-in says "Invalid credentials"
+
+- You re-ran `create-auth-secret.sh`, which generated a new password. Read the Secret again as above.
+- Lab mode is off and you typed a well-known password such as `admin`. It is refused on purpose.
+- Check the server answers: `curl -sk https://<node-ip>:30152/api/v1/health` should return 200.
+
+## What you should see
+
+An empty fleet: **Total VMs 0**, a **Live** badge in the top bar, and a **Get started** panel. Continue with [Create your first VM](create-first-vm.md).

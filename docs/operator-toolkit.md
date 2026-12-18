@@ -2,7 +2,7 @@
 
 Commands operators reach for once the fleet is running, plus the topic docs.
 
-[Back to the README](../README.md) · [Docs index](README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) · [Docs index](README.md)
 
 Commands operators reach for once the fleet is already running — drift,
 change plans, guest insight, golden images, Terraform, placement:
@@ -30,16 +30,16 @@ zorvia placement placement-advisor --cpu 2 --memory-gib 4
 | Golden images | [docs/GOLDEN_IMAGES.md](GOLDEN_IMAGES.md) |
 | OIDC SSO | [docs/OIDC.md](OIDC.md) |
 | Feature maturity | [docs/FEATURE_MATURITY.md](FEATURE_MATURITY.md) |
-| Enterprise plans | [docs/PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md) |
+| Enterprise plans | [docs/PHASE5_ENTERPRISE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/PHASE5_ENTERPRISE.md) |
 | Upgrade | [docs/UPGRADE.md](UPGRADE.md) |
 | Terraform | [docs/TERRAFORM.md](TERRAFORM.md) |
 | Kryton | [docs/KRYTON_INTEGRATION.md](KRYTON_INTEGRATION.md) |
 | Atlas storage | [docs/ATLAS_INTEGRATION.md](ATLAS_INTEGRATION.md) |
-| Inventory | [docs/VCENTER_FEATURE_MATRIX.md](VCENTER_FEATURE_MATRIX.md) |
+| Inventory | [docs/VCENTER_FEATURE_MATRIX.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/VCENTER_FEATURE_MATRIX.md) |
 | Snapshots | [docs/SNAPSHOTS.md](SNAPSHOTS.md) |
 | TUI | [docs/INTERACTIVE_TUI.md](INTERACTIVE_TUI.md) |
 | Docs index | [docs/README.md](README.md) |
-| Command card | [QUICK_REFERENCE.md](../QUICK_REFERENCE.md) |
+| Command card | [QUICK_REFERENCE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/QUICK_REFERENCE.md) |
 
 Kryton: set `KRYTON_URL` (+ usually `KRYTON_TOKEN`, `KRYTON_PROJECT`) on the API pod. Tokens never reach the browser.
 

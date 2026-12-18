@@ -30,7 +30,7 @@ and redeploys.
 
 **Feature maturity** — `GET /api/v1/features` lists GA / Beta / Experimental /
 Model-only capabilities ([FEATURE_MATURITY.md](FEATURE_MATURITY.md)). Phase 5
-enterprise plan APIs are documented in [PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md).
+enterprise plan APIs are documented in [PHASE5_ENTERPRISE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/PHASE5_ENTERPRISE.md).
 
 Deploy:
 
@@ -53,7 +53,7 @@ Useful env on the API pod:
 | `ZORVIA_DATABASE_URL` | `postgres://...`: keep users, tokens, operations, audit and JSON documents in PostgreSQL instead (`ZORVIA_DATABASE_IMPORT=1` copies existing SQLite data once) — [POSTGRES.md](POSTGRES.md) |
 | `ZORVIA_LAB_MODE` | `1` to allow lab defaults / shared API key. Off in the shipped manifests; throwaway labs only |
 | `ZORVIA_OIDC_*` | Opt-in SSO — see [OIDC.md](OIDC.md) |
-| `ZORVIA_EXPERIMENTAL` / `ZORVIA_FEATURE_*` | Phase 5 plan APIs — see [PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md) |
+| `ZORVIA_EXPERIMENTAL` / `ZORVIA_FEATURE_*` | Phase 5 plan APIs — see [PHASE5_ENTERPRISE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/PHASE5_ENTERPRISE.md) |
 
 ## SPA routes (Core)
 

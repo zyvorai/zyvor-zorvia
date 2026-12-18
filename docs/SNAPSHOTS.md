@@ -504,10 +504,10 @@ Still open for future releases:
 
 ## 📚 Related Documentation
 
-- [INNOVATIVE_FEATURES.md](INNOVATIVE_FEATURES.md) - All innovative features
+- [INNOVATIVE_FEATURES.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/INNOVATIVE_FEATURES.md) - All innovative features
 - [OS_TEMPLATES.md](OS_TEMPLATES.md) - OS template catalog
-- [QUICK_REFERENCE.md](../QUICK_REFERENCE.md) - Quick reference card
-- [README.md](../README.md) - Main documentation
+- [QUICK_REFERENCE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/QUICK_REFERENCE.md) - Quick reference card
+- [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) - Main documentation
 
 ---
 
