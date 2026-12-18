@@ -620,7 +620,7 @@ a:hover {
   min-height: 320px;
   background: #1c1c1e;
   color: #f5f5f7;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.55;
   text-align: left;
