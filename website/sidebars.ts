@@ -28,7 +28,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Integrate',
-      items: ['TERRAFORM', 'MCP', 'AI', 'ASSISTANT'],
+      items: ['integrations', 'TERRAFORM', 'MCP', 'AI', 'ASSISTANT'],
     },
     {
       type: 'category',
@@ -40,6 +40,7 @@ const sidebars: SidebarsConfig = {
       ],
     },
     'guides/troubleshooting',
+    'release-notes',
   ],
 };
 
