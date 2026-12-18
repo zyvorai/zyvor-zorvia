@@ -549,6 +549,7 @@ _ssh "
         # Clean up legacy namespace/manifest names from earlier HTTP NodePort deploys
         $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl delete namespace zorvia --ignore-not-found 2>/dev/null || true
         if [ -d /var/lib/rancher/k3s/server/manifests ]; then
+            sed -i "s/__ZORVIA_EXPOSE_HOST__/$HOST/g" deploy/k3s-zorvia-web.yaml
             $SUDO cp deploy/k3s-zorvia-web.yaml /var/lib/rancher/k3s/server/manifests/zorvia-web.yaml \
               || $SUDO cp deploy/k3s-zorvia-web.yaml /var/lib/rancher/k3s/server/manifests/zorvia-api.yaml \
               || true

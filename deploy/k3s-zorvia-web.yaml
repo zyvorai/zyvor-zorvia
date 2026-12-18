@@ -181,19 +181,73 @@ spec:
           command: ["/bin/sh", "-c"]
           args:
             - |
-              openssl req -x509 -nodes -days 3650 \
-                -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
-                -keyout /certs/tls.key -out /certs/tls.crt \
-                -subj "/CN=zorvia/O=ZyvorAI Labs Private Limited" \
-                -addext "subjectAltName=DNS:zorvia-api,DNS:zorvia-api.zorvia-system.svc,DNS:localhost,IP:127.0.0.1"
-              chown 10001:10001 /certs/tls.key /certs/tls.crt
-              chmod 600 /certs/tls.key && chmod 644 /certs/tls.crt
+              set -eu
+              # Keep the HTTPS certificate across pod restarts. It used to be regenerated at every
+              # start, so every deploy brought the browser warning (and any trust exception) back.
+              #   1. A kubernetes.io/tls Secret named "zorvia-tls" wins (bring your own certificate).
+              #   2. Otherwise a self-signed certificate is kept on the data volume and reused until
+              #      30 days before it expires, or until the exposed host changes.
+              DATA="${TLS_DATA_DIR:-/data}/tls"
+              OUT="${TLS_OUT_DIR:-/certs}"
+              IN="${TLS_IN_DIR:-/tls-in}"
+              HOST="${EXPOSE_HOST:-}"
+              case "$HOST" in ""|__*) HOST="" ;; esac
+              mkdir -p "$DATA" "$OUT"
+              chmod 700 "$DATA"
+              if [ -s "$IN/tls.crt" ] && [ -s "$IN/tls.key" ]; then
+                echo "gen-cert: serving the certificate from Secret zorvia-tls"
+                cp "$IN/tls.crt" "$OUT/tls.crt"
+                cp "$IN/tls.key" "$OUT/tls.key"
+              else
+                reuse=no
+                if [ -s "$DATA/tls.crt" ] && [ -s "$DATA/tls.key" ] \
+                   && openssl x509 -in "$DATA/tls.crt" -noout -checkend 2592000 >/dev/null 2>&1; then
+                  reuse=yes
+                  if [ -n "$HOST" ] && ! openssl x509 -in "$DATA/tls.crt" -noout -ext subjectAltName 2>/dev/null | grep -qF "$HOST"; then
+                    echo "gen-cert: persisted certificate does not cover $HOST, regenerating"
+                    reuse=no
+                  fi
+                fi
+                if [ "$reuse" = yes ]; then
+                  echo "gen-cert: reusing the persisted certificate"
+                else
+                  SAN="DNS:zorvia-api,DNS:zorvia-api.zorvia-system.svc,DNS:localhost,IP:127.0.0.1"
+                  if [ -n "$HOST" ]; then
+                    case "$HOST" in
+                      *[!0-9.]*) SAN="$SAN,DNS:$HOST" ;;
+                      *) SAN="$SAN,IP:$HOST" ;;
+                    esac
+                  fi
+                  openssl req -x509 -nodes -days 3650 \
+                    -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \
+                    -keyout "$DATA/tls.key" -out "$DATA/tls.crt" \
+                    -subj "/CN=zorvia/O=ZyvorAI Labs Private Limited" \
+                    -addext "subjectAltName=$SAN"
+                  chmod 600 "$DATA/tls.key"
+                  echo "gen-cert: generated a new certificate ($SAN)"
+                fi
+                cp "$DATA/tls.crt" "$OUT/tls.crt"
+                cp "$DATA/tls.key" "$OUT/tls.key"
+              fi
+              if [ "$(id -u)" = 0 ]; then chown 10001:10001 "$OUT/tls.key" "$OUT/tls.crt"; fi
+              chmod 600 "$OUT/tls.key"
+              chmod 644 "$OUT/tls.crt"
+          env:
+            # Added to the certificate's names so it can be trusted for the address users type.
+            # deploy/remote-deploy.sh fills this in; an unfilled "__..." value is ignored.
+            - name: EXPOSE_HOST
+              value: "__ZORVIA_EXPOSE_HOST__"
           securityContext:
             runAsUser: 0
             runAsNonRoot: false
           volumeMounts:
             - name: tls-certs
               mountPath: /certs
+            - name: auth-data
+              mountPath: /data
+            - name: tls-in
+              mountPath: /tls-in
+              readOnly: true
       containers:
         - name: zorvia
           image: zorvia:local
@@ -316,6 +370,12 @@ spec:
       volumes:
         - name: tls-certs
           emptyDir: {}
+        # Optional bring-your-own certificate (kubernetes.io/tls Secret "zorvia-tls"):
+        #   kubectl -n zorvia-system create secret tls zorvia-tls --cert=tls.crt --key=tls.key
+        - name: tls-in
+          secret:
+            secretName: zorvia-tls
+            optional: true
         # Persistent: holds the auth, audit and ops databases (users, sessions, API tokens, audit
         # trail). An emptyDir here wiped them on every pod restart and every redeploy.
         - name: auth-data
