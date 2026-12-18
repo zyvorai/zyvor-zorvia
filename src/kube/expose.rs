@@ -278,3 +278,119 @@ mod dns_tests {
         assert_eq!(sanitize_dns("日本"), "");
     }
 }
+
+/// Why exposing a port failed, in terms a user can act on. Built from the error chain of
+/// [`KubeClient::add_port_forward`]; never contains raw cluster text (service-account names,
+/// internal URLs), only a stable `code`, a plain-language `message`, and the HTTP status the
+/// standalone route should answer with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PortForwardFailure {
+    pub code: &'static str,
+    pub message: String,
+    #[serde(skip)]
+    pub http_status: u16,
+}
+
+/// Turn the error from `add_port_forward` into a [`PortForwardFailure`].
+///
+/// The context added by `add_port_forward` ("create Service x") hides the real reason, so this walks
+/// the whole chain looking for the Kubernetes API response underneath.
+pub fn classify_port_forward_error(
+    err: &anyhow::Error,
+    namespace: &str,
+    guest_port: i32,
+) -> PortForwardFailure {
+    for cause in err.chain() {
+        if let Some(kube::Error::Api(resp)) = cause.downcast_ref::<kube::Error>() {
+            return match resp.code {
+                401 | 403 => PortForwardFailure {
+                    code: "RBAC_FORBIDDEN",
+                    message: format!(
+                        "Zorvia is not allowed to create Services in namespace '{namespace}'. Grant its service account create and delete on \"services\" (the ClusterRole in deploy/k8s.yaml and the Helm chart already include it), then add the port again."
+                    ),
+                    http_status: 500,
+                },
+                409 => PortForwardFailure {
+                    code: "PORT_IN_USE",
+                    message: format!(
+                        "A NodePort for guest port {guest_port} is already allocated. Pick a different host port or remove the existing forward first."
+                    ),
+                    http_status: 409,
+                },
+                422 => PortForwardFailure {
+                    code: "PORT_INVALID",
+                    message: format!(
+                        "Kubernetes rejected the port settings for guest port {guest_port}: the host port must be inside the cluster's NodePort range (default 30000-32767)."
+                    ),
+                    http_status: 400,
+                },
+                404 => PortForwardFailure {
+                    code: "NAMESPACE_NOT_FOUND",
+                    message: format!("Namespace '{namespace}' was not found."),
+                    http_status: 404,
+                },
+                other => PortForwardFailure {
+                    code: "PORT_FORWARD_FAILED",
+                    message: format!(
+                        "Kubernetes refused to expose guest port {guest_port} (HTTP {other}, {}).",
+                        resp.reason
+                    ),
+                    http_status: 500,
+                },
+            };
+        }
+    }
+    PortForwardFailure {
+        code: "KUBE_UNAVAILABLE",
+        message: format!(
+            "Could not reach the Kubernetes API to expose guest port {guest_port}. Check the cluster and try again."
+        ),
+        http_status: 503,
+    }
+}
+
+#[cfg(test)]
+mod classify_tests {
+    use super::*;
+
+    fn api_err(code: u16, reason: &str) -> anyhow::Error {
+        let status = kube::core::Status::failure(
+            "services is forbidden: User \"system:serviceaccount:zorvia-system:zorvia\" cannot create resource",
+            reason,
+        )
+        .with_code(code);
+        let e = kube::Error::Api(Box::new(status));
+        anyhow::Error::new(e).context("create Service vm-p22-tcp")
+    }
+
+    #[test]
+    fn forbidden_is_explained_and_does_not_leak_the_service_account() {
+        let f = classify_port_forward_error(&api_err(403, "Forbidden"), "default", 22);
+        assert_eq!(f.code, "RBAC_FORBIDDEN");
+        assert!(f.message.contains("services"));
+        assert!(f.message.contains("'default'"));
+        assert!(!f.message.contains("system:serviceaccount"));
+    }
+
+    #[test]
+    fn conflict_and_invalid_map_to_client_errors() {
+        let c = classify_port_forward_error(&api_err(409, "AlreadyExists"), "default", 22);
+        assert_eq!((c.code, c.http_status), ("PORT_IN_USE", 409));
+        let i = classify_port_forward_error(&api_err(422, "Invalid"), "default", 5900);
+        assert_eq!((i.code, i.http_status), ("PORT_INVALID", 400));
+    }
+
+    #[test]
+    fn unknown_api_status_keeps_the_short_reason_only() {
+        let f = classify_port_forward_error(&api_err(500, "InternalError"), "default", 22);
+        assert_eq!(f.code, "PORT_FORWARD_FAILED");
+        assert!(f.message.contains("InternalError"));
+        assert!(!f.message.contains("system:serviceaccount"));
+    }
+
+    #[test]
+    fn non_api_errors_are_reported_as_unreachable() {
+        let f = classify_port_forward_error(&anyhow::anyhow!("boom"), "default", 22);
+        assert_eq!((f.code, f.http_status), ("KUBE_UNAVAILABLE", 503));
+    }
+}

@@ -600,6 +600,10 @@ pub async fn fabric_create_vm(
             }
 
             let mut pf_infos = Vec::new();
+            // Exposure is best-effort once the VM exists (the VM is still created and started), but a
+            // failure must reach the caller: it used to be only a server-side warning, so the console
+            // reported success while the port was never opened.
+            let mut pf_failures: Vec<serde_json::Value> = Vec::new();
             for f in &forwards {
                 let preferred = if f.host_port >= 30000 {
                     Some(f.host_port)
@@ -612,7 +616,23 @@ pub async fn fabric_create_vm(
                 {
                     Ok(info) => pf_infos.push(info),
                     Err(e) => {
-                        log::warn!("port-forward {}:{} failed: {e}", f.guest_port, f.protocol)
+                        let fail = crate::kube::expose::classify_port_forward_error(
+                            &e,
+                            &namespace,
+                            f.guest_port,
+                        );
+                        log::warn!(
+                            "port-forward {}:{} failed ({}): {e:#}",
+                            f.guest_port,
+                            f.protocol,
+                            fail.code
+                        );
+                        pf_failures.push(json!({
+                            "guest_port": f.guest_port,
+                            "protocol": f.protocol,
+                            "code": fail.code,
+                            "message": fail.message,
+                        }));
                     }
                 }
             }
@@ -657,6 +677,11 @@ pub async fn fabric_create_vm(
                     if !pool_warnings.is_empty() {
                         if let Some(obj) = body.as_object_mut() {
                             obj.insert("pool_warnings".into(), json!(pool_warnings));
+                        }
+                    }
+                    if !pf_failures.is_empty() {
+                        if let Some(obj) = body.as_object_mut() {
+                            obj.insert("port_forward_errors".into(), json!(pf_failures));
                         }
                     }
                     (StatusCode::CREATED, Json(body)).into_response()
@@ -714,6 +739,10 @@ pub async fn fabric_add_port_forward(
             preferred,
         )
         .await;
+    let added_failure = added
+        .as_ref()
+        .err()
+        .map(|e| crate::kube::expose::classify_port_forward_error(e, &namespace, body.guest_port));
     record_audit(
         &state,
         &headers,
@@ -723,7 +752,10 @@ pub async fn fabric_add_port_forward(
         added.is_ok(),
         Some(match &added {
             Ok(_) => format!("expose guest port {}/{}", body.guest_port, body.protocol),
-            Err(e) => sanitize_error(e),
+            Err(_) => added_failure
+                .as_ref()
+                .map(|f| f.message.clone())
+                .unwrap_or_default(),
         }),
     )
     .await;
@@ -756,7 +788,11 @@ pub async fn fabric_add_port_forward(
             }
         },
         Err(e) => {
-            let (st, j) = err_json(500, "PORT_FORWARD_FAILED", &sanitize_error(&e));
+            log::warn!("add port-forward on {name} failed: {e:#}");
+            let fail = added_failure.unwrap_or_else(|| {
+                crate::kube::expose::classify_port_forward_error(&e, &namespace, body.guest_port)
+            });
+            let (st, j) = err_json(fail.http_status, fail.code, &fail.message);
             (st, j).into_response()
         }
     }

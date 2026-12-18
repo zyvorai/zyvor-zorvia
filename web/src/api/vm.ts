@@ -173,8 +173,18 @@ export async function getVM(name: string): Promise<VM> {
   return apiGet<VM>(`${API_BASE}/vms/${name}`)
 }
 
-export async function createVM(req: CreateVMRequest): Promise<VM> {
-  return apiPost<VM>(`${API_BASE}/vms`, req)
+/** A port the server could not expose after creating the VM (create still answers 201). */
+export interface PortForwardError {
+  guest_port: number
+  protocol: string
+  code: string
+  message: string
+}
+
+export type CreateVMResult = VM & { port_forward_errors?: PortForwardError[] }
+
+export async function createVM(req: CreateVMRequest): Promise<CreateVMResult> {
+  return apiPost<CreateVMResult>(`${API_BASE}/vms`, req)
 }
 
 export async function deleteVM(name: string): Promise<void> {

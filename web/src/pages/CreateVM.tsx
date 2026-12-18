@@ -22,6 +22,7 @@ import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { useToastContext } from '../contexts/ToastContext'
+import { portForwardWarning } from '../lib/portForwardErrors'
 
 interface DiskRow {
   name: string
@@ -417,7 +418,7 @@ export default function CreateVM() {
         .map((l) => l.trim())
         .filter(Boolean)
       // guestOs is narrowed to 'linux' here — Windows returns above via Kryton.
-      await createVM({
+      const created = await createVM({
         name,
         image,
         cpus,
@@ -450,7 +451,13 @@ export default function CreateVM() {
         },
         ...(showAdvanced ? buildAdvancedCreateFields(advanced, guestOs) : {}),
       })
-      toast.success(`VM '${name}' created`)
+      const exposeWarning = portForwardWarning(name, created.port_forward_errors)
+      if (exposeWarning) {
+        // The VM exists, so go to it, but do not call this a clean success.
+        toast.warning(exposeWarning, 20000)
+      } else {
+        toast.success(`VM '${name}' created`)
+      }
       navigate(`/app/vms/${name}`)
     } catch (err) {
       const msg = formatUserError(err)
