@@ -100,13 +100,13 @@ Other schema additions already in the code are of the same kind (`users.enabled`
 
 Only what the repository already commits to is stated here. Anything beyond that is undecided and is not policy.
 
-- **Versioning.** [CHANGELOG.md](../CHANGELOG.md) states that the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and
+- **Versioning.** [CHANGELOG.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md) states that the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and
   follows Keep a Changelog. Releases are 0.x, and under SemVer 0.y.z anything may change at any time and the public API is not considered stable.
   Practice so far: required operational changes in a minor release (for example the Kubernetes 1.33 minimum in 0.8.0) are listed in that release's section on this page.
 - **Feature maturity.** Each feature carries a level in [FEATURE_MATURITY.md](FEATURE_MATURITY.md) (also `GET /api/v1/features`): GA has an upgrade path;
   Beta is operational with documented limits; Experimental has no production promise and sits behind `ZORVIA_EXPERIMENTAL=1`; Model only is not marketed as working.
-- **Security fixes** go to the releases listed in [SECURITY.md](../SECURITY.md); the 0.7.x window there is labelled proposed.
-- **Where changes are announced.** User-visible changes go in [CHANGELOG.md](../CHANGELOG.md) under `[Unreleased]` (Added, Changed, Fixed, Security, Dependencies, Documentation),
+- **Security fixes** go to the releases listed in [SECURITY.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/SECURITY.md); the 0.7.x window there is labelled proposed.
+- **Where changes are announced.** User-visible changes go in [CHANGELOG.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md) under `[Unreleased]` (Added, Changed, Fixed, Security, Dependencies, Documentation),
   and operator action goes on this page.
 - **Database changes** have been additive, and there are no down-migrations (see above). The commercial database refuses a schema newer than the build.
 - **Not committed to anywhere in the repository**, so not promised here: API deprecation periods, a stability guarantee for `/api/v1` routes, notice before
@@ -222,7 +222,7 @@ curl -sk https://<host>:30152/api/v1/auth/providers   # [] unless OIDC enabled
 | Surface | How to enable | Docs |
 |---------|---------------|------|
 | OIDC SSO | `ZORVIA_OIDC_ENABLED=1` + issuer/client/secret/redirect | [OIDC.md](OIDC.md) |
-| Enterprise plan APIs | `ZORVIA_EXPERIMENTAL=1` + `ZORVIA_FEATURE_*` | [PHASE5_ENTERPRISE.md](PHASE5_ENTERPRISE.md) |
+| Enterprise plan APIs | `ZORVIA_EXPERIMENTAL=1` + `ZORVIA_FEATURE_*` | [PHASE5_ENTERPRISE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/PHASE5_ENTERPRISE.md) |
 | Feature registry | always on | [FEATURE_MATURITY.md](FEATURE_MATURITY.md) |
 | Pods page (logs, exec, events, YAML, restart/delete) | admin role + `pods` delete / `pods/log` / `pods/exec` RBAC | [PODS.md](PODS.md) |
 | Rescue mode (hostname/SSH-key/enable-SSH) | admin role + `batch/jobs` RBAC | [RESCUE.md](RESCUE.md) |

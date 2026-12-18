@@ -547,11 +547,11 @@ impl ScriptGenerator {
 
 ## Examples
 
-Disk operations are covered by the commands above; see the repository [examples/](../examples/) directory for general VM and blueprint examples.
+Disk operations are covered by the commands above; see the repository [examples/](https://github.com/zyvorai/zyvor-zorvia/blob/main/examples) directory for general VM and blueprint examples.
 
 ## Related
 
 - [GOLDEN_IMAGES.md](GOLDEN_IMAGES.md) — CDI golden / containerdisk sources
 - [SNAPSHOTS.md](SNAPSHOTS.md) — snapshot before expansion windows
 - [WEB_CONSOLE.md](WEB_CONSOLE.md) — Fabric API day-2
-- [README.md](../README.md)
+- [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md)

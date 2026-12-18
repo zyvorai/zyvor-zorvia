@@ -2,7 +2,7 @@
 
 Three lookup tables: a shape, a stack, or an OS. No CRD authoring.
 
-[Back to the README](../README.md) · [Docs index](README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) · [Docs index](README.md)
 
 Look up a shape, ship a stack, or name an OS — three lookup tables, no CRD
 authoring.
@@ -49,4 +49,4 @@ zorvia template templates
 zorvia template show ubuntu-24.04
 ```
 
-Catalog: [docs/OS_TEMPLATES.md](OS_TEMPLATES.md) · gallery shot above under [Console gallery](../README.md#console-gallery).
+Catalog: [docs/OS_TEMPLATES.md](OS_TEMPLATES.md) · gallery shot above under [Console gallery](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md#console-gallery).

@@ -2,7 +2,7 @@
 
 Validate or generate a VM config from the CLI, or build one in Rust.
 
-[Back to the README](../README.md) · [Docs index](README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) · [Docs index](README.md)
 
 Zorvia is a library, not just a binary — validate or generate a VM config
 from the CLI, or build one programmatically in Rust:

@@ -8,4 +8,4 @@ zorvia api tui --interactive
 zorvia api tui --interactive --theme dark --namespace production
 ```
 
-Widget implementation lives under `src/tui/widgets/` (dialogs, forms, menus, notifications, progress). Architecture and contributor notes: [DEVELOPMENT.md](../DEVELOPMENT.md).
+Widget implementation lives under `src/tui/widgets/` (dialogs, forms, menus, notifications, progress). Architecture and contributor notes: [DEVELOPMENT.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/DEVELOPMENT.md).

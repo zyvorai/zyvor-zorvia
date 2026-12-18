@@ -2,7 +2,7 @@
 
 A resource pool is a named set of VMs with optional quota-like limits (max VMs, vCPUs,
 memory). It sits beside the label-based inventory (`inventory.zorvia.io/datacenter|cluster|folder`,
-see [VCENTER_FEATURE_MATRIX.md](VCENTER_FEATURE_MATRIX.md)) and adds a fourth level to the view:
+see [VCENTER_FEATURE_MATRIX.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/VCENTER_FEATURE_MATRIX.md)) and adds a fourth level to the view:
 datacenter > cluster > folder > pool. No new CRDs.
 
 Enable with `ZORVIA_EXPERIMENTAL=1` on the API server (otherwise 403 `EXPERIMENTAL_DISABLED`).

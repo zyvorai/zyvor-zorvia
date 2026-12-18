@@ -2,7 +2,7 @@
 
 The everyday loop once something is running.
 
-[Back to the README](../README.md) · [Docs index](README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) · [Docs index](README.md)
 
 Once something's running, the everyday loop:
 

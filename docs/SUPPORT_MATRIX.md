@@ -22,7 +22,7 @@ stack before relying on any number.
 ## Results, 2026-10-01
 
 Produced by `E2E_BACKUP=1 E2E_STORAGE_CLASS=zyvor-rbd-prod tests/e2e/guest.sh` (see
-[tests/e2e/README.md](../tests/e2e/README.md)).
+[tests/e2e/README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/tests/e2e/README.md)).
 
 | Scenario | Result | Time | Detail |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Produced by `E2E_BACKUP=1 E2E_STORAGE_CLASS=zyvor-rbd-prod tests/e2e/guest.sh` (
 | API pod restart, guest untouched | PASS | 43 s | `rollout status` to healthy; session still valid; VM still running |
 | Live migration under load | SKIP | n/a | Needs two schedulable nodes |
 
-The security checks in [SECURITY.md](../SECURITY.md) were also run live against this build
+The security checks in [SECURITY.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/SECURITY.md) were also run live against this build
 (permission matrix as Viewer/User/namespace-restricted, socket gating, MFA re-enrolment, logout,
 password change, lockout).
 
@@ -80,7 +80,7 @@ See [GUEST_AGENT.md](GUEST_AGENT.md).
 | Operations queue on Postgres: boot, snapshots, encrypted backup, restore, drill, API restart | PASS |
 | Audit trail: 199 existing entries imported; entries written on one replica visible on the other | PASS |
 | JSON documents: an alert rule created on one replica visible on the other, deleted from the other | PASS |
-| `helm template`: refuses `replicaCount > 1` without a database, leader election or the local-state acknowledgement; renders no PVC and no `Recreate` for [values-ha.yaml](../charts/zorvia/values-ha.yaml) | PASS (not installed with Helm on the lab; the lab is deployed by script) |
+| `helm template`: refuses `replicaCount > 1` without a database, leader election or the local-state acknowledgement; renders no PVC and no `Recreate` for [values-ha.yaml](https://github.com/zyvorai/zyvor-zorvia/blob/main/charts/zorvia/values-ha.yaml) | PASS (not installed with Helm on the lab; the lab is deployed by script) |
 
 | Leader pod killed during an off-cluster backup | PASS: re-queued after ~120 s, completed encrypted at 188 s, one interruption recorded |
 | PostgreSQL pod deleted under load | PASS after a fix: first run answered 401 (clients would sign out) and hung requests; now 503 with `Retry-After`, bounded requests, automatic reconnect |
