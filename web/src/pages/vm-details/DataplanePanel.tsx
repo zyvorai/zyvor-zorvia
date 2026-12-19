@@ -912,7 +912,7 @@ function TagList({
               <button
                 type="button"
                 onClick={() => onRemove(item)}
-                className="text-[var(--zf-muted)] hover:text-[var(--zf-danger)]"
+                className="text-[var(--zf-link)] hover:text-[var(--zf-link-hover)]"
                 aria-label={`Remove ${item}`}
               >
                 <X className="w-3 h-3" />

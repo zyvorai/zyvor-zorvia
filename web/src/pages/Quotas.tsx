@@ -179,7 +179,7 @@ export default function Quotas() {
                   render: (q) => {
                     const key = `${q.namespace}/${q.name}`
                     return (
-                      <button onClick={() => handleDelete(q.namespace, q.name)} disabled={deletingKey === key} className="p-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 rounded-lg transition-colors disabled:opacity-50" title="Delete quota">
+                      <button onClick={() => handleDelete(q.namespace, q.name)} disabled={deletingKey === key} className="p-1.5 text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 rounded-lg transition-colors disabled:opacity-50" title="Delete quota">
                         {deletingKey === key ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                       </button>
                     )

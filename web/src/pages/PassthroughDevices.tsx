@@ -192,7 +192,7 @@ export default function PassthroughDevices() {
                       <td>{p.kind}</td>
                       <td className="font-mono">{p.selector}</td>
                       <td className="text-right">
-                        <button type="button" aria-label={`Remove ${p.resource_name}`} onClick={() => void remove(p.resource_name)} className="text-[var(--zf-muted)] hover:text-[var(--zf-danger)]">
+                        <button type="button" aria-label={`Remove ${p.resource_name}`} onClick={() => void remove(p.resource_name)} className="text-[var(--zf-link)] hover:text-[var(--zf-link-hover)]">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </td>

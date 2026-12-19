@@ -1004,7 +1004,7 @@ export default function CreateVM() {
                       <button
                         type="button"
                         onClick={() => removeDiskRow(i)}
-                        className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 transition-colors"
+                        className="p-1.5 rounded-md text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 transition-colors"
                         title="Remove"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -1293,7 +1293,7 @@ export default function CreateVM() {
                             <button
                               type="button"
                               onClick={() => removePortForwardRow(i)}
-                              className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 transition-colors"
+                              className="p-1.5 rounded-md text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 transition-colors"
                               title="Remove"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -1426,7 +1426,7 @@ export default function CreateVM() {
                             <button
                               type="button"
                               onClick={() => removeNicRow(i)}
-                              className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 transition-colors"
+                              className="p-1.5 rounded-md text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 transition-colors"
                               title="Remove"
                             >
                               <X className="w-3.5 h-3.5" />

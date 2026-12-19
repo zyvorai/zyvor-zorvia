@@ -1126,6 +1126,14 @@ a.zf-btn-danger:hover {
   background: var(--zf-hover-tint);
   color: var(--zf-ink);
 }
+/* Icon buttons that act on a row (delete pod, ...): Apple blue like every other action. */
+.console-icon-btn-blue {
+  color: var(--zf-link);
+}
+.console-icon-btn-blue:hover {
+  background: color-mix(in srgb, var(--zf-cta) 12%, transparent);
+  color: var(--zf-link-hover);
+}
 .console-menu-toggle {
   flex: 0 0 auto;
 }

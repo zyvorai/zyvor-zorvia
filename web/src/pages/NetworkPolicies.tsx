@@ -162,7 +162,7 @@ export default function NetworkPolicies() {
                   header: 'Actions',
                   className: 'text-right',
                   render: (p) => (
-                    <button onClick={() => handleDelete(p)} disabled={deletingName === p.name} className="p-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 rounded-lg transition-colors disabled:opacity-50" title="Delete policy">
+                    <button onClick={() => handleDelete(p)} disabled={deletingName === p.name} className="p-1.5 text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 rounded-lg transition-colors disabled:opacity-50" title="Delete policy">
                       {deletingName === p.name ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                     </button>
                   ),
