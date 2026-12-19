@@ -828,6 +828,46 @@ pub mod web {
         }
 
         #[tokio::test]
+        async fn refresh_swaps_a_live_session_for_a_new_token_and_dies_with_logout() {
+            let db = crate::api::auth::UserDb::open(":memory:").unwrap();
+            db.seed_admin("admin", "Operator-Pass-1").unwrap();
+            let app = build_router(state_with(db).await);
+            let body = login(&app, "Operator-Pass-1").await;
+            let old = body["token"].as_str().unwrap().to_string();
+
+            // No credential, or one that is not a session token, is refused.
+            let (st, _) = call(&app, "POST", "/api/v1/auth/refresh", None, None).await;
+            assert_eq!(st, StatusCode::UNAUTHORIZED);
+            let (st, _) = call(
+                &app,
+                "POST",
+                "/api/v1/auth/refresh",
+                Some("not-a-jwt"),
+                None,
+            )
+            .await;
+            assert_eq!(st, StatusCode::UNAUTHORIZED);
+
+            let (st, r) = call(&app, "POST", "/api/v1/auth/refresh", Some(&old), None).await;
+            assert_eq!(st, StatusCode::OK, "{r}");
+            let new = r["token"].as_str().unwrap().to_string();
+            assert_ne!(new, old);
+            assert_eq!(r["username"], "admin");
+            assert_eq!(r["role"], "admin");
+            let (st, me) = call(&app, "GET", "/api/v1/auth/me", Some(&new), None).await;
+            assert_eq!(st, StatusCode::OK);
+            assert_eq!(me["username"], "admin");
+
+            // Logout revokes the whole chain: neither token can be renewed any more.
+            let (st, _) = call(&app, "POST", "/api/v1/auth/logout", Some(&new), None).await;
+            assert_eq!(st, StatusCode::OK);
+            for t in [&old, &new] {
+                let (st, _) = call(&app, "POST", "/api/v1/auth/refresh", Some(t), None).await;
+                assert_eq!(st, StatusCode::UNAUTHORIZED);
+            }
+        }
+
+        #[tokio::test]
         async fn a_provided_password_is_never_gated() {
             let db = crate::api::auth::UserDb::open(":memory:").unwrap();
             db.seed_admin("admin", "Operator-Pass-1").unwrap();
@@ -1036,6 +1076,7 @@ pub mod web {
             // Auth (Zorvia)
             .route("/v1/auth/login", post(auth_login))
             .route("/v1/auth/me", get(auth_me))
+            .route("/v1/auth/refresh", post(auth_refresh))
             .route("/v1/auth/providers", get(auth_providers))
             .route("/v1/auth/totp/setup", post(auth_totp_setup))
             .route("/v1/auth/totp/verify", post(auth_totp_verify))
@@ -2206,6 +2247,14 @@ pub mod web {
     async fn auth_me(State(state): State<SharedState>, headers: HeaderMap) -> impl IntoResponse {
         let auth = auth_shared(&state).await;
         crate::api::auth::me_handler(axum::extract::State(auth), headers).await
+    }
+
+    async fn auth_refresh(
+        State(state): State<SharedState>,
+        headers: HeaderMap,
+    ) -> impl IntoResponse {
+        let auth = auth_shared(&state).await;
+        crate::api::auth::refresh_handler(axum::extract::State(auth), headers).await
     }
 
     async fn auth_providers(State(state): State<SharedState>) -> impl IntoResponse {

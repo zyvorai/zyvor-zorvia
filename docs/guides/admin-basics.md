@@ -39,3 +39,7 @@ Changing a value such as `labMode` rolls the pod in about a minute. Read the rel
 ## Several installs in one cluster
 
 Possible, with a different release name, namespace and NodePort for each. Cluster-scoped RBAC is named after the release.
+
+## How long a sign-in lasts
+
+A console sign-in is a token that lasts `ZORVIA_JWT_TTL_MINUTES` (default 60, at most 1440). While you use the console it swaps that token for a fresh one once half of the lifetime is gone, so an active session does not drop. Renewal stops `ZORVIA_JWT_MAX_SESSION_MINUTES` after you signed in (default 1440, so one day at most), and you then see "Session expired" and sign in again. Signing out, changing a password or disabling an account revokes the whole chain at once. API tokens are not affected; they have their own expiry.
