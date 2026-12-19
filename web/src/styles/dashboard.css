@@ -95,3 +95,4 @@
   .zd-tile, .zd-bar span { transition: none; }
   .zd-tile:hover { transform: none; }
 }
+.zd-donut-row { display: flex; justify-content: center; margin: 0 0 1rem; }

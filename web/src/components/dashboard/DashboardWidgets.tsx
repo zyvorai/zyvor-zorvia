@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import type { VM } from '../../api/vm'
+import { FleetDonut } from '../charts/FleetDonut'
 import '../../styles/dashboard.css'
 
 type VMState = VM['state']
@@ -88,6 +89,12 @@ export function FleetBar({ vms }: { vms: VM[] }) {
   const summary = counts.map((c) => `${c.n} ${STATE_META[c.state].label.toLowerCase()}`).join(', ')
   return (
     <div>
+      <div className="zd-donut-row">
+        <FleetDonut
+          slices={counts.map((c) => ({ key: c.state, label: STATE_META[c.state].label, value: c.n, color: STATE_META[c.state].color }))}
+          centreLabel={vms.length === 1 ? 'VM' : 'VMs'}
+        />
+      </div>
       <div className="zd-bar" role="img" aria-label={`Fleet by state: ${summary || 'no VMs'}`}>
         {counts.map((c) => (
           <span
