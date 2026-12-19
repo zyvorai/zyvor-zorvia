@@ -1172,7 +1172,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
                   {snap.description && <div className="text-xs text-[var(--zf-muted)] mt-0.5">{snap.description}</div>}
                   {snap.warning && (
                     <div className="text-xs text-[var(--zf-warn,#b45309)] mt-0.5" role="note">
-                      Config only: {snap.warning}
+                      {snap.warning}
                     </div>
                   )}
                 </>
