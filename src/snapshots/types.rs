@@ -60,6 +60,18 @@ impl SnapshotInfo {
         self.total_volumes > 0 && self.excluded_volumes.len() >= self.total_volumes
     }
 
+    /// True when this snapshot holds disk data worth keeping after its VM is
+    /// gone. A snapshot that is still in progress is treated as holding data
+    /// (its volume counts are not known yet); a finished one holds data when at
+    /// least one volume was captured. A config-only snapshot has nothing to
+    /// restore without its VM.
+    pub fn holds_disk_data(&self) -> bool {
+        if !self.ready_to_use {
+            return true;
+        }
+        self.total_volumes > self.excluded_volumes.len()
+    }
+
     pub fn new(
         name: impl Into<String>,
         vm_name: impl Into<String>,

@@ -2872,13 +2872,20 @@ pub mod web {
         State(state): State<SharedState>,
         headers: HeaderMap,
         Path(name): Path<String>,
+        Query(opts): Query<DeleteVmQuery>,
     ) -> impl IntoResponse {
         let s = state.read().await;
         let namespace = s.namespace.clone();
         let client = s.client();
+        let kube = s.kube_client.client();
         drop(s);
         let _ = client.delete_vm_port_forwards(&namespace, &name).await;
         let result = client.delete_vm(&namespace, &name).await;
+        let snapshots = if result.is_ok() {
+            Some(cleanup_vm_snapshots(kube, &namespace, &name, opts.delete_snapshots).await)
+        } else {
+            None
+        };
         record_audit(
             &state,
             &headers,
@@ -2892,7 +2899,17 @@ pub mod web {
         webhook_handlers::dispatch_webhook_event(WebhookEvent::VMDeleted, &name, result.is_ok())
             .await;
         match result {
-            Ok(_) => StatusCode::NO_CONTENT.into_response(),
+            Ok(_) => {
+                let mut resp = StatusCode::NO_CONTENT.into_response();
+                // Tell the caller when snapshots with disk data were left in place.
+                if let Some(kept) = snapshots.as_ref().map(|r| r.kept.len()).filter(|n| *n > 0) {
+                    resp.headers_mut().insert(
+                        "x-zorvia-snapshots-kept",
+                        axum::http::HeaderValue::from(kept),
+                    );
+                }
+                resp
+            }
             Err(e) => {
                 let (st, j) = vm_action_error("DELETE_FAILED", &e);
                 (st, j).into_response()
@@ -3271,6 +3288,35 @@ pub mod web {
         pub namespace: Option<String>,
     }
 
+    /// Options for deleting a VM. `delete_snapshots=true` also removes snapshots
+    /// that hold disk data; by default only config-only snapshots are removed.
+    #[derive(Deserialize, Default)]
+    pub struct DeleteVmQuery {
+        #[serde(default)]
+        pub delete_snapshots: bool,
+    }
+
+    /// Remove the snapshots of a VM that was just deleted so none are orphaned.
+    async fn cleanup_vm_snapshots(
+        kube: kube::Client,
+        namespace: &str,
+        vm: &str,
+        delete_all: bool,
+    ) -> crate::snapshots::manager::SnapshotCleanup {
+        let report = crate::snapshots::SnapshotManager::from_client(kube, namespace)
+            .cleanup_after_vm_delete(vm, delete_all)
+            .await;
+        if !report.deleted.is_empty() || !report.kept.is_empty() || !report.failed.is_empty() {
+            log::info!(
+                "deleted VM '{vm}': removed {} snapshot(s), kept {} with disk data, {} failed",
+                report.deleted.len(),
+                report.kept.len(),
+                report.failed.len()
+            );
+        }
+        report
+    }
+
     async fn list_vms_handler(
         State(state): State<SharedState>,
         Query(query): Query<VmQuery>,
@@ -3446,14 +3492,23 @@ pub mod web {
         State(state): State<SharedState>,
         headers: HeaderMap,
         Path((ns, name)): Path<(String, String)>,
+        Query(opts): Query<DeleteVmQuery>,
     ) -> impl IntoResponse {
         if let Some(resp) = validate_k8s_params(&[("namespace", &ns), ("name", &name)]) {
             return resp;
         }
 
-        let client = state.read().await.client();
+        let (client, kube) = {
+            let s = state.read().await;
+            (s.client(), s.kube_client.client())
+        };
 
         let result = client.delete_vm(&ns, &name).await;
+        let snapshots = if result.is_ok() {
+            Some(cleanup_vm_snapshots(kube, &ns, &name, opts.delete_snapshots).await)
+        } else {
+            None
+        };
         let user = audit_username(&headers, &state.read().await.auth);
         record_audit_as(
             &state,
@@ -3470,7 +3525,10 @@ pub mod web {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::DELETE, "/api/v1/vms/{ns}/{name}");
                 ok_json(&ApiResponse::success(
-                    &serde_json::json!({"message": format!("VM '{}' deleted", name)}),
+                    &serde_json::json!({
+                        "message": format!("VM '{}' deleted", name),
+                        "snapshots": snapshots,
+                    }),
                     &ctx.request_id,
                 ))
             }

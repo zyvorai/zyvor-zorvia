@@ -61,6 +61,12 @@ curl -sk -X DELETE $B/api/vms/web1 -H "Authorization: Bearer $TOKEN"
 
 The call returns 204 immediately, but removing the VM took **one to two minutes** because the instance and its pod terminate gracefully. The exposed-port Service was removed with the VM.
 
-:::caution
-Snapshots are **not** deleted with the VM. In the test, the snapshot object for the deleted VM was still present afterwards. List and delete leftovers with `kubectl get vmsnapshot` in the VM's namespace. See [Snapshots, clones and resizing](snapshots-clone-resize.md).
+:::note
+Deleting a VM also removes its **config-only snapshots** (snapshots that captured no disk data, such as those of container-disk VMs), because there is nothing to restore without the VM. Snapshots that hold disk data are **kept** so you can still restore them, and the delete response carries the header `X-Zorvia-Snapshots-Kept: <n>` when any were left. To remove those too, delete with `?delete_snapshots=true`:
+
+```bash
+curl -sk -X DELETE "$B/api/vms/web1?delete_snapshots=true" -H "Authorization: Bearer $TOKEN"
+```
+
+Releases before this change left every snapshot behind; list leftovers with `kubectl get vmsnapshot` in the VM's namespace. See [Snapshots, clones and resizing](snapshots-clone-resize.md).
 :::
