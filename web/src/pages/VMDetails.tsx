@@ -1267,6 +1267,10 @@ const LOG_PRIORITY_DOT: Record<string, string> = {
   debug: 'bg-zinc-600',
 }
 
+/** Fixed height for every state of the console panel (loading, empty, streaming) so the page
+ * height does not change as lines arrive or the log empties on a restart. */
+const LOG_BODY_CLASS = 'h-[36rem] max-h-[70vh] overflow-y-auto [overflow-anchor:none] px-3 py-2'
+
 function LogsTab({ vm }: { vm: VM }) {
   const [logs, setLogs] = useState<VMLogEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -1378,13 +1382,14 @@ function LogsTab({ vm }: { vm: VM }) {
       )}
 
       {!error && loading && displayLogs.length === 0 && (
-        <AppleTerminalFrame title={`${vm.name} — console`} empty emptyMessage="Loading console output..." />
+        <AppleTerminalFrame title={`${vm.name} — console`} empty emptyMessage="Loading console output..." bodyClassName={LOG_BODY_CLASS} />
       )}
 
       {!error && !loading && displayLogs.length === 0 && (
         <AppleTerminalFrame
           title={`${vm.name} — console`}
           empty
+          bodyClassName={LOG_BODY_CLASS}
           emptyMessage={
             vm.state === 'stopped'
               ? 'No console output captured yet — it appears here once this VM has booted at least once.'
@@ -1399,7 +1404,7 @@ function LogsTab({ vm }: { vm: VM }) {
           live={autoRefresh}
           bodyRef={termRef}
           onBodyScroll={onTermScroll}
-          bodyClassName="h-[36rem] max-h-[70vh] overflow-y-auto [overflow-anchor:none] px-3 py-2"
+          bodyClassName={LOG_BODY_CLASS}
         >
           {displayLogs.map((log, i) => {
             let ts = ''
