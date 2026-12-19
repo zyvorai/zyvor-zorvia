@@ -26,6 +26,7 @@ import AtlasSection from './storage/AtlasSection'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
 import { formatUserError } from '../utils/apiError'
+import { describeRookLoadError } from '../utils/rookError'
 import ErrorBanner from '../components/ErrorBanner'
 import { PageHeader } from '../components/ui/PageHeader'
 import { useConfirm } from '../hooks/useConfirm'
@@ -71,7 +72,10 @@ export default function RookStorage() {
     } catch (err) {
       const msg = formatUserError(err)
       setLoadError(msg)
-      if (!silent) toastFailure(toast, 'Failed to load Rook-Ceph status', err)
+      // The banner already explains an unavailable Rook; a toast with the same text is noise.
+      if (!silent && describeRookLoadError(msg, namespace).hints.length === 0) {
+        toastFailure(toast, 'Failed to load Rook-Ceph status', err)
+      }
     } finally {
       if (!silent) setLoading(false)
     }
@@ -117,9 +121,18 @@ export default function RookStorage() {
 
   return (
     <div className="space-y-6">
-      {loadError && (
-        <ErrorBanner title="Could not load Rook-Ceph status" headline={loadError} onRetry={() => void loadAll()} />
-      )}
+      {loadError && (() => {
+        const problem = describeRookLoadError(loadError, namespace)
+        return (
+          <ErrorBanner
+            title={problem.hints.length > 0 ? 'Rook-Ceph is not available' : 'Could not load Rook-Ceph status'}
+            headline={problem.headline}
+            hints={problem.hints}
+            technicalDetail={problem.technicalDetail || undefined}
+            onRetry={() => void loadAll()}
+          />
+        )
+      })()}
       <PageHeader
         title="Distributed Storage"
         description="Rook-Ceph cluster, block pools, filesystems, and object stores"
