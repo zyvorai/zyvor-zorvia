@@ -23,7 +23,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Operate',
-      items: ['SNAPSHOTS', 'DISK_MANAGEMENT', 'NETWORK_MANAGEMENT', 'VM_IMPORT', 'OFFCLUSTER_BACKUP', 'MAINTENANCE'],
+      items: ['guides/connect-and-power', 'guides/snapshots-clone-resize', 'SNAPSHOTS', 'DISK_MANAGEMENT', 'NETWORK_MANAGEMENT', 'VM_IMPORT', 'OFFCLUSTER_BACKUP', 'MAINTENANCE'],
     },
     {
       type: 'category',
