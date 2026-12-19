@@ -232,7 +232,7 @@ pub fn classify_hotplug_error(action: &str, raw: &str) -> (u16, &'static str, St
             return (
                 501,
                 "UNSUPPORTED",
-                format!("{action} is not supported on this cluster (requires the KubeVirt HotplugNICs feature gate + Multus)"),
+                format!("{action} is not supported on this cluster (requires Multus, and on KubeVirt before v1.4 the HotplugNICs feature gate; see the Hotplug tab)"),
             );
         }
         return (
@@ -256,7 +256,7 @@ pub fn classify_hotplug_error(action: &str, raw: &str) -> (u16, &'static str, St
         return (
             501,
             "UNSUPPORTED",
-            format!("{action} is not supported on this cluster (requires the KubeVirt HotplugNICs feature gate + Multus)"),
+            format!("{action} is not supported on this cluster (requires Multus, and on KubeVirt before v1.4 the HotplugNICs feature gate; see the Hotplug tab)"),
         );
     }
     if lower.contains("conflict") || lower.contains("already exists") {
