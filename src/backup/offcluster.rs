@@ -22,6 +22,61 @@ use kube::core::{ApiResource, DynamicObject, GroupVersionKind};
 use serde_json::{json, Value};
 use std::time::Duration;
 
+/// Which object store the S3 target is, so the endpoint and region can be derived instead of typed.
+/// Everything speaks the S3 API: AWS S3 natively, Google Cloud Storage through its S3 interoperability
+/// endpoint (HMAC keys). Azure Blob has no S3 API and is refused with a pointer to the gateway route.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Provider {
+    /// Any S3-compatible endpoint (MinIO, Ceph RGW, Atlas, ...): endpoint is required.
+    S3,
+    Aws,
+    Gcs,
+}
+
+impl Provider {
+    pub fn parse(v: Option<&str>) -> Result<Self> {
+        match v.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+            None | Some("") | Some("s3") => Ok(Self::S3),
+            Some("aws") => Ok(Self::Aws),
+            Some("gcs") | Some("gcp") | Some("google") => Ok(Self::Gcs),
+            Some("azure") => bail!(
+                "ZORVIA_BACKUP_S3_PROVIDER=azure is not supported: Azure Blob Storage has no S3 API. \
+                 Put an S3 gateway (MinIO or S3Proxy) in front of the storage account and use provider s3 \
+                 with the gateway's endpoint; see docs/OFFCLUSTER_BACKUP.md"
+            ),
+            Some(other) => bail!(
+                "ZORVIA_BACKUP_S3_PROVIDER '{other}' is not one of s3, aws, gcs"
+            ),
+        }
+    }
+
+    /// Endpoint and region to use: what was set wins, the provider fills the rest.
+    pub fn resolve(
+        self,
+        endpoint: Option<String>,
+        region: Option<String>,
+    ) -> Result<(String, String)> {
+        match self {
+            Self::S3 => Ok((
+                endpoint.ok_or_else(|| anyhow!("ZORVIA_BACKUP_S3_ENDPOINT is not set"))?,
+                region.unwrap_or_else(|| "us-east-1".into()),
+            )),
+            Self::Aws => {
+                let region = region.ok_or_else(|| {
+                    anyhow!("ZORVIA_BACKUP_S3_REGION is required for provider aws (the bucket's region, e.g. eu-west-1)")
+                })?;
+                let endpoint =
+                    endpoint.unwrap_or_else(|| format!("https://s3.{region}.amazonaws.com"));
+                Ok((endpoint, region))
+            }
+            Self::Gcs => Ok((
+                endpoint.unwrap_or_else(|| "https://storage.googleapis.com".into()),
+                region.unwrap_or_else(|| "auto".into()),
+            )),
+        }
+    }
+}
+
 /// Where and how backups leave the cluster.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OffClusterTarget {
@@ -47,12 +102,14 @@ impl OffClusterTarget {
     /// backup in-cluster).
     pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Option<Self>> {
         let opt = |k: &str| get(k).filter(|v| !v.trim().is_empty());
+        let provider = Provider::parse(opt("ZORVIA_BACKUP_S3_PROVIDER").as_deref())?;
         let endpoint = opt("ZORVIA_BACKUP_S3_ENDPOINT");
         let bucket = opt("ZORVIA_BACKUP_S3_BUCKET");
-        if endpoint.is_none() && bucket.is_none() {
+        if endpoint.is_none() && bucket.is_none() && provider == Provider::S3 {
             return Ok(None);
         }
-        let endpoint = endpoint.ok_or_else(|| anyhow!("ZORVIA_BACKUP_S3_ENDPOINT is not set"))?;
+        let region = opt("ZORVIA_BACKUP_S3_REGION");
+        let (endpoint, region) = provider.resolve(endpoint, region)?;
         let bucket = bucket.ok_or_else(|| anyhow!("ZORVIA_BACKUP_S3_BUCKET is not set"))?;
         if !(endpoint.starts_with("https://") || endpoint.starts_with("http://")) {
             bail!("ZORVIA_BACKUP_S3_ENDPOINT must start with http:// or https://");
@@ -74,13 +131,16 @@ impl OffClusterTarget {
                 .transpose()
         };
         let lock_days = num("ZORVIA_BACKUP_LOCK_DAYS")?;
+        if lock_mode.is_some() && provider == Provider::Gcs {
+            bail!("Google Cloud Storage has no S3 Object Lock; remove ZORVIA_BACKUP_LOCK_MODE and set a retention policy on the bucket instead");
+        }
         if lock_mode.is_some() && lock_days.is_none() {
             bail!("ZORVIA_BACKUP_LOCK_DAYS is required when a lock mode is set");
         }
 
         Ok(Some(Self {
             endpoint,
-            region: opt("ZORVIA_BACKUP_S3_REGION").unwrap_or_else(|| "us-east-1".into()),
+            region,
             bucket,
             prefix: opt("ZORVIA_BACKUP_S3_PREFIX").unwrap_or_default(),
             secret_name,
@@ -842,6 +902,87 @@ mod tests {
         assert_eq!(
             job_state(&failed),
             JobState::Failed("BackoffLimitExceeded".into())
+        );
+    }
+
+    #[test]
+    fn aws_provider_derives_the_regional_endpoint() {
+        let t = OffClusterTarget::from_lookup(lookup(&[
+            ("ZORVIA_BACKUP_S3_PROVIDER", "aws"),
+            ("ZORVIA_BACKUP_S3_REGION", "eu-west-1"),
+            ("ZORVIA_BACKUP_S3_BUCKET", "b"),
+            ("ZORVIA_BACKUP_S3_SECRET", "s"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(t.endpoint, "https://s3.eu-west-1.amazonaws.com");
+        assert_eq!(t.region, "eu-west-1");
+    }
+
+    #[test]
+    fn aws_needs_a_region_but_keeps_an_explicit_endpoint() {
+        let err = OffClusterTarget::from_lookup(lookup(&[
+            ("ZORVIA_BACKUP_S3_PROVIDER", "aws"),
+            ("ZORVIA_BACKUP_S3_BUCKET", "b"),
+            ("ZORVIA_BACKUP_S3_SECRET", "s"),
+        ]))
+        .unwrap_err();
+        assert!(err.to_string().contains("ZORVIA_BACKUP_S3_REGION"));
+        let t = OffClusterTarget::from_lookup(lookup(&[
+            ("ZORVIA_BACKUP_S3_PROVIDER", "aws"),
+            ("ZORVIA_BACKUP_S3_REGION", "us-east-2"),
+            ("ZORVIA_BACKUP_S3_ENDPOINT", "https://s3.vpce.example"),
+            ("ZORVIA_BACKUP_S3_BUCKET", "b"),
+            ("ZORVIA_BACKUP_S3_SECRET", "s"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(t.endpoint, "https://s3.vpce.example");
+    }
+
+    #[test]
+    fn gcs_provider_uses_the_interoperability_endpoint_and_refuses_object_lock() {
+        let base = [
+            ("ZORVIA_BACKUP_S3_PROVIDER", "gcs"),
+            ("ZORVIA_BACKUP_S3_BUCKET", "b"),
+            ("ZORVIA_BACKUP_S3_SECRET", "s"),
+        ];
+        let t = OffClusterTarget::from_lookup(lookup(&base))
+            .unwrap()
+            .unwrap();
+        assert_eq!(t.endpoint, "https://storage.googleapis.com");
+        assert_eq!(t.region, "auto");
+        let mut locked = base.to_vec();
+        locked.push(("ZORVIA_BACKUP_LOCK_MODE", "GOVERNANCE"));
+        locked.push(("ZORVIA_BACKUP_LOCK_DAYS", "7"));
+        let err = OffClusterTarget::from_lookup(lookup(&locked)).unwrap_err();
+        assert!(err.to_string().contains("Object Lock"));
+    }
+
+    #[test]
+    fn azure_is_refused_with_the_gateway_route() {
+        let err = OffClusterTarget::from_lookup(lookup(&[("ZORVIA_BACKUP_S3_PROVIDER", "azure")]))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("no S3 API") && err.contains("gateway"));
+        assert!(Provider::parse(Some("nope")).is_err());
+    }
+
+    #[test]
+    fn plain_s3_is_unchanged() {
+        assert!(OffClusterTarget::from_lookup(lookup(&[]))
+            .unwrap()
+            .is_none());
+        let t = OffClusterTarget::from_lookup(lookup(&[
+            ("ZORVIA_BACKUP_S3_ENDPOINT", "http://minio:9000"),
+            ("ZORVIA_BACKUP_S3_BUCKET", "b"),
+            ("ZORVIA_BACKUP_S3_SECRET", "s"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            (t.endpoint.as_str(), t.region.as_str()),
+            ("http://minio:9000", "us-east-1")
         );
     }
 
