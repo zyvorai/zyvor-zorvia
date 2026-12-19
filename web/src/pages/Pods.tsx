@@ -334,7 +334,7 @@ export default function Pods() {
           </button>
           <button
             type="button"
-            className="console-icon-btn"
+            className="console-icon-btn console-icon-btn-blue"
             onClick={() => void removePod(p)}
             disabled={!caps.delete || busy === podKey(p)}
             aria-label={`Delete ${p.name}`}
@@ -503,7 +503,7 @@ export default function Pods() {
               </button>
               <button
                 type="button"
-                className="console-icon-btn"
+                className="console-icon-btn console-icon-btn-blue"
                 onClick={() => void removePod(activePod)}
                 disabled={!caps.delete || busy === active.key}
                 aria-label="Delete pod"

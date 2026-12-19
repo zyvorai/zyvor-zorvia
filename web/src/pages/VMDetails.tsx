@@ -239,7 +239,7 @@ export default function VMDetails() {
           {canAdmin && (
             <button
               onClick={() => setShowDeleteConfirm(true)}
-              className="p-1.5 rounded-lg text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 transition-colors"
+              className="p-1.5 rounded-lg text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 transition-colors"
               title="Delete VM"
             >
               <Trash2 className="w-4 h-4" />
@@ -952,7 +952,7 @@ function PortForwardsSection({ vm, onUpdated }: { vm: VM; onUpdated: () => void 
                     onClick={() => handleRemove(f.host_port)}
                     disabled={removingPort === f.host_port}
                     title="Remove port forward"
-                    className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 disabled:opacity-50 transition-colors"
+                    className="p-1.5 rounded-md text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 disabled:opacity-50 transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1097,7 +1097,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
       <div className="flex justify-between items-center">
         <button
           onClick={() => { setLoading(true); loadSnapshots() }}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-ink)] text-sm transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] text-sm transition-colors"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           Refresh
@@ -1359,7 +1359,7 @@ function LogsTab({ vm }: { vm: VM }) {
           </button>
           <button
             onClick={() => loadLogs()}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-ink)] text-sm transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] text-sm transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh

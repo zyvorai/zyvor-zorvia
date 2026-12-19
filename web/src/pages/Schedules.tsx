@@ -239,7 +239,7 @@ export default function Schedules() {
                       <button onClick={() => handleToggle(s)} disabled={busyName === s.name} className="p-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] rounded-lg transition-colors disabled:opacity-50" title={s.enabled ? 'Disable' : 'Enable'}>
                         {s.enabled ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
                       </button>
-                      <button onClick={() => handleDelete(s)} disabled={busyName === s.name} className="p-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 rounded-lg transition-colors disabled:opacity-50" title="Delete">
+                      <button onClick={() => handleDelete(s)} disabled={busyName === s.name} className="p-1.5 text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 rounded-lg transition-colors disabled:opacity-50" title="Delete">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>

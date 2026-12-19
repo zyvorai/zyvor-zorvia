@@ -312,7 +312,7 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
       <div className="flex justify-end">
         <button
           onClick={() => void load()}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-ink)] text-sm"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] text-sm"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           Refresh
