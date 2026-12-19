@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- NIC hotplug setup. `GET /api/v1/network/hotplug-readiness` reports whether the KubeVirt `HotplugNICs` feature gate is on and whether Multus is installed, and `POST /api/v1/network/hotplug-readiness/enable-gate` (cluster.admin, audited) turns the gate on. The VM Hotplug tab shows a checklist while either is missing: an Enable button (after a confirmation that it is cluster-wide) for the gate, and the exact `kubectl apply` for Multus, which an administrator runs because it is a cluster-wide privileged daemonset. Enabling the gate needs Helm `devices.managePermitted` (patch on kubevirts); without it the console says so.
 - Sliding sessions: `POST /api/v1/auth/refresh` swaps a still-valid session token for a fresh one, and the console calls it while you are active (once half of the token's lifetime is used). A session can be kept alive this way for at most `ZORVIA_JWT_MAX_SESSION_MINUTES` (default 1440) after sign-in; logout or a password change still revokes it. `ZORVIA_JWT_TTL_MINUTES` (default 60) stays the lifetime of a single token.
 
 ### Changed

@@ -244,7 +244,7 @@ pub async fn devices_preflight_handler(
 // Changing which hardware VMs may take is a cluster setting, so it needs cluster.admin, is audited,
 // and needs the service account to be allowed to patch the KubeVirt CR (Helm `devices.managePermitted`).
 
-async fn kubevirt_cr(
+pub(super) async fn kubevirt_cr(
     client: &kube::Client,
 ) -> Result<(DynamicObject, Api<DynamicObject>), (u16, &'static str, String)> {
     let ar = ApiResource::from_gvk(&GroupVersionKind::gvk("kubevirt.io", "v1", "KubeVirt"));
@@ -263,7 +263,7 @@ async fn kubevirt_cr(
     Ok((cr, api))
 }
 
-fn patch_error(e: kube::Error) -> (u16, &'static str, String) {
+pub(super) fn patch_error(e: kube::Error) -> (u16, &'static str, String) {
     match e {
         kube::Error::Api(a) if a.code == 403 => (
             403,
@@ -356,7 +356,7 @@ pub async fn devices_unpermit_handler(
     reply(outcome)
 }
 
-fn reply(
+pub(super) fn reply(
     outcome: Result<serde_json::Value, (u16, &'static str, String)>,
 ) -> axum::response::Response {
     match outcome {

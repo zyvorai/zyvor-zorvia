@@ -262,6 +262,11 @@ pub fn required_permission(method: &str, path: &str) -> Option<ApiPermission> {
     if path == "/v1/vm-lint" {
         return Some(ApiPermission::VmCreate);
     }
+    // Turning on a KubeVirt feature gate is a cluster setting; the readiness read is open to any
+    // authenticated user (the Hotplug tab shows it).
+    if path == "/v1/network/hotplug-readiness/enable-gate" {
+        return Some(ApiPermission::ClusterAdmin);
+    }
     // Changing which hardware VMs may take is a cluster setting.
     if path == "/v1/devices/permitted" {
         return Some(ApiPermission::ClusterAdmin);
@@ -460,6 +465,14 @@ mod tests {
         assert_eq!(
             required_permission("GET", "/v1/devices"),
             Some(ClusterAdmin)
+        );
+        assert_eq!(
+            required_permission("POST", "/v1/network/hotplug-readiness/enable-gate"),
+            Some(ClusterAdmin)
+        );
+        assert_eq!(
+            required_permission("GET", "/v1/network/hotplug-readiness"),
+            None
         );
         assert_eq!(
             required_permission("POST", "/v1/devices/permitted"),

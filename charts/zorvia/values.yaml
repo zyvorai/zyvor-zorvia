@@ -97,8 +97,8 @@ tls:
   existingSecret: ""
 
 devices:
-  # Let cluster admins permit/remove passthrough devices in the KubeVirt CR from Zorvia
-  # (adds `patch` on kubevirts to the service account). Off by default: read-only inventory and preflight.
+  # Let cluster admins permit/remove passthrough devices, and turn on the HotplugNICs feature gate
+  # (VM > Hotplug > Network), in the KubeVirt CR from Zorvia (adds `patch` on kubevirts to the service account). Off by default: read-only inventory and preflight.
   managePermitted: false
 
 ha:

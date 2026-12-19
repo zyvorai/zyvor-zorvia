@@ -80,6 +80,9 @@ pub mod web {
     #[path = "hotplug_handlers.rs"]
     mod hotplug_handlers;
     use hotplug_handlers::*;
+    #[path = "nic_setup_handlers.rs"]
+    mod nic_setup_handlers;
+    use nic_setup_handlers::*;
 
     #[path = "migration_handlers.rs"]
     mod migration_handlers;
@@ -1305,6 +1308,14 @@ pub mod web {
             .route("/v1/vm-lint", post(vm_lint_handler))
             .route("/v1/vm-lint/rules", get(vm_lint_rules_handler))
             .route("/v1/devices", get(devices_inventory_handler))
+            .route(
+                "/v1/network/hotplug-readiness",
+                get(hotplug_readiness_handler),
+            )
+            .route(
+                "/v1/network/hotplug-readiness/enable-gate",
+                post(hotplug_enable_gate_handler),
+            )
             .route("/v1/devices/preflight", post(devices_preflight_handler))
             .route(
                 "/v1/devices/permitted",
