@@ -6,11 +6,15 @@ on:
     paths:
       - "**/*.md"
       - ".github/workflows/ci-markdown.yml"
+      - "src/api/http_server.rs"
+      - "scripts/gen-reference-docs.py"
   pull_request:
     branches: [main]
     paths:
       - "**/*.md"
       - ".github/workflows/ci-markdown.yml"
+      - "src/api/http_server.rs"
+      - "scripts/gen-reference-docs.py"
   schedule:
     - cron: "0 8 * * 1"
   workflow_dispatch:
@@ -32,3 +36,11 @@ jobs:
           file-extension: ".md"
           max-depth: 2
         continue-on-error: true
+
+  reference-drift:
+    name: Generated REST reference is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare docs/reference/rest-api.md with the router
+        run: python3 scripts/gen-reference-docs.py rest --check

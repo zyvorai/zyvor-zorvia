@@ -307,7 +307,7 @@ export default function VMDetails() {
       {showDeleteConfirm && (
         <ConfirmDialog
           title="Delete Virtual Machine"
-          message={`Are you sure you want to delete VM '${name}'? You'll have a few seconds to undo before it's gone for good.`}
+          message={`Are you sure you want to delete VM '${name}'? You'll have a few seconds to undo before it's gone for good. Its snapshots that hold no disk data are deleted with it; snapshots with disk data are kept.`}
           confirmLabel="Delete"
           variant="danger"
           onConfirm={confirmDelete}
@@ -1170,6 +1170,11 @@ function SnapshotsTab({ vm }: { vm: VM }) {
                 <>
                   <div className="font-medium text-[var(--zf-ink)]">{snap.name}</div>
                   {snap.description && <div className="text-xs text-[var(--zf-muted)] mt-0.5">{snap.description}</div>}
+                  {snap.warning && (
+                    <div className="text-xs text-[var(--zf-warn,#b45309)] mt-0.5" role="note">
+                      Config only: {snap.warning}
+                    </div>
+                  )}
                 </>
               ),
             },

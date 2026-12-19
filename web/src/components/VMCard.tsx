@@ -200,7 +200,7 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
       {showDeleteConfirm && (
         <ConfirmDialog
           title="Delete Virtual Machine"
-          message={`Are you sure you want to delete VM '${vm.name}'? This action cannot be undone.`}
+          message={`Are you sure you want to delete VM '${vm.name}'? This action cannot be undone. Its snapshots that hold no disk data are deleted with it; snapshots with disk data are kept.`}
           confirmLabel="Delete"
           variant="danger"
           requireText={vm.name}
