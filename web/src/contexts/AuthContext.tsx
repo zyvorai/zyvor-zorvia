@@ -4,13 +4,16 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
 import { login as apiLogin, getMe, UserInfo } from '../api/auth'
 import { getToken, setToken, clearToken } from '../api/client'
-import { errorStatus, retryWithBackoff } from '../utils/retry'
+import { retryWithBackoff } from '../utils/retry'
+import { isSessionRejected } from '../utils/sessionRejected'
 
 interface AuthContextType {
   user: UserInfo | null
   token: string | null
   isAuthenticated: boolean
   loading: boolean
+  /** True when a stored session was rejected (expired or revoked), so the sign-in page can say why. */
+  sessionExpired: boolean
   login: (username: string, password: string, totpCode?: string) => Promise<void>
   logout: () => void
 }
@@ -21,6 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null)
   const [token, setTokenState] = useState<string | null>(getToken())
   const [loading, setLoading] = useState(true)
+  const [sessionExpired, setSessionExpired] = useState(false)
 
   useEffect(() => {
     if (token) {
@@ -29,10 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retryWithBackoff(() => getMe(), { attempts: 3 })
         .then(setUser)
         .catch((err) => {
-          const status = errorStatus(err)
-          if (status === 401 || status === 403) {
+          if (isSessionRejected(err)) {
             clearToken()
             setTokenState(null)
+            setSessionExpired(true)
           }
           setUser(null)
         })
@@ -50,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     setToken(response.token)
     setTokenState(response.token)
+    setSessionExpired(false)
     setUser({
       id: response.user_id,
       username: response.username,
@@ -62,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearToken()
     setTokenState(null)
     setUser(null)
+    setSessionExpired(false)
   }, [])
 
   return (
@@ -70,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       isAuthenticated: !!user,
       loading,
+      sessionExpired,
       login,
       logout,
     }}>
