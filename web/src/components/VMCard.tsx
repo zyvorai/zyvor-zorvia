@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react'
+import { cpuCount, memoryLabel } from '../utils/vmSize'
 import { Link, useNavigate } from 'react-router'
 import { Play, Square, Trash2, Terminal, Tag, MoreVertical, ExternalLink, AlertTriangle } from 'lucide-react'
 import { VM } from '../api/vm'
@@ -130,11 +131,11 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
           <dl className="zv-facts">
             <div>
               <dt>vCPU</dt>
-              <dd>{vm.cpus}</dd>
+              <dd>{cpuCount(vm)}</dd>
             </div>
             <div>
               <dt>Memory</dt>
-              <dd>{vm.memory >= 1024 ? `${+(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`}</dd>
+              <dd>{memoryLabel(vm)}</dd>
             </div>
             <div>
               <dt>IP</dt>

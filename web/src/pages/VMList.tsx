@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useEffect, useState, useMemo, useCallback } from 'react'
+import { cpuCount, memoryLabel } from '../utils/vmSize'
 import { retryWithBackoff } from '../utils/retry'
 import { Link, useNavigate } from 'react-router'
 import { listVMs, startVM, stopVM, deleteVM, VM } from '../api/vm'
@@ -544,7 +545,7 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
         header: 'vCPU',
         sortable: true,
         sortValue: (vm) => vm.cpus,
-        render: (vm) => <span className="text-sm text-[var(--zf-ink)] tabular-nums">{vm.cpus}</span>,
+        render: (vm) => <span className="text-sm text-[var(--zf-ink)] tabular-nums">{cpuCount(vm)}</span>,
       },
       {
         key: 'memory',
@@ -553,7 +554,7 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
         sortValue: (vm) => vm.memory,
         render: (vm) => (
           <span className="text-sm text-[var(--zf-ink)] tabular-nums">
-            {vm.memory >= 1024 ? `${+(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`}
+            {memoryLabel(vm)}
           </span>
         ),
       },

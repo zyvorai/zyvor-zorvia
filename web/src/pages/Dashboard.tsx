@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useEffect, useState, useCallback } from 'react'
+import { cpuCount, memoryLabel } from '../utils/vmSize'
 import { retryWithBackoff } from '../utils/retry'
 import { listVMs, VM } from '../api/vm'
 import { Activity, AlertTriangle, ArrowUpRight, MemoryStick, Server } from 'lucide-react'
@@ -43,14 +44,14 @@ const recentVMColumns: DataTableColumn<VM>[] = [
   {
     key: 'cpu',
     header: 'CPU',
-    render: (vm) => <span className="text-[var(--zf-muted)] tabular-nums">{vm.cpus} vCPU</span>,
+    render: (vm) => <span className="text-[var(--zf-muted)] tabular-nums">{cpuCount(vm)} vCPU</span>,
   },
   {
     key: 'memory',
     header: 'Memory',
     render: (vm) => (
       <span className="text-[var(--zf-muted)] tabular-nums">
-        {vm.memory >= 1024 ? `${(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`}
+        {memoryLabel(vm)}
       </span>
     ),
   },
