@@ -11,12 +11,59 @@ and re-verified, and only then is the manifest published.
 | Variable | Purpose |
 |---|---|
 | `ZORVIA_BACKUP_S3_ENDPOINT`, `_BUCKET`, `_SECRET` | Required to enable off-cluster backups |
+| `ZORVIA_BACKUP_S3_PROVIDER` | `s3` (default: any S3-compatible endpoint), `aws` or `gcs`: derives the endpoint (and the `gcs` region), see [Cloud targets](#cloud-targets-aws-s3-google-cloud-storage-azure-blob) |
 | `ZORVIA_BACKUP_S3_REGION`, `_PREFIX` | Optional (`us-east-1`, empty) |
 | `ZORVIA_BACKUP_S3_ACCESS_KEY_KEY`, `_SECRET_KEY_KEY` | Key names inside the Secret (`access-key`, `secret-key`) |
 | `ZORVIA_BACKUP_ENCRYPTION_KEY_KEY`, `_ID` | Secret key holding a 64-hex-char AES-256 key; label recorded in the manifest |
 | `ZORVIA_BACKUP_LOCK_MODE` (`GOVERNANCE`/`COMPLIANCE`), `_LOCK_DAYS` | Object Lock retention applied to every object |
 | `ZORVIA_BACKUP_PART_MB`, `_JOB_DEADLINE_SECS` | Multipart size (default 64) and Job deadline (default 6h) |
 | `ZORVIA_BACKUP_AGENT_IMAGE` | Agent image (`deploy/backup-agent.Dockerfile`) |
+
+### Cloud targets: AWS S3, Google Cloud Storage, Azure Blob
+
+Set `ZORVIA_BACKUP_S3_PROVIDER` and Zorvia fills in the endpoint; anything you set explicitly still wins (for
+example an AWS VPC endpoint). The credential Secret rule above applies to all of them: create it in the namespace of
+every VM you back up, with the `access-key` and `secret-key` keys.
+
+**Amazon S3** (`ZORVIA_BACKUP_S3_PROVIDER=aws`, region required)
+
+```
+ZORVIA_BACKUP_S3_PROVIDER=aws
+ZORVIA_BACKUP_S3_REGION=eu-west-1            # the bucket's region; endpoint becomes https://s3.eu-west-1.amazonaws.com
+ZORVIA_BACKUP_S3_BUCKET=my-vm-backups
+ZORVIA_BACKUP_S3_SECRET=backup-s3
+kubectl -n <vm-namespace> create secret generic backup-s3 --from-literal=access-key=AKIA... --from-literal=secret-key=...
+```
+
+Give the IAM user `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload`,
+`s3:ListBucket` and `s3:ListBucketMultipartUploads` on the bucket and its objects, plus `s3:PutObjectRetention`
+if you set `ZORVIA_BACKUP_LOCK_MODE` (the bucket must have been created with Object Lock enabled).
+
+**Google Cloud Storage** (`ZORVIA_BACKUP_S3_PROVIDER=gcs`)
+
+GCS speaks the S3 API on its interoperability endpoint with HMAC keys. The endpoint is
+`https://storage.googleapis.com` and the region `auto`.
+
+```
+gcloud storage hmac create <service-account-email>     # prints the access id and secret
+kubectl -n <vm-namespace> create secret generic backup-s3 --from-literal=access-key=<access id> --from-literal=secret-key=<secret>
+```
+
+Grant that service account `roles/storage.objectAdmin` on the bucket. GCS has no S3 Object Lock, so Zorvia refuses
+`ZORVIA_BACKUP_LOCK_MODE` with this provider; protect backups with a bucket retention policy instead
+(`gcloud storage buckets update gs://<bucket> --retention-period=7d`).
+
+**Azure Blob Storage** (no provider value: use a gateway)
+
+Azure Blob has its own API and no S3 endpoint, so `ZORVIA_BACKUP_S3_PROVIDER=azure` is refused with this pointer.
+Run an S3 gateway in front of the storage account, for example [S3Proxy](https://github.com/gaul/s3proxy) with its
+`azureblob` backend, and point Zorvia at it as a plain S3 target (`ZORVIA_BACKUP_S3_ENDPOINT=http://s3proxy.<ns>:80`,
+provider `s3`). Keep the gateway inside the cluster or behind your own TLS, because Zorvia sends backup data to it.
+A native Azure Blob target in the backup agent is not built yet.
+
+What was run for these: the provider rules (endpoint and region derivation, the GCS Object Lock refusal, the Azure
+refusal) are unit-tested. The backup itself was run against Ceph RGW only (see the verified list below); it has **not**
+been run against AWS, GCS or an Azure gateway.
 
 ### Using an Atlas bucket as the target
 
