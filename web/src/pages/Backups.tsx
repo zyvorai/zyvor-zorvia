@@ -15,6 +15,7 @@ import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import CopyButton from '../components/CopyButton'
 import RelativeTime from '../components/RelativeTime'
+import { backupBadge, isEmptyBackup } from '../utils/backupState'
 
 function fmtBytes(n: number): string {
   if (!n) return '—'
@@ -104,20 +105,23 @@ export default function Backups() {
       sortable: true,
       sortValue: (b) => b.id,
       render: (b) => (
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono text-xs text-[var(--zf-ink)]">{b.id}</span>
-          <CopyButton iconOnly text={b.id} successMessage="Backup ID copied" />
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-xs text-[var(--zf-ink)]">{b.id}</span>
+            <CopyButton iconOnly text={b.id} successMessage="Backup ID copied" />
+          </div>
           {b.warning && (
-            <span title={b.warning}>
-              <AlertTriangle className="w-3.5 h-3.5 text-[var(--zf-warning)] shrink-0" />
-            </span>
+            <p className="mt-1 flex items-start gap-1.5 text-xs text-[var(--zf-warning)] max-w-md whitespace-normal">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
+              <span>{b.warning}</span>
+            </p>
           )}
         </div>
       ),
     },
     { key: 'vm', header: 'VM', sortable: true, sortValue: (b) => b.vm_name, render: (b) => <span className="text-[var(--zf-muted)]">{b.vm_name}</span> },
-    { key: 'status', header: 'Status', sortable: true, sortValue: (b) => b.status, render: (b) => <StatusBadge status={b.status} /> },
-    { key: 'size', header: 'Size', sortable: true, sortValue: (b) => b.size_bytes || 0, render: (b) => <span className="text-[var(--zf-muted)]">{fmtBytes(b.size_bytes)}</span> },
+    { key: 'status', header: 'Status', sortable: true, sortValue: (b) => b.status, render: (b) => <StatusBadge {...backupBadge(b)} title={b.warning ?? undefined} /> },
+    { key: 'size', header: 'Size', sortable: true, sortValue: (b) => b.size_bytes || 0, render: (b) => <span className="text-[var(--zf-muted)]">{isEmptyBackup(b) ? 'Config only' : fmtBytes(b.size_bytes)}</span> },
     { key: 'created', header: 'Created', sortable: true, sortValue: (b) => (b.created ? Date.parse(b.created) || 0 : 0), render: (b) => <span className="text-xs text-[var(--zf-muted)]">{b.created ? <RelativeTime date={b.created} /> : '—'}</span> },
     { key: 'expires', header: 'Expires', render: (b) => <span className="text-xs text-[var(--zf-muted)]">{b.expires_at ? <RelativeTime date={b.expires_at} /> : '—'}</span> },
     {
