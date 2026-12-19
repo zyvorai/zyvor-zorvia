@@ -873,4 +873,43 @@ mod tests {
             Some(ApiPermission::VmCreate)
         );
     }
+
+    /// The REST reference (docs/reference/rest-api.md, "Permissions") documents these rules;
+    /// change them together.
+    #[test]
+    fn documented_permission_rules_hold() {
+        use ApiPermission::*;
+        let cases: &[(&str, &str, Option<ApiPermission>)] = &[
+            // reads need no extra permission...
+            ("GET", "/vms", None),
+            ("GET", "/vms/a/snapshots", None),
+            // ...except the cluster-admin and vm.power reads
+            ("GET", "/operations", Some(ClusterAdmin)),
+            ("GET", "/v1/pods", Some(ClusterAdmin)),
+            ("GET", "/v1/devices", Some(ClusterAdmin)),
+            ("GET", "/vms/a/rescue", Some(ClusterAdmin)),
+            ("GET", "/vms/a/logs", Some(VmPower)),
+            ("GET", "/vms/a/guest/agent", Some(VmPower)),
+            // user and token administration
+            ("GET", "/v1/users", Some(UsersAdmin)),
+            ("POST", "/v1/api-tokens", Some(UsersAdmin)),
+            // writes
+            ("POST", "/vms", Some(VmCreate)),
+            ("POST", "/vms/a/start", Some(VmPower)),
+            ("POST", "/vms/a/pause", Some(VmPower)),
+            ("DELETE", "/vms/a", Some(VmDelete)),
+            ("DELETE", "/vms/a/snapshots/s1", Some(VmDelete)),
+            ("DELETE", "/backups/b1", Some(VmDelete)),
+            ("POST", "/vms/a/snapshots", Some(VmCreate)),
+            ("POST", "/vms/a/clone", Some(VmCreate)),
+            ("POST", "/storage/rook/pools", Some(StorageAdmin)),
+            ("POST", "/webhooks", Some(ClusterAdmin)),
+            ("POST", "/alerts", Some(ClusterAdmin)),
+            ("PUT", "/v1/quotas/ns", Some(ClusterAdmin)),
+            ("POST", "/something-unknown", Some(ClusterAdmin)),
+        ];
+        for (m, p, want) in cases {
+            assert_eq!(required_permission(m, p), *want, "{m} {p}");
+        }
+    }
 }
