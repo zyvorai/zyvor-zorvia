@@ -1,10 +1,12 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-import { useEffect, useState, useCallback } from 'react'
+import { lazy, Suspense, useEffect, useState, useCallback } from 'react'
 import { cpuCount, memoryLabel } from '../utils/vmSize'
 import { retryWithBackoff } from '../utils/retry'
 import { listVMs, VM } from '../api/vm'
+import { getCapacityOverview } from '../api/capacity'
+import { busiestNode, nodeUsageRows, type NodeUsageRow } from '../utils/nodeUsage'
 import { Activity, AlertTriangle, ArrowUpRight, MemoryStick, Server } from 'lucide-react'
 import { useWebSocketContext } from '../contexts/WebSocketContext'
 import { useToastContext } from '../contexts/ToastContext'
@@ -26,6 +28,8 @@ import {
   StatTile,
   formatMemory,
 } from '../components/dashboard/DashboardWidgets'
+
+const NodeCapacityChart = lazy(() => import('../components/charts/NodeCapacityChart'))
 
 const recentVMColumns: DataTableColumn<VM>[] = [
   {
@@ -67,6 +71,7 @@ const recentVMColumns: DataTableColumn<VM>[] = [
 export default function Dashboard() {
   const [vms, setVMs] = useState<VM[]>([])
   const [loading, setLoading] = useState(true)
+  const [nodeRows, setNodeRows] = useState<NodeUsageRow[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const { subscribe, vmUpdates } = useWebSocketContext()
@@ -96,6 +101,10 @@ export default function Dashboard() {
   useEffect(() => {
     void loadVMs()
   }, [loadVMs])
+  // Node capacity is a bonus card: if the cluster will not say, the card is simply not shown.
+  useEffect(() => {
+    getCapacityOverview().then((o) => setNodeRows(nodeUsageRows(o))).catch(() => setNodeRows([]))
+  }, [])
   useEffect(() => {
     const unsub = subscribe((msg) => {
       if (['vm_state_changed', 'vm_created', 'vm_deleted'].includes(msg.type)) loadVMs()
@@ -218,6 +227,11 @@ export default function Dashboard() {
                 <Card title="Fleet health">
                   <FleetBar vms={vms} />
                 </Card>
+                {nodeRows.length > 0 && (
+                  <Card title="Node capacity">
+                    <NodeCapacityChartSection rows={nodeRows} />
+                  </Card>
+                )}
                 <Card title="Where the capacity goes">
                   <div className="zd-split">
                     <ResourceBars vms={vms} pick={(v) => v.memory} format={formatMemory} label="Memory" />
@@ -250,5 +264,21 @@ export default function Dashboard() {
         {!loading && !loadError && <OnboardingChecklist hasVMs={vms.length > 0} />}
       </div>
     </div>
+  )
+}
+
+function NodeCapacityChartSection({ rows }: { rows: NodeUsageRow[] }) {
+  const busiest = busiestNode(rows)
+  return (
+    <>
+      {busiest && (
+        <p className="text-[13px] text-[var(--zf-muted)] mb-2">
+          Busiest: {busiest.resource} on {busiest.name} at {busiest.pct}% of what it can allocate.
+        </p>
+      )}
+      <Suspense fallback={<div className="h-40" aria-busy="true" />}>
+        <NodeCapacityChart rows={rows} />
+      </Suspense>
+    </>
   )
 }
