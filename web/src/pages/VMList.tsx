@@ -22,6 +22,8 @@ import ReadOnlyNotice from '../components/ReadOnlyNotice'
 import { usePermissions } from '../hooks/usePermissions'
 import ConfirmDialog from '../components/ConfirmDialog'
 import CopyButton from '../components/CopyButton'
+import { Sparkline } from '../components/charts/Sparkline'
+import { useCpuTrends } from '../hooks/useCpuTrends'
 import '../styles/vmlist.css'
 
 type ViewMode = 'grid' | 'table'
@@ -513,6 +515,7 @@ export default function VMList() {
 
 function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]; onUpdate: () => void; selectedVMs: Set<string>; onSelect: (name: string) => void; canWrite: boolean }) {
   const navigate = useNavigate()
+  const trends = useCpuTrends(vms)
 
   const columns = useMemo<DataTableColumn<VM>[]>(
     () => [
@@ -545,7 +548,12 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
         header: 'vCPU',
         sortable: true,
         sortValue: (vm) => vm.cpus,
-        render: (vm) => <span className="text-sm text-[var(--zf-ink)] tabular-nums">{cpuCount(vm)}</span>,
+        render: (vm) => (
+          <span className="inline-flex items-center gap-2">
+            <span className="text-sm text-[var(--zf-ink)] tabular-nums">{cpuCount(vm)}</span>
+            <Sparkline values={trends[vm.name] ?? []} width={64} height={20} label={`CPU usage trend for ${vm.name}`} />
+          </span>
+        ),
       },
       {
         key: 'memory',
@@ -587,7 +595,7 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
         render: (vm) => <VMRowActions vm={vm} onUpdate={onUpdate} canWrite={canWrite} />,
       },
     ],
-    [onUpdate, canWrite],
+    [onUpdate, canWrite, trends],
   )
 
   const toggleAll = () => {
