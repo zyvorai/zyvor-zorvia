@@ -16,6 +16,7 @@ import {
 import { useToastContext } from '../../contexts/ToastContext'
 import { toastFailure } from '../../utils/toastError'
 import { usePermissions } from '../../hooks/usePermissions'
+import NicReadiness from './NicReadiness'
 
 export default function HotplugTab({ vm }: { vm: VM }) {
   const toast = useToastContext()
@@ -187,6 +188,7 @@ export default function HotplugTab({ vm }: { vm: VM }) {
         </Section>
 
         <Section icon={Network} title="Network">
+          <NicReadiness />
           <div className="space-y-2">
             <input
               type="text"
