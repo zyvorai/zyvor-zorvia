@@ -4,6 +4,7 @@
 import { formatHttpErrorBody } from '../utils/apiError'
 import { parseJsonResponse } from '../utils/parseJsonResponse'
 import { signInUrl } from '../utils/returnTo'
+import { shouldRenewToken } from '../utils/tokenRenewal'
 
 const TOKEN_KEY = 'zorvia_token'
 const LEGACY_TOKEN_KEYS = ['zyvor_fabric_token', 'vmspawnd_token'] as const
@@ -53,8 +54,30 @@ async function throwApiError(res: Response): Promise<never> {
 
 let redirectingToSignIn = false
 
+let renewing = false
+
+/** Swap the stored token for a fresh one once half of its lifetime is gone. Fire and forget:
+ *  the request that triggered it still goes out with the current (valid) token, and a failed
+ *  renewal changes nothing; the normal 401 handling takes over when the token finally expires. */
+function renewTokenIfDue(token: string): void {
+  if (renewing || !shouldRenewToken(token, Date.now() / 1000)) return
+  renewing = true
+  void fetch('/api/v1/auth/refresh', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+    .then(async (res) => {
+      if (!res.ok) return
+      const body = (await res.json()) as { token?: string }
+      // Do not resurrect a session the user ended (or replaced) while this was in flight.
+      if (body.token && getToken() === token) setToken(body.token)
+    })
+    .catch(() => {})
+    .finally(() => {
+      renewing = false
+    })
+}
+
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const token = getToken()
+  if (token) renewTokenIfDue(token)
   const headers = new Headers(init?.headers)
 
   if (token) {

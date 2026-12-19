@@ -715,6 +715,37 @@ fn verify_totp_step(secret: Option<&str>, code: &str) -> Option<u64> {
     totp.check_current(code)
 }
 
+/// Swap a still-valid session token for a fresh one (sliding sessions). The old token must pass
+/// the same checks as any request (user enabled, token version, PAM revocation); an API token or
+/// an expired token is refused, and so is a session older than the maximum session age.
+pub async fn refresh_handler(
+    State(auth): State<SharedAuth>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let Some(token) = bearer_token(&headers) else {
+        return err(StatusCode::UNAUTHORIZED, "Missing bearer token").into_response();
+    };
+    let Some((claims, must_change)) = auth.validate_session(&token).ok().flatten() else {
+        return err(StatusCode::UNAUTHORIZED, "Invalid token").into_response();
+    };
+    match auth.jwt.renew(&claims) {
+        Ok(Some(new_token)) => Json(LoginResponse {
+            token: new_token,
+            user_id: claims.sub,
+            role: role_str(&claims.role).into(),
+            username: claims.username,
+            must_change_password: must_change,
+        })
+        .into_response(),
+        Ok(None) => err(
+            StatusCode::UNAUTHORIZED,
+            "Session reached its maximum age; sign in again",
+        )
+        .into_response(),
+        Err(_) => err(StatusCode::INTERNAL_SERVER_ERROR, "Token error").into_response(),
+    }
+}
+
 pub async fn me_handler(State(auth): State<SharedAuth>, headers: HeaderMap) -> impl IntoResponse {
     let Some(token) = bearer_token(&headers) else {
         return err(StatusCode::UNAUTHORIZED, "Missing bearer token").into_response();
