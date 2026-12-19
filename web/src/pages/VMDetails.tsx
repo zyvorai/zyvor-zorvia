@@ -18,6 +18,7 @@ import { useVMActions } from '../hooks/useVMActions'
 import { StatusBadge, DataTable, EmptyState, type DataTableColumn } from '../components/ui'
 import { Skeleton } from '../components/Skeleton'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { hasUsageData } from '../lib/metricsSource'
 import { useConfirm } from '../hooks/useConfirm'
 import SnapshotSchedules from '../components/SnapshotSchedules'
 import CloneVMDialog from '../components/CloneVMDialog'
@@ -446,6 +447,25 @@ function MetricsTab({ vm }: { vm: VM }) {
       <div className="zf-panel p-8 text-center">
         <Activity className="w-10 h-10 text-[var(--zf-muted)] mx-auto mb-3" />
         <p className="text-[var(--zf-muted)] text-sm">Metrics are only available for running VMs</p>
+      </div>
+    )
+  }
+
+  if (latest && !hasUsageData(latest)) {
+    return (
+      <div className="space-y-4">
+        <p className="text-xs text-[var(--zf-muted)]">
+          Source: {latest.source}{latest.hostname ? ` · ${latest.hostname}` : ''}
+        </p>
+        <div className="zf-panel p-8 text-center" role="status">
+          <Activity className="w-10 h-10 text-[var(--zf-muted)] mx-auto mb-3" />
+          <p className="text-sm font-medium text-[var(--zf-ink)]">No usage numbers for this VM yet</p>
+          <p className="text-sm text-[var(--zf-muted)] mt-1 max-w-xl mx-auto">
+            CPU, memory and network figures come from the Zyvor guest agent or from Prometheus. Neither is
+            reporting for this VM, so nothing is drawn rather than showing zeros. Create the VM with the
+            guest agent enabled, or configure Prometheus, to see live charts.
+          </p>
+        </div>
       </div>
     )
   }
@@ -1379,7 +1399,7 @@ function LogsTab({ vm }: { vm: VM }) {
           live={autoRefresh}
           bodyRef={termRef}
           onBodyScroll={onTermScroll}
-          bodyClassName="max-h-[36rem] overflow-y-auto px-3 py-2"
+          bodyClassName="h-[36rem] max-h-[70vh] overflow-y-auto [overflow-anchor:none] px-3 py-2"
         >
           {displayLogs.map((log, i) => {
             let ts = ''
