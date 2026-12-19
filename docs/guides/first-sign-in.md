@@ -41,3 +41,7 @@ An empty fleet: **Total VMs 0**, a **Live** badge in the top bar, and a **Get st
 
 ![The Zorvia dashboard on a new install: zero VMs, a Live badge and a Get started panel](../screenshots/guide-dashboard.jpg)
 
+The sun/moon button in the top bar switches between the dark theme shown above and a light theme. The choice is remembered in the browser.
+
+![The same dashboard in the light theme](../screenshots/guide-dashboard-light.jpg)
+

@@ -101,6 +101,31 @@ Responses are rate limited (default 1200 requests per minute). Request bodies ar
 
 Marked *admin* below: restricted to the admin role.
 
+## Permissions
+
+Each request needs a permission, taken from the caller's role (or, for an API token, from its scopes, never more than the role allows):
+
+| Role | Permissions |
+|---|---|
+| viewer | `vm.read` |
+| user | `vm.read`, `vm.power`, `vm.create` |
+| admin | all of the above plus `vm.delete`, `storage.admin`, `cluster.admin`, `users.admin` |
+
+The server maps method and path to one permission (`required_permission` in `src/api/auth/permissions.rs`); a missing permission returns 403 `FORBIDDEN` naming it.
+
+| Request | Needs |
+|---|---|
+| Most `GET` requests | any signed-in role |
+| `GET` of the audit log, webhooks, `/operations`, `/vm-imports`, `/certificates`, `/volume-encryption`, off-cluster backups, `/v1/pods`, `/v1/namespaces`, `/v1/devices`, resource pools, the maintenance plan, VM rescue, and the enterprise fleet, DR and autoscaler routes | `cluster.admin` |
+| `GET` of a VM's logs, guest-agent data (`/guest/`) and AI diagnosis | `vm.power` |
+| `/v1/users`, `/v1/api-tokens` and the `admin` sub-routes of commercial, support, services, managed and billing | `users.admin` |
+| Start, stop, restart, pause, resume | `vm.power` |
+| Create, update, clone, hotplug, snapshot create or revert, backup create, migrate, images, templates, data volumes | `vm.create` |
+| Delete a VM, a snapshot or a backup | `vm.delete` |
+| Storage and Atlas routes (`/storage/`, `/v1/atlas/`) | `storage.admin` |
+| Webhooks, alerts, schedules, warm pools, network policies, backup policies, quotas, compliance, enterprise routes, and any other write not listed | `cluster.admin` |
+
+
 WebSocket routes (outside `/api`, same authentication): `/ws/console/{name}`, `/ws/vnc/{name}`, `/ws/ssh/{name}`, `/ws/pods/{ns}/{name}/logs`, `/ws/pods/{ns}/{name}/exec`.
 
 ## Routes
