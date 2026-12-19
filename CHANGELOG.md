@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Console: new Zorvia mark, redesigned sign-in, dashboard, top bar and VM list, a command palette with a theme action, and a phone layout pass.
 
 ### Fixed
+- A backup of a VM with no PVC/DataVolume-backed disks no longer shows a green "Completed" and an easy-to-miss hover icon. The Backups page marks it "No disk data" (amber), shows "Config only" for the size and prints the explanation under the backup ID.
 - The Quotas page listed nothing unless the quota was in the server's own namespace, even though quotas in other namespaces could be created and existed in the cluster. `GET /api/v1/quotas` without a `namespace` now lists every namespace; `?namespace=` still narrows it.
 - Web console: the VM Logs tab crashed with "Section error" for KubeVirt VMs (the API returns `{pod, line}` entries and the tab read `message`); both shapes are now accepted and JSON log lines are unwrapped.
 - Web console: the top bar overlapped at laptop widths (the wordmark ran into the first link at 1280px). The desktop navigation now starts at 1180px; narrower windows use the menu button.
