@@ -38,3 +38,6 @@ Enter it on the sign-in page. Signing in can take a few seconds on a busy node; 
 ## What you should see
 
 An empty fleet: **Total VMs 0**, a **Live** badge in the top bar, and a **Get started** panel. Continue with [Create your first VM](create-first-vm.md).
+
+![The Zorvia dashboard on a new install: zero VMs, a Live badge and a Get started panel](../screenshots/guide-dashboard.jpg)
+

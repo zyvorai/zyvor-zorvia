@@ -20,6 +20,9 @@ The response (HTTP 201) has `"id":"web1-before-change"`. **The snapshot's id is 
 
 List with `GET /api/vms/web1/snapshots`.
 
+
+![The Snapshots tab with Create Snapshot](../screenshots/guide-vm-snapshots.jpg)
+
 ### What a snapshot of this kind contains
 
 For the container-disk VM tested here, the snapshot reported `"size_bytes":0` and type `Disk`. A container-disk VM has no persistent volume, so there is no disk data to capture; the snapshot holds the VM configuration only. Snapshots are only meaningful for data when the VM boots from a persistent volume. Check `size_bytes` before relying on a snapshot.
@@ -57,6 +60,10 @@ curl -sk -X POST $B/api/vms/web1/hotplug/memory -H "Authorization: Bearer $TOKEN
 ```
 
 Observed behaviour:
+
+The console's Hotplug tab labels the CPU field **Target vCPU count** and the memory field **Add memory (MB)**:
+
+![The Hotplug tab: target vCPU count and add-memory fields](../screenshots/guide-vm-hotplug.jpg)
 
 - **Memory:** `size_mb` is the amount to **add**, not the new total. Asking for 3072 on a 2048 MB VM was treated as a request for 5 GiB and rejected with HTTP 409 `HOTPLUG_LIMIT_EXCEEDED` ("requested 5Gi exceeds maxGuest=4Gi"). The ceiling here was 4 GiB for a 2 GiB VM.
 - **CPU:** a request with `count` 3 on a 2-vCPU VM returned HTTP 202 and the VM then listed 4 vCPUs, with `hotplug_converged` still `false` in the response. The test did not check the CPU count inside the guest, so confirm it there before relying on it.
