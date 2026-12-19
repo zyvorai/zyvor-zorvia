@@ -24,6 +24,15 @@ pub struct SnapshotManager {
     namespace: String,
 }
 
+/// Outcome of removing a deleted VM's snapshots.
+#[derive(Debug, Default, Clone, serde::Serialize)]
+pub struct SnapshotCleanup {
+    pub deleted: Vec<String>,
+    /// Snapshots left in place because they hold disk data.
+    pub kept: Vec<String>,
+    pub failed: Vec<String>,
+}
+
 impl SnapshotManager {
     /// Create a new SnapshotManager
     pub async fn new(namespace: impl Into<String>) -> Result<Self> {
@@ -188,6 +197,53 @@ impl SnapshotManager {
             .with_context(|| format!("Failed to delete snapshot '{}'", snapshot_name))?;
 
         Ok(())
+    }
+
+    /// Split a VM's snapshots into those to delete and those to keep when the
+    /// VM itself is deleted. By default only config-only snapshots (nothing
+    /// captured, nothing to restore without the VM) are removed; snapshots that
+    /// hold disk data are kept so they can still be restored. `delete_all`
+    /// removes every snapshot of the VM.
+    pub fn partition_for_vm_delete(
+        snapshots: Vec<SnapshotInfo>,
+        delete_all: bool,
+    ) -> (Vec<SnapshotInfo>, Vec<SnapshotInfo>) {
+        snapshots
+            .into_iter()
+            .partition(|s| delete_all || !s.holds_disk_data())
+    }
+
+    /// Remove the snapshots of a VM that was just deleted (see
+    /// [`Self::partition_for_vm_delete`]). Never fails the caller: a snapshot
+    /// that cannot be deleted is reported in `failed`.
+    pub async fn cleanup_after_vm_delete(
+        &self,
+        vm_name: &str,
+        delete_all: bool,
+    ) -> SnapshotCleanup {
+        let mut report = SnapshotCleanup::default();
+        let all = match self.list_snapshots_for_vm(vm_name).await {
+            Ok(v) => v,
+            Err(e) => {
+                log::warn!("could not list snapshots of deleted VM '{vm_name}': {e:#}");
+                return report;
+            }
+        };
+        let (remove, keep) = Self::partition_for_vm_delete(all, delete_all);
+        report.kept = keep.into_iter().map(|s| s.name).collect();
+        for s in remove {
+            match self.delete_snapshot(&s.name).await {
+                Ok(()) => report.deleted.push(s.name),
+                Err(e) => {
+                    log::warn!(
+                        "could not delete snapshot '{}' of deleted VM '{vm_name}': {e:#}",
+                        s.name
+                    );
+                    report.failed.push(s.name);
+                }
+            }
+        }
+        report
     }
 
     /// Check if snapshot is ready to use
@@ -387,6 +443,38 @@ impl SnapshotManager {
 
 #[cfg(test)]
 mod tests {
+    use crate::snapshots::SnapshotInfo;
+
+    fn snap(name: &str, ready: bool, total: usize, excluded: usize) -> SnapshotInfo {
+        let mut s = SnapshotInfo::new(name, "vm1", "default");
+        s.ready_to_use = ready;
+        s.total_volumes = total;
+        s.excluded_volumes = (0..excluded).map(|i| format!("v{i}")).collect();
+        s
+    }
+
+    #[test]
+    fn vm_delete_removes_config_only_snapshots_and_keeps_data_bearing_ones() {
+        let all = vec![
+            snap("config-only-no-volumes", true, 0, 0),
+            snap("config-only-all-excluded", true, 2, 2),
+            snap("has-data", true, 2, 1),
+            snap("in-progress", false, 0, 0),
+        ];
+        let (remove, keep) = SnapshotManager::partition_for_vm_delete(all, false);
+        let r: Vec<_> = remove.iter().map(|s| s.name.as_str()).collect();
+        let k: Vec<_> = keep.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(r, ["config-only-no-volumes", "config-only-all-excluded"]);
+        assert_eq!(k, ["has-data", "in-progress"]);
+    }
+
+    #[test]
+    fn vm_delete_with_delete_all_removes_every_snapshot() {
+        let all = vec![snap("a", true, 2, 0), snap("b", false, 0, 0)];
+        let (remove, keep) = SnapshotManager::partition_for_vm_delete(all, true);
+        assert_eq!(remove.len(), 2);
+        assert!(keep.is_empty());
+    }
     use super::*;
 
     // Note: These tests require a Kubernetes cluster with KubeVirt
