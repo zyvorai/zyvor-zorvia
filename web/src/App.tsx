@@ -73,7 +73,7 @@ const Autoscaler = lazy(() => import('./pages/Autoscaler'))
 const Certificates = lazy(() => import('./pages/Certificates'))
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { isAuthenticated, loading, user } = useAuth()
+  const { isAuthenticated, loading, user, sessionExpired } = useAuth()
   const location = useLocation()
 
   if (loading) {
@@ -88,7 +88,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to={signInUrl(location.pathname + location.search)} replace />
+    return <Navigate to={signInUrl(location.pathname + location.search, { expired: sessionExpired })} replace />
   }
 
   // The generated bootstrap password must be replaced first; the API refuses everything else.
