@@ -668,6 +668,10 @@ export default function CreateVM() {
                   <input type="checkbox" checked={exposeVnc} onChange={(e) => setExposeVnc(e.target.checked)} />
                   Expose VNC (guest 5900 → NodePort)
                 </label>
+                <p className="text-xs text-[var(--zf-muted)] -mt-1 ml-6">
+                  Needs a VNC server running inside the guest; stock cloud images have none. The
+                  console's built-in VNC view works without this.
+                </p>
                 {guestOs === 'linux' && (
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" checked={exposeRdp} onChange={(e) => setExposeRdp(e.target.checked)} />

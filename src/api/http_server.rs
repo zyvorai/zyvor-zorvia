@@ -2675,13 +2675,67 @@ pub mod web {
     }
 
     fn fabric_map_state(status: &str) -> &'static str {
-        match status.to_lowercase().as_str() {
-            s if s.contains("run") => "running",
-            s if s.contains("stop") => "stopped",
-            s if s.contains("paus") => "paused",
-            s if s.contains("start") || s.contains("provision") || s.contains("wait") => "starting",
-            s if s.contains("fail") || s.contains("error") => "failed",
-            _ => "unknown",
+        let s = status.to_lowercase();
+        // Failure states first: KubeVirt reports CrashLoopBackOff, ErrImagePull,
+        // ImagePullBackOff, ErrorUnschedulable and DataVolumeError as printable statuses,
+        // and none of them contain the word "fail" or "error" in every case.
+        if s.contains("fail")
+            || s.contains("error")
+            || s.starts_with("err")
+            || s.contains("backoff")
+            || s.contains("crashloop")
+        {
+            "failed"
+        } else if s.contains("stopping") || s.contains("terminat") {
+            "stopping"
+        } else if s.contains("paus") {
+            "paused"
+        } else if s.contains("run") {
+            "running"
+        } else if s.contains("stop") {
+            "stopped"
+        } else if s.contains("start")
+            || s.contains("provision")
+            || s.contains("wait")
+            || s.contains("migrat")
+            || s.contains("schedul")
+        {
+            "starting"
+        } else {
+            "unknown"
+        }
+    }
+
+    #[cfg(test)]
+    mod fabric_map_state_tests {
+        use super::fabric_map_state;
+
+        #[test]
+        fn kubevirt_failure_statuses_are_failed_not_unknown() {
+            for s in [
+                "CrashLoopBackOff",
+                "ErrImagePull",
+                "ImagePullBackOff",
+                "ErrorUnschedulable",
+                "DataVolumeError",
+                "ErrorPvcNotFound",
+            ] {
+                assert_eq!(fabric_map_state(s), "failed", "{s}");
+            }
+        }
+
+        #[test]
+        fn lifecycle_statuses_map_to_their_state() {
+            assert_eq!(fabric_map_state("Running"), "running");
+            assert_eq!(fabric_map_state("Stopped"), "stopped");
+            assert_eq!(fabric_map_state("Paused"), "paused");
+            assert_eq!(fabric_map_state("Stopping"), "stopping");
+            assert_eq!(fabric_map_state("Terminating"), "stopping");
+            assert_eq!(fabric_map_state("Starting"), "starting");
+            assert_eq!(fabric_map_state("Provisioning"), "starting");
+            assert_eq!(fabric_map_state("Migrating"), "starting");
+            assert_eq!(fabric_map_state("WaitingForVolumeBinding"), "starting");
+            assert_eq!(fabric_map_state("Unknown"), "unknown");
         }
     }
 
