@@ -19,6 +19,7 @@ import { formatUserError } from '../../utils/apiError'
 import { toastFailure } from '../../utils/toastError'
 import { useToastContext } from '../../contexts/ToastContext'
 import { usePermissions } from '../../hooks/usePermissions'
+import { isNotImplemented } from '../../utils/notImplemented'
 
 export default function DevicesTab({ vm }: { vm: VM }) {
   const toast = useToastContext()
@@ -27,17 +28,20 @@ export default function DevicesTab({ vm }: { vm: VM }) {
   const [pci, setPci] = useState<PCIDevice[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [unavailable, setUnavailable] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
+    setUnavailable(false)
     try {
       const [u, p] = await Promise.all([listUSBDevices(), listPCIDevices()])
       setUsb(u)
       setPci(p)
     } catch (e) {
-      setLoadError(formatUserError(e))
+      if (isNotImplemented(e)) setUnavailable(true)
+      else setLoadError(formatUserError(e))
     } finally {
       setLoading(false)
     }
@@ -104,6 +108,18 @@ export default function DevicesTab({ vm }: { vm: VM }) {
       <div className="bg-[var(--zf-canvas)] rounded-xl border border-[var(--zf-hairline)] p-8 text-center">
         <Loader2 className="w-6 h-6 text-[var(--zf-muted)] mx-auto mb-2 animate-spin" />
         <p className="text-[var(--zf-muted)] text-sm">Loading host devices...</p>
+      </div>
+    )
+  }
+
+  if (unavailable) {
+    return (
+      <div className="bg-[var(--zf-canvas)] rounded-xl border border-[var(--zf-hairline)] p-8 text-center" role="status">
+        <Usb className="w-6 h-6 text-[var(--zf-muted)] mx-auto mb-2" />
+        <p className="text-sm font-medium text-[var(--zf-ink)]">Host device passthrough is not available yet</p>
+        <p className="text-sm text-[var(--zf-muted)] mt-1">
+          This Zorvia server does not manage USB or GPU/PCI passthrough, so there is nothing to attach here.
+        </p>
       </div>
     )
   }
