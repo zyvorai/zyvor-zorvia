@@ -2788,6 +2788,155 @@ pub mod web {
         }
     }
 
+    /// What a running guest actually has, read from its VMI. A hotplug patch changes the VM spec
+    /// at once, but the guest only follows once KubeVirt converges it (CPU and memory hotplug
+    /// ride a live migration), so the spec alone can show numbers the guest does not have yet.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    struct LiveSize {
+        cpus: Option<u32>,
+        memory_mib: Option<u64>,
+    }
+
+    fn vmi_first_ip(vmi: &crate::kube::types::VirtualMachineInstance) -> Option<String> {
+        vmi.status
+            .as_ref()?
+            .interfaces
+            .iter()
+            .filter_map(|i| i.ip_address.as_deref())
+            .find(|ip| !ip.is_empty())
+            .map(str::to_string)
+    }
+
+    fn live_size(vmi: &crate::kube::types::VirtualMachineInstance) -> LiveSize {
+        let status = vmi.status.as_ref();
+        let cpus = status
+            .and_then(|s| s.current_cpu_topology.as_ref())
+            .map(|t| {
+                t.cores
+                    .unwrap_or(1)
+                    .saturating_mul(t.sockets.unwrap_or(1))
+                    .saturating_mul(t.threads.unwrap_or(1))
+            });
+        let memory_mib = status
+            .and_then(|s| s.memory.as_ref())
+            .and_then(|m| m.guest_current.as_deref())
+            .and_then(crate::storage::parse_size_to_bytes)
+            .map(|b| b / (1024 * 1024));
+        LiveSize { cpus, memory_mib }
+    }
+
+    /// The memory the VM is configured for (`domain.memory.guest`, which hotplug changes), as MiB.
+    fn spec_guest_memory_mib(vm: &crate::kube::types::VirtualMachine) -> Option<u64> {
+        vm.spec
+            .template
+            .spec
+            .domain
+            .memory
+            .as_ref()
+            .and_then(|m| m.guest.as_deref())
+            .and_then(crate::storage::parse_size_to_bytes)
+            .map(|b| b / (1024 * 1024))
+    }
+
+    /// `fabric_vm_json` for a VM whose VMI is known: `cpus` and `memory` are what the running
+    /// guest has, and `cpus_target` / `memory_target` appear only while a hotplug is still
+    /// converging, so the console can show both instead of a number the guest does not have.
+    fn fabric_vm_json_live(
+        info: &VmInfo,
+        live: Option<LiveSize>,
+        spec_memory_mib: Option<u64>,
+    ) -> serde_json::Value {
+        let mut body = fabric_vm_json(info);
+        let Some(obj) = body.as_object_mut() else {
+            return body;
+        };
+        let spec_cpus = obj.get("cpus").and_then(|v| v.as_u64());
+        let spec_memory = spec_memory_mib.or_else(|| obj.get("memory").and_then(|v| v.as_u64()));
+        if let Some(m) = spec_memory {
+            obj.insert("memory".into(), serde_json::json!(m));
+        }
+        let Some(live) = live else {
+            return body;
+        };
+        if let (Some(now), Some(want)) = (live.cpus, spec_cpus) {
+            obj.insert("cpus".into(), serde_json::json!(now));
+            if u64::from(now) != want {
+                obj.insert("cpus_target".into(), serde_json::json!(want));
+            }
+        }
+        if let (Some(now), Some(want)) = (live.memory_mib, spec_memory) {
+            obj.insert("memory".into(), serde_json::json!(now));
+            if now != want {
+                obj.insert("memory_target".into(), serde_json::json!(want));
+            }
+        }
+        body
+    }
+
+    #[cfg(test)]
+    mod fabric_vm_live_tests {
+        use super::*;
+
+        fn info() -> VmInfo {
+            VmInfo {
+                name: "vm".into(),
+                status: "Running".into(),
+                cpu: "2 cores".into(),
+                memory: "1Gi".into(),
+                age: String::new(),
+                ready: true,
+                disk: String::new(),
+                ip: String::new(),
+                node: String::new(),
+                tags: vec![],
+            }
+        }
+
+        #[test]
+        fn a_pending_hotplug_reports_the_running_numbers_and_the_target() {
+            let live = LiveSize {
+                cpus: Some(1),
+                memory_mib: Some(1024),
+            };
+            let j = fabric_vm_json_live(&info(), Some(live), Some(1536));
+            assert_eq!(
+                (j["cpus"].as_u64(), j["cpus_target"].as_u64()),
+                (Some(1), Some(2))
+            );
+            assert_eq!(
+                (j["memory"].as_u64(), j["memory_target"].as_u64()),
+                (Some(1024), Some(1536))
+            );
+        }
+
+        #[test]
+        fn a_converged_vm_has_no_target_fields() {
+            let live = LiveSize {
+                cpus: Some(2),
+                memory_mib: Some(1536),
+            };
+            let j = fabric_vm_json_live(&info(), Some(live), Some(1536));
+            assert_eq!(j["cpus"], 2);
+            assert_eq!(j["memory"], 1536);
+            assert!(j.get("cpus_target").is_none() && j.get("memory_target").is_none());
+        }
+
+        #[test]
+        fn a_stopped_vm_shows_its_configured_size() {
+            let j = fabric_vm_json_live(&info(), None, Some(1536));
+            assert_eq!(j["cpus"], 2);
+            assert_eq!(j["memory"], 1536);
+            assert!(j.get("cpus_target").is_none() && j.get("memory_target").is_none());
+        }
+
+        #[test]
+        fn a_running_vm_without_live_numbers_falls_back_to_the_spec() {
+            let j = fabric_vm_json_live(&info(), Some(LiveSize::default()), None);
+            assert_eq!(j["cpus"], 2);
+            assert_eq!(j["memory"], 1024);
+        }
+    }
+
     fn fabric_vm_json(info: &VmInfo) -> serde_json::Value {
         let cpus = info
             .cpu
@@ -2830,8 +2979,13 @@ pub mod web {
                 let mut out = Vec::new();
                 for vm in &vms {
                     let name = vm.metadata.name.clone().unwrap_or_default();
-                    let ip = client.get_vm_ip(&namespace, &name).await.unwrap_or(None);
-                    out.push(fabric_vm_json(&VmInfo::from_vm_with_ip(vm, ip)));
+                    let vmi = client.get_vmi(&namespace, &name).await.ok();
+                    let ip = vmi.as_ref().and_then(vmi_first_ip);
+                    out.push(fabric_vm_json_live(
+                        &VmInfo::from_vm_with_ip(vm, ip),
+                        vmi.as_ref().map(live_size),
+                        spec_guest_memory_mib(vm),
+                    ));
                 }
                 Json(out).into_response()
             }
@@ -2851,8 +3005,13 @@ pub mod web {
         let client = s.client();
         match client.get_vm(&namespace, &name).await {
             Ok(vm) => {
-                let ip = client.get_vm_ip(&namespace, &name).await.unwrap_or(None);
-                let mut body = fabric_vm_json(&VmInfo::from_vm_with_ip(&vm, ip));
+                let vmi = client.get_vmi(&namespace, &name).await.ok();
+                let ip = vmi.as_ref().and_then(vmi_first_ip);
+                let mut body = fabric_vm_json_live(
+                    &VmInfo::from_vm_with_ip(&vm, ip),
+                    vmi.as_ref().map(live_size),
+                    spec_guest_memory_mib(&vm),
+                );
                 if let Ok(pfs) = client.list_port_forwards(&namespace, &name).await {
                     if let Some(obj) = body.as_object_mut() {
                         obj.insert(

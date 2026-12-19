@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
+import { cpuCount, memoryLabel, vcpuLabel } from '../utils/vmSize'
 import { useParams, useNavigate, Link } from 'react-router'
 import { getVM, getMetrics, deleteVM, addPortForward, removePortForward, getVMLogs, VM, VMMetrics, VMLogEntry } from '../api/vm'
 import { listDisks, resizeDisk, listInterfaces, VmDisk, VmInterface } from '../api/diskNetwork'
@@ -192,11 +193,11 @@ export default function VMDetails() {
           <div className="flex items-center gap-3 text-sm text-[var(--zf-muted)]">
             <span className="flex items-center gap-1.5">
               <Cpu className="w-3.5 h-3.5" />
-              {vm.cpus} vCPU{vm.cpus !== 1 ? 's' : ''}
+              {vcpuLabel(vm)}
             </span>
             <span className="flex items-center gap-1.5">
               <MemoryStick className="w-3.5 h-3.5" />
-              {vm.memory >= 1024 ? `${(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`}
+              {memoryLabel(vm)}
             </span>
             {vm.ip && (
               <span className="flex items-center gap-1.5 font-mono text-xs">
@@ -379,8 +380,8 @@ function OverviewTab({ vm, onRetryStart }: { vm: VM; onRetryStart: () => void })
       <div className="zf-panel p-5">
         <h3 className="text-sm font-medium text-[var(--zf-muted)] mb-3">Resources</h3>
         <dl>
-          <InfoRow label="vCPUs" value={`${vm.cpus}`} />
-          <InfoRow label="Memory" value={vm.memory >= 1024 ? `${(vm.memory / 1024).toFixed(1)} GB` : `${vm.memory} MB`} />
+          <InfoRow label="vCPUs" value={cpuCount(vm)} />
+          <InfoRow label="Memory" value={memoryLabel(vm)} />
         </dl>
 
         {vm.tags && vm.tags.length > 0 && (

@@ -14,8 +14,14 @@ export interface PortForwardSpec {
 export interface VM {
   name: string
   state: 'running' | 'stopped' | 'paused' | 'starting' | 'stopping' | 'failed' | 'unknown'
+  /** vCPUs the running guest has (the configured count when it is not running). */
   cpus: number
+  /** Memory in MiB the running guest has (the configured amount when it is not running). */
   memory: number
+  /** Set only while a CPU hotplug has not reached the guest yet. */
+  cpus_target?: number
+  /** Set only while a memory hotplug has not reached the guest yet (MiB). */
+  memory_target?: number
   image: string
   ip?: string
   pid?: number

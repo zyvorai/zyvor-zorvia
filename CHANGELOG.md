@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sliding sessions: `POST /api/v1/auth/refresh` swaps a still-valid session token for a fresh one, and the console calls it while you are active (once half of the token's lifetime is used). A session can be kept alive this way for at most `ZORVIA_JWT_MAX_SESSION_MINUTES` (default 1440) after sign-in; logout or a password change still revokes it. `ZORVIA_JWT_TTL_MINUTES` (default 60) stays the lifetime of a single token.
 
 ### Changed
+- VM `cpus` and `memory` in `/api/vms` (list and get) are now what the running guest has, read from the VMI. While a CPU or memory hotplug has not reached the guest (it needs a live migration), the response also carries `cpus_target` / `memory_target`, and the console shows "1 vCPU (2 pending)" instead of presenting the requested number as live. Stopped VMs report their configured size, as before.
 - Brand: new identity. A hand-drawn monoline wordmark with an orange v and i-dot, a "zo" app icon, a "z" for in-app chrome, and one orange accent on neutral ink replacing the indigo-to-cyan gradient. Console, sign-in, website, README, favicon, apple-touch and desktop icons are updated. See brand/README.md.
 - Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
 
