@@ -61,7 +61,7 @@ export default function ErrorBanner({
             </ul>
           )}
           {technicalDetail && (
-            <pre className="mt-2 text-xs overflow-x-auto opacity-80 font-mono whitespace-pre-wrap">
+            <pre className={`mt-2 text-xs overflow-x-auto opacity-80 font-mono whitespace-pre-wrap ${s.text}`}>
               {technicalDetail}
             </pre>
           )}
