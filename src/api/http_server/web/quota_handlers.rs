@@ -78,16 +78,24 @@ pub struct ListQuotasQuery {
     pub namespace: Option<String>,
 }
 
+/// `None` lists every namespace (what the console's Quotas page asks for: it sends no filter and
+/// shows a namespace column); a non-empty value narrows the list to that namespace.
+fn list_scope(requested: Option<&str>) -> Option<&str> {
+    requested.map(str::trim).filter(|n| !n.is_empty())
+}
+
 pub async fn list_quotas_handler(
     State(state): State<SharedState>,
     Query(params): Query<ListQuotasQuery>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = params.namespace.unwrap_or_else(|| s.namespace.clone());
     let client = s.kube_client.client();
     drop(s);
 
-    let api: Api<ResourceQuota> = Api::namespaced(client, &namespace);
+    let api: Api<ResourceQuota> = match list_scope(params.namespace.as_deref()) {
+        Some(ns) => Api::namespaced(client, ns),
+        None => Api::all(client),
+    };
     match api.list(&ListParams::default()).await {
         Ok(list) => {
             Json(list.items.into_iter().map(to_summary).collect::<Vec<_>>()).into_response()
@@ -190,5 +198,23 @@ pub async fn delete_quota_handler(
     match result {
         Ok(_) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => quota_error("delete quota", e),
+    }
+}
+
+#[cfg(test)]
+mod list_scope_tests {
+    use super::list_scope;
+
+    #[test]
+    fn no_filter_lists_every_namespace() {
+        assert_eq!(list_scope(None), None);
+        assert_eq!(list_scope(Some("")), None);
+        assert_eq!(list_scope(Some("  ")), None);
+    }
+
+    #[test]
+    fn a_namespace_filter_narrows_the_list() {
+        assert_eq!(list_scope(Some("team-a")), Some("team-a"));
+        assert_eq!(list_scope(Some(" team-a ")), Some("team-a"));
     }
 }
