@@ -797,56 +797,60 @@ a.zf-btn:hover {
   transform: scale(0.98);
 }
 
-/* One primary action — Apple blue fill */
+/* Apple blue (#0071e3) is the colour of every action button. Primary, soft and success are the
+ * solid fill; secondary and ghost (Cancel, Refresh, ...) are the blue-on-blue-wash secondary.
+ * Danger stays red: a destructive action must not look like the safe ones. */
 .zf-btn-primary,
-a.zf-btn-primary {
+.zf-btn-soft,
+.zf-btn-success,
+a.zf-btn-primary,
+a.zf-btn-soft,
+a.zf-btn-success {
   background: var(--zf-cta);
   color: #fff !important;
   border-color: transparent;
 }
 .zf-btn-primary:hover:not(:disabled),
-a.zf-btn-primary:hover {
+.zf-btn-soft:hover:not(:disabled),
+.zf-btn-success:hover:not(:disabled),
+a.zf-btn-primary:hover,
+a.zf-btn-soft:hover,
+a.zf-btn-success:hover {
   background: var(--zf-cta-hover);
   color: #fff !important;
   filter: brightness(1.06);
 }
 :root[data-theme='dark'] .zf-btn-primary:hover:not(:disabled),
-:root[data-theme='dark'] a.zf-btn-primary:hover {
+:root[data-theme='dark'] .zf-btn-soft:hover:not(:disabled),
+:root[data-theme='dark'] .zf-btn-success:hover:not(:disabled),
+:root[data-theme='dark'] a.zf-btn-primary:hover,
+:root[data-theme='dark'] a.zf-btn-soft:hover,
+:root[data-theme='dark'] a.zf-btn-success:hover {
   box-shadow: 0 8px 24px rgba(0, 113, 227, 0.35);
 }
 
-/* Neutral secondary / refresh */
+/* Secondary / refresh / cancel: blue text on a blue wash */
 .zf-btn-secondary,
 .zf-btn-ghost,
 a.zf-btn-secondary,
 a.zf-btn-ghost {
-  background: var(--zf-fill-tertiary);
-  color: var(--zf-ink) !important;
-  border-color: var(--zf-hairline);
+  background: color-mix(in srgb, var(--zf-cta) 12%, transparent);
+  color: var(--zf-link) !important;
+  border-color: transparent;
+}
+:root:not([data-theme='dark']) .zf-btn-secondary,
+:root:not([data-theme='dark']) .zf-btn-ghost,
+:root:not([data-theme='dark']) a.zf-btn-secondary,
+:root:not([data-theme='dark']) a.zf-btn-ghost {
+  /* The tinted fill drops link blue below 4.5:1; darken it on light themes. */
+  color: color-mix(in srgb, var(--zf-link) 80%, #000) !important;
 }
 .zf-btn-secondary:hover:not(:disabled),
 .zf-btn-ghost:hover:not(:disabled),
 a.zf-btn-secondary:hover,
 a.zf-btn-ghost:hover {
-  background: var(--zf-canvas-alt);
-  text-decoration: none;
-}
-
-/* Soft intent — blue wash (Netra btn-diag), not the primary fill */
-.zf-btn-soft,
-a.zf-btn-soft {
-  background: color-mix(in srgb, var(--zf-cta) 12%, transparent);
-  color: var(--zf-link) !important;
-  border-color: transparent;
-}
-:root:not([data-theme='dark']) .zf-btn-soft,
-:root:not([data-theme='dark']) a.zf-btn-soft {
-  /* The tinted fill drops link blue below 4.5:1; darken it on light themes. */
-  color: color-mix(in srgb, var(--zf-link) 80%, #000) !important;
-}
-.zf-btn-soft:hover:not(:disabled),
-a.zf-btn-soft:hover {
   background: color-mix(in srgb, var(--zf-cta) 20%, transparent);
+  text-decoration: none;
 }
 
 .zf-btn-danger,
@@ -858,20 +862,6 @@ a.zf-btn-danger {
 .zf-btn-danger:hover:not(:disabled),
 a.zf-btn-danger:hover {
   filter: brightness(1.06);
-}
-
-.zf-btn-success,
-a.zf-btn-success {
-  background: color-mix(in srgb, var(--zf-success) 14%, transparent);
-  color: var(--zf-success) !important;
-  border-color: transparent;
-}
-:root:not([data-theme='dark']) .zf-btn-success,
-:root:not([data-theme='dark']) a.zf-btn-success {
-  color: color-mix(in srgb, var(--zf-success) 80%, #000) !important;
-}
-.zf-btn-success:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--zf-success) 22%, transparent);
 }
 
 .zf-btn:disabled,
