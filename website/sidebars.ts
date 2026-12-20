@@ -10,6 +10,7 @@ const sidebars: SidebarsConfig = {
       collapsed: false,
       items: [
         'guides/install',
+        'guides/cloud-install',
         'guides/first-sign-in',
         'guides/create-first-vm',
         'guides/how-zorvia-works',

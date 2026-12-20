@@ -262,6 +262,10 @@ pub enum Commands {
         output: String,
     },
 
+    /// Build a cluster on AWS, Azure or Google Cloud and run Zorvia on it
+    #[command(subcommand)]
+    Cloud(CloudCommands),
+
     /// List all commands grouped by category
     #[command(name = "commands")]
     CommandList,
@@ -3660,4 +3664,74 @@ pub enum RescueCommands {
         /// Job name returned when the operation was queued
         job: String,
     },
+}
+
+/// Build a cluster on a cloud and run Zorvia on it
+#[derive(Subcommand, Debug)]
+// The create variant carries every flag; it is built once per run, so its size does not matter.
+#[allow(clippy::large_enum_variant)]
+pub enum CloudCommands {
+    /// Create a cluster on AWS, Azure or Google Cloud, install KubeVirt, CDI and Zorvia, and print the console address
+    ///
+    /// Uses the credentials you already have for the cloud (aws configure, az login, gcloud auth) and
+    /// needs terraform (or tofu), kubectl and helm, plus the cloud's CLI. Creates billable resources.
+    Create {
+        /// Cluster name (3-24 characters: lowercase letters, digits, '-')
+        name: String,
+        /// Cloud: aws, azure or gcp
+        #[arg(long)]
+        provider: String,
+        /// Region (default: us-east-1, eastus or us-central1)
+        #[arg(long)]
+        region: Option<String>,
+        /// Google Cloud zone (default: <region>-a)
+        #[arg(long)]
+        zone: Option<String>,
+        /// Google Cloud project ID (required for gcp)
+        #[arg(long)]
+        project: Option<String>,
+        /// Azure subscription ID (required for azure; or set AZURE_SUBSCRIPTION_ID)
+        #[arg(long)]
+        subscription: Option<String>,
+        /// Worker type (default: c5.metal on aws, Standard_D8s_v5 on azure, n2-standard-8 on gcp)
+        #[arg(long)]
+        node_type: Option<String>,
+        /// Number of worker nodes
+        #[arg(long, default_value_t = 1)]
+        nodes: u32,
+        /// Kubernetes version (default: the cloud's default)
+        #[arg(long)]
+        kubernetes_version: Option<String>,
+        /// Helm chart: a directory or oci:// reference (default: charts/zorvia in the current directory)
+        #[arg(long)]
+        chart: Option<String>,
+        /// Zorvia image tag (default: this binary's version)
+        #[arg(long)]
+        image_tag: Option<String>,
+        /// Allow only this source range to reach the console (repeatable, for example 203.0.113.0/24)
+        #[arg(long = "allow-cidr")]
+        allow_cidr: Vec<String>,
+        /// Show the steps without running anything or creating files
+        #[arg(long)]
+        dry_run: bool,
+        /// Do not ask for confirmation
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Delete a cluster made by `cloud create`: every VM and volume in it, then the cluster and network
+    Delete {
+        name: String,
+        /// Show the steps without running anything
+        #[arg(long)]
+        dry_run: bool,
+        /// Do not ask for confirmation
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Show nodes, KubeVirt, CDI, Zorvia and VMs of a cluster
+    Status { name: String },
+    /// Print the path of a cluster's kubeconfig
+    Kubeconfig { name: String },
+    /// List the clusters made from this machine
+    List,
 }

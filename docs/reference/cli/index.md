@@ -58,4 +58,5 @@ Commands marked *via the REST API* call a running Zorvia server (see [REST API r
 | [`init`](init.md) | Initialize a new zorvia project |
 | [`info`](info.md) | Show environment and version information |
 | [`adopt`](adopt.md) | Read-only report on the VMs Zorvia can see and what it manages today |
+| [`cloud`](cloud.md) | Build a cluster on AWS, Azure or Google Cloud and run Zorvia on it |
 | [`commands`](commands.md) | List all commands grouped by category |
