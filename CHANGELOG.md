@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Colour palettes no longer recolour buttons: primary buttons are Apple blue in every palette; a palette changes accents, links and focus rings only.
 - Console colour cleanup: the Create VM step pill, empty-state illustrations and secondary row buttons (Pods Logs/Terminal and similar) are neutral now, and Pause and Restart on a VM are secondary buttons. Every button and fill is Apple blue now (sign-in, active wizard step, the account avatar); orange stays in the logo only. Red stays on Stop and delete.
 - Every console page now follows the dashboard's look: one large centred headline, neutral 28px tiles on the grey page (no hairline borders in light mode), pill buttons, no coloured glow behind page titles in dark mode, and a centred content column up to 1280px wide. One shared skin at the end of `main.css`, so list, settings and detail pages that use the shared page header and card styles change together.
 - Console colour themes: a palette picker in the top bar (Zorvia, Ocean, Aurora, Nebula, Ember, Rose, Graphite) recolours the accent, links and primary buttons, on top of light or dark. The choice is remembered per browser. Every primary-button colour keeps white text at 4.5:1 or better (tested).
