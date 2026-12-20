@@ -6,6 +6,7 @@ Start here: root [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/R
 
 | Doc | Topic |
 |-----|--------|
+| [guides/cloud-install.md](guides/cloud-install.md) | `zorvia cloud create`: a cluster with VMs and Zorvia on AWS, Azure or Google Cloud |
 | [guides/how-zorvia-works.md](guides/how-zorvia-works.md) | Diagrams: what runs where, what a click does, VM states |
 | [guides/dashboard.md](guides/dashboard.md) | The Dashboard donut, node capacity chart and VM list CPU trend |
 | [getting-started.md](getting-started.md) | Install, Helm, first VM, ports, health/login/audit examples |

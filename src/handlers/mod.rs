@@ -8,6 +8,7 @@ pub mod adopt;
 pub mod api;
 pub mod automation;
 pub mod backup;
+pub mod cloud;
 pub mod cost;
 pub mod devexp;
 pub mod gitops;

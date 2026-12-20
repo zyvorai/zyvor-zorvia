@@ -39,6 +39,7 @@ pub mod atlas;
 #[cfg(feature = "web")]
 pub mod certs;
 pub mod cli;
+pub mod cloud;
 #[cfg(feature = "web")]
 pub mod commercial;
 pub mod config;
@@ -1653,6 +1654,7 @@ pub async fn run(mut cli: Cli) -> Result<()> {
             all_namespaces,
             output,
         } => handlers::adopt::handle_adopt(all_namespaces, output, &cli.namespace).await?,
+        Commands::Cloud(cmd) => handlers::cloud::handle_cloud(cmd)?,
         Commands::CommandList => {
             use tui::colors::cli as color;
             println!("{}", color::header("Zorvia Commands"));
@@ -1902,6 +1904,11 @@ pub async fn run(mut cli: Cli) -> Result<()> {
                         "maintenance-status",
                         "maintenance-exit",
                     ],
+                ),
+                (
+                    "Build a cluster on a cloud and run Zorvia on it",
+                    "cloud",
+                    vec!["create", "delete", "status", "kubeconfig", "list"],
                 ),
                 (
                     "Placement advice and rebalancing",

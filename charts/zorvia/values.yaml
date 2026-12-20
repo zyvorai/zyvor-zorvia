@@ -51,6 +51,9 @@ service:
   targetPort: https
   nodePort: 30152
   annotations: {}
+  # With type LoadBalancer: only these source ranges may reach the console, for example ["203.0.113.0/24"].
+  # Empty means any address (HTTPS and sign-in still apply).
+  loadBalancerSourceRanges: []
 
 ingress:
   enabled: false
