@@ -6,6 +6,8 @@ Start here: root [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/R
 
 | Doc | Topic |
 |-----|--------|
+| [guides/how-zorvia-works.md](guides/how-zorvia-works.md) | Diagrams: what runs where, what a click does, VM states |
+| [guides/dashboard.md](guides/dashboard.md) | The Dashboard donut, node capacity chart and VM list CPU trend |
 | [getting-started.md](getting-started.md) | Install, Helm, first VM, ports, health/login/audit examples |
 | [whats-inside.md](whats-inside.md) | Why Zorvia and every capability, grouped by job |
 | [console-and-api.md](console-and-api.md) | Web console routes, WebSocket endpoints, Fabric HTTP API |

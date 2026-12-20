@@ -12,6 +12,8 @@ const sidebars: SidebarsConfig = {
         'guides/install',
         'guides/first-sign-in',
         'guides/create-first-vm',
+        'guides/how-zorvia-works',
+        'guides/dashboard',
         'getting-started',
       ],
     },

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">Zorvia architecture</title>
+  <desc id="d">Clients (browser console, CLI, REST and Terraform, MCP assistants) reach the Zorvia API on one port. Zorvia talks to the Kubernetes API, which runs KubeVirt and CDI on the nodes. Zorvia keeps its state on a volume or in PostgreSQL and can send backups to S3.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7280"/></marker>
+  </defs>
+  <rect width="960" height="560" rx="14" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="32" y="44" font-size="20" font-weight="700" fill="#111827">How Zorvia fits together</text>
+
+  <!-- clients -->
+  <text x="32" y="88" font-size="12" font-weight="600" fill="#6b7280" letter-spacing="1">CLIENTS</text>
+  <g font-size="14" fill="#111827">
+    <rect x="32" y="100" width="170" height="52" rx="10" fill="#eff6ff" stroke="#93c5fd"/><text x="117" y="131" text-anchor="middle">Web console</text>
+    <rect x="32" y="168" width="170" height="52" rx="10" fill="#eff6ff" stroke="#93c5fd"/><text x="117" y="199" text-anchor="middle">CLI and TUI</text>
+    <rect x="32" y="236" width="170" height="52" rx="10" fill="#eff6ff" stroke="#93c5fd"/><text x="117" y="267" text-anchor="middle">REST and Terraform</text>
+    <rect x="32" y="304" width="170" height="52" rx="10" fill="#eff6ff" stroke="#93c5fd"/><text x="117" y="335" text-anchor="middle">MCP assistants</text>
+  </g>
+
+  <!-- zorvia -->
+  <rect x="290" y="88" width="300" height="300" rx="14" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="440" y="116" text-anchor="middle" font-size="16" font-weight="700" fill="#9a3412">Zorvia (one pod, one port)</text>
+  <g font-size="13" fill="#111827">
+    <rect x="312" y="134" width="256" height="40" rx="8" fill="#ffffff" stroke="#fed7aa"/><text x="440" y="159" text-anchor="middle">Sign-in, tokens, roles, audit</text>
+    <rect x="312" y="184" width="256" height="40" rx="8" fill="#ffffff" stroke="#fed7aa"/><text x="440" y="209" text-anchor="middle">REST API and console (SPA)</text>
+    <rect x="312" y="234" width="256" height="40" rx="8" fill="#ffffff" stroke="#fed7aa"/><text x="440" y="259" text-anchor="middle">VNC, serial and SSH proxies (WebSocket)</text>
+    <rect x="312" y="284" width="256" height="40" rx="8" fill="#ffffff" stroke="#fed7aa"/><text x="440" y="309" text-anchor="middle">Schedulers, backups, reconciler</text>
+    <rect x="312" y="334" width="256" height="40" rx="8" fill="#ffffff" stroke="#fed7aa"/><text x="440" y="359" text-anchor="middle">Prometheus metrics, webhooks</text>
+  </g>
+
+  <!-- kubernetes -->
+  <text x="660" y="88" font-size="12" font-weight="600" fill="#6b7280" letter-spacing="1">YOUR CLUSTER</text>
+  <rect x="660" y="100" width="268" height="288" rx="14" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
+  <g font-size="13" fill="#111827">
+    <rect x="680" y="120" width="228" height="44" rx="8" fill="#ffffff" stroke="#bbf7d0"/><text x="794" y="147" text-anchor="middle">Kubernetes API</text>
+    <rect x="680" y="180" width="228" height="44" rx="8" fill="#ffffff" stroke="#bbf7d0"/><text x="794" y="207" text-anchor="middle">KubeVirt (VMs, snapshots)</text>
+    <rect x="680" y="240" width="228" height="44" rx="8" fill="#ffffff" stroke="#bbf7d0"/><text x="794" y="267" text-anchor="middle">CDI (disk images)</text>
+    <rect x="680" y="300" width="228" height="68" rx="8" fill="#ffffff" stroke="#bbf7d0"/><text x="794" y="327" text-anchor="middle">Nodes: virtual machines</text><text x="794" y="349" text-anchor="middle" fill="#6b7280" font-size="12">run as pods, one per VM</text>
+  </g>
+
+  <!-- state -->
+  <text x="32" y="428" font-size="12" font-weight="600" fill="#6b7280" letter-spacing="1">STATE AND BACKUPS</text>
+  <g font-size="13" fill="#111827">
+    <rect x="290" y="440" width="140" height="64" rx="10" fill="#f5f3ff" stroke="#c4b5fd"/><text x="360" y="466" text-anchor="middle">Data volume</text><text x="360" y="486" text-anchor="middle" fill="#6b7280" font-size="12">SQLite + JSON</text>
+    <rect x="450" y="440" width="140" height="64" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-dasharray="5 4"/><text x="520" y="466" text-anchor="middle">PostgreSQL</text><text x="520" y="486" text-anchor="middle" fill="#6b7280" font-size="12">optional, for HA</text>
+    <rect x="660" y="440" width="268" height="64" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-dasharray="5 4"/><text x="794" y="466" text-anchor="middle">Off-cluster backup target</text><text x="794" y="486" text-anchor="middle" fill="#6b7280" font-size="12">any S3 store: AWS S3, Google Cloud Storage</text>
+  </g>
+
+  <!-- arrows -->
+  <g stroke="#6b7280" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M202 126H288"/><path d="M202 194H288"/><path d="M202 262H288"/><path d="M202 330H288"/>
+    <path d="M590 142H658"/>
+    <path d="M360 388V438"/><path d="M520 388V438" stroke-dasharray="5 4"/>
+    <path d="M590 330C620 330 620 470 658 470" stroke-dasharray="5 4"/>
+  </g>
+  <text x="624" y="134" text-anchor="middle" font-size="11" fill="#6b7280">HTTPS</text>
+  <text x="246" y="118" text-anchor="middle" font-size="11" fill="#6b7280">HTTPS</text>
+</svg>

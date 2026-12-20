@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Docs: three diagrams (architecture, what a click does, VM states) on a new How Zorvia works page, and a Dashboard guide with screenshots of the fleet donut and the VM list CPU trend. Both are in the Get started sidebar.
 - Dashboard: the Fleet health card shows a donut of VMs by state above the bar. VM list: running VMs get a small CPU trend line next to the vCPU count, drawn from each VM's metrics history (up to 24 running VMs are fetched).
 - Dashboard: a Node capacity card charts CPU and memory in use against what each node can allocate, with the busiest node called out in text. It uses the existing /api/capacity/overview data and is hidden when the cluster does not return it.
 - Off-cluster backups: `ZORVIA_BACKUP_S3_PROVIDER=aws|gcs` derives the endpoint (AWS regional endpoint from `ZORVIA_BACKUP_S3_REGION`; GCS interoperability endpoint with region `auto`), refuses S3 Object Lock on GCS, and `azure` is refused with the S3-gateway route because Azure Blob has no S3 API. Setup guides for Amazon S3, Google Cloud Storage and Azure (through a gateway) are in docs/OFFCLUSTER_BACKUP.md. Not yet run against the real clouds; only the provider rules are tested.

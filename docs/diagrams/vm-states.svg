@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">VM states in the console</title>
+  <desc id="d">A stopped VM goes to starting, then running. A running VM can be paused and resumed, or stopping then stopped. A VM that cannot start shows failed.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b7280"/></marker></defs>
+  <rect width="960" height="340" rx="14" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="32" y="44" font-size="20" font-weight="700" fill="#111827">VM states</text>
+  <g font-size="14" font-weight="600" text-anchor="middle">
+    <rect x="40" y="120" width="130" height="52" rx="26" fill="#f3f4f6" stroke="#9ca3af"/><text x="105" y="151" fill="#374151">Stopped</text>
+    <rect x="250" y="120" width="130" height="52" rx="26" fill="#eff6ff" stroke="#60a5fa"/><text x="315" y="151" fill="#1d4ed8">Starting</text>
+    <rect x="460" y="120" width="130" height="52" rx="26" fill="#f0fdf4" stroke="#4ade80"/><text x="525" y="151" fill="#15803d">Running</text>
+    <rect x="670" y="120" width="130" height="52" rx="26" fill="#fffbeb" stroke="#fbbf24"/><text x="735" y="151" fill="#b45309">Paused</text>
+    <rect x="460" y="240" width="130" height="52" rx="26" fill="#eff6ff" stroke="#60a5fa"/><text x="525" y="271" fill="#1d4ed8">Stopping</text>
+    <rect x="250" y="240" width="130" height="52" rx="26" fill="#fef2f2" stroke="#f87171"/><text x="315" y="271" fill="#b91c1c">Failed</text>
+  </g>
+  <g stroke="#6b7280" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M170 146H248"/><path d="M380 146H458"/><path d="M590 138H668"/><path d="M668 158H592"/>
+    <path d="M525 172V238"/><path d="M458 266C300 330 40 300 105 174"/><path d="M315 172V238"/>
+  </g>
+  <g font-size="12" fill="#6b7280" text-anchor="middle">
+    <text x="209" y="136">Start</text><text x="419" y="136">Boots</text><text x="629" y="130">Pause</text><text x="629" y="176">Resume</text>
+    <text x="548" y="212" text-anchor="start">Stop</text><text x="338" y="212" text-anchor="start">Cannot boot</text>
+  </g>
+  <text x="32" y="322" font-size="12" fill="#6b7280">A Failed VM shows its last error: open the VM page, or hover the Failed badge in the VM list.</text>
+</svg>
