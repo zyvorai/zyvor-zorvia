@@ -32,8 +32,9 @@ RUN mkdir src && echo "fn main() {}" > src/main.rs && echo "" > src/lib.rs \
     && cargo build --release --locked 2>/dev/null || true \
     && rm -rf src
 
-# Build actual source
+# Build actual source. `zorvia cloud` embeds the Terraform modules with include_str!, so they must be here too.
 COPY src/ src/
+COPY terraform/cloud/ terraform/cloud/
 # The dummy sources above were compiled moments ago; COPY keeps the checkout's
 # older mtimes, so without this cargo reuses the stub and ships a no-op binary.
 RUN touch src/main.rs src/lib.rs && cargo build --release --locked && strip target/release/zorvia
