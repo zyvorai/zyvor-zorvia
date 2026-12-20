@@ -7,6 +7,12 @@ sidebar_position: 1
 
 This page installs Zorvia into an existing Kubernetes cluster with Helm. Every step below was run on a fresh namespace against the `v0.9.0` chart and the public image `ghcr.io/zyvorai/zorvia`.
 
+Here is what you are installing and what it talks to:
+
+![Zorvia architecture: clients reach one Zorvia pod; Zorvia talks to the Kubernetes API, KubeVirt and CDI in your cluster, keeps state on a volume or in PostgreSQL, and can send backups to an S3 or Azure store](../diagrams/architecture.svg)
+
+The chart installs the one Zorvia pod and its volume. KubeVirt, CDI, PostgreSQL and the backup store are yours to provide. More on [How Zorvia works](how-zorvia-works.md).
+
 ## Before you start
 
 | Requirement | Detail |
@@ -63,7 +69,7 @@ Notes from the tested install:
 curl -sk https://<node-ip>:30152/api/v1/health
 ```
 
-A healthy install answers HTTP 200. Then open `https://<node-ip>:30152` and continue with [First sign-in](first-sign-in.md).
+A healthy install answers HTTP 200. Then open `https://<node-ip>:30152` and continue with [First sign-in](first-sign-in.md). Once you have VMs, [The Dashboard and its charts](dashboard.md) explains what you see.
 
 ## Reaching the console without a NodePort
 

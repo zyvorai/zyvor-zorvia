@@ -110,6 +110,12 @@ The web console is served by the same API on HTTPS NodePort **30152** (self-sign
 
 One Fabric API sits behind the CLI, the interactive TUI, the web console and the MCP endpoint, and every call ends in real Kubernetes objects: `VirtualMachine`, `VirtualMachineSnapshot`, `NetworkPolicy`, `ResourceQuota`, PVCs and DataVolumes. If a page shows a number, it came from the cluster. Diagram: [docs/whats-inside.md](docs/whats-inside.md).
 
+What runs where, in your cluster:
+
+![Zorvia architecture: clients reach one Zorvia pod; Zorvia talks to the Kubernetes API, KubeVirt and CDI in your cluster, keeps state on a volume or in PostgreSQL, and can send backups to an S3 or Azure store](docs/diagrams/architecture.svg)
+
+The other two diagrams (what a click does, VM states) are on [How Zorvia works](docs/guides/how-zorvia-works.md).
+
 ---
 
 ## Install
@@ -204,6 +210,8 @@ Delivery is phased. Catalog, quote requests, contracts and coverage are implemen
 |---|---|
 | Every guide, by area | [docs/README.md](docs/README.md) |
 | Install, Helm, first VM, ports and API examples | [docs/getting-started.md](docs/getting-started.md) |
+| Diagrams: what runs where, what a click does, VM states | [docs/guides/how-zorvia-works.md](docs/guides/how-zorvia-works.md) |
+| The Dashboard: fleet donut, node capacity, CPU trend | [docs/guides/dashboard.md](docs/guides/dashboard.md) |
 | Why Zorvia, and every capability | [docs/whats-inside.md](docs/whats-inside.md) |
 | Web console routes and the Fabric HTTP API | [docs/console-and-api.md](docs/console-and-api.md) · [docs/WEB_CONSOLE.md](docs/WEB_CONSOLE.md) |
 | Profiles, blueprints, templates | [docs/profiles-blueprints-templates.md](docs/profiles-blueprints-templates.md) · [docs/OS_TEMPLATES.md](docs/OS_TEMPLATES.md) |

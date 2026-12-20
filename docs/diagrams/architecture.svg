@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title id="t">Zorvia architecture</title>
-  <desc id="d">Clients (browser console, CLI, REST and Terraform, MCP assistants) reach the Zorvia API on one port. Zorvia talks to the Kubernetes API, which runs KubeVirt and CDI on the nodes. Zorvia keeps its state on a volume or in PostgreSQL and can send backups to S3.</desc>
+  <desc id="d">Clients (browser console, CLI, REST and Terraform, MCP assistants) reach the Zorvia API on one port. Zorvia talks to the Kubernetes API, which runs KubeVirt and CDI on the nodes. Zorvia keeps its state on a volume or in PostgreSQL and can send backups to an S3 or Azure Blob store.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6b7280"/></marker>
   </defs>
@@ -42,7 +42,7 @@
   <g font-size="13" fill="#111827">
     <rect x="290" y="440" width="140" height="64" rx="10" fill="#f5f3ff" stroke="#c4b5fd"/><text x="360" y="466" text-anchor="middle">Data volume</text><text x="360" y="486" text-anchor="middle" fill="#6b7280" font-size="12">SQLite + JSON</text>
     <rect x="450" y="440" width="140" height="64" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-dasharray="5 4"/><text x="520" y="466" text-anchor="middle">PostgreSQL</text><text x="520" y="486" text-anchor="middle" fill="#6b7280" font-size="12">optional, for HA</text>
-    <rect x="660" y="440" width="268" height="64" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-dasharray="5 4"/><text x="794" y="466" text-anchor="middle">Off-cluster backup target</text><text x="794" y="486" text-anchor="middle" fill="#6b7280" font-size="12">any S3 store: AWS S3, Google Cloud Storage</text>
+    <rect x="660" y="440" width="268" height="64" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-dasharray="5 4"/><text x="794" y="466" text-anchor="middle">Off-cluster backup target</text><text x="794" y="486" text-anchor="middle" fill="#6b7280" font-size="12">S3, AWS, Google Cloud, Azure Blob</text>
   </g>
 
   <!-- arrows -->
