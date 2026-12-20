@@ -2252,3 +2252,54 @@ textarea.input-field {
 #main-content:focus {
   outline: none;
 }
+
+/* —— Apple bento skin: the dashboard's look on every console page ——
+ * One headline per page, big and centred; neutral 28px tiles on the grey page; pill buttons; no coloured glow.
+ * Colour stays reserved for state. Appended last so it wins over the earlier surface rules. */
+.console-main {
+  padding-left: max(clamp(16px, 2vw, 32px), calc((100vw - 1280px) / 2));
+  padding-right: max(clamp(16px, 2vw, 32px), calc((100vw - 1280px) / 2));
+}
+.page-hero {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1rem !important;
+  padding: 2rem 0 0.5rem;
+  margin-bottom: 1.75rem !important;
+  text-align: center;
+}
+.page-hero > div { display: flex; flex-direction: column; align-items: center; }
+.page-hero::before { display: none !important; animation: none !important; }
+.page-hero-title {
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-wrap: balance;
+}
+.page-hero-lede { max-width: 40rem; margin: 0.75rem auto 0; color: var(--zf-muted); text-wrap: balance; }
+.page-hero .apple-eyebrow, :root[data-theme='dark'] .page-hero .apple-eyebrow { color: var(--zf-muted); letter-spacing: 0.02em; text-transform: none; font-size: 1.0625rem; font-weight: 600; }
+
+.zf-panel,
+.glass-card,
+.stat-card,
+.console-main :is(.bg-\[var\(--zf-surface\)\], .bg-\[var\(--zf-canvas\)\]).rounded-xl.border,
+.console-main :is(.bg-\[var\(--zf-surface\)\], .bg-\[var\(--zf-canvas\)\]).rounded-2xl.border {
+  border-radius: 28px !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.table-wrap { border-radius: 24px; border-color: transparent; box-shadow: none; }
+:root[data-theme='dark'] .zf-panel,
+:root[data-theme='dark'] .glass-card,
+:root[data-theme='dark'] .table-wrap,
+:root[data-theme='dark'] .console-main :is(.bg-\[var\(--zf-surface\)\], .bg-\[var\(--zf-canvas\)\]).rounded-xl.border {
+  border-color: var(--zf-hairline) !important;
+}
+.console-main .zf-btn { border-radius: 980px; }
+.console-main .zf-btn-ghost, .console-main a.zf-btn-ghost { background: var(--zf-well); color: var(--zf-ink) !important; }
+.console-main .zf-btn-ghost:hover:not(:disabled), .console-main a.zf-btn-ghost:hover { background: var(--zf-active-tint); }
