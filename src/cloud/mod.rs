@@ -588,7 +588,13 @@ pub fn create_plan(spec: &CloudSpec, paths: &Paths, tf: &str) -> Vec<Step> {
         Step::Run(kubectl(
             "Install the KubeVirt operator",
             kc,
-            &["apply", "-f", &format!("{kv}/kubevirt-operator.yaml")],
+            &[
+                "apply",
+                "--server-side",
+                "--force-conflicts",
+                "-f",
+                &format!("{kv}/kubevirt-operator.yaml"),
+            ],
         )),
         Step::Run(kubectl(
             "Wait for the KubeVirt CRD",
@@ -603,7 +609,13 @@ pub fn create_plan(spec: &CloudSpec, paths: &Paths, tf: &str) -> Vec<Step> {
         Step::Run(kubectl(
             "Create the KubeVirt resource",
             kc,
-            &["apply", "-f", &format!("{kv}/kubevirt-cr.yaml")],
+            &[
+                "apply",
+                "--server-side",
+                "--force-conflicts",
+                "-f",
+                &format!("{kv}/kubevirt-cr.yaml"),
+            ],
         )),
         Step::Run(kubectl(
             "Wait for KubeVirt to be available",
@@ -620,7 +632,13 @@ pub fn create_plan(spec: &CloudSpec, paths: &Paths, tf: &str) -> Vec<Step> {
         Step::Run(kubectl(
             "Install the CDI operator",
             kc,
-            &["apply", "-f", &format!("{cdi}/cdi-operator.yaml")],
+            &[
+                "apply",
+                "--server-side",
+                "--force-conflicts",
+                "-f",
+                &format!("{cdi}/cdi-operator.yaml"),
+            ],
         )),
         Step::Run(kubectl(
             "Wait for the CDI CRD",
@@ -635,7 +653,13 @@ pub fn create_plan(spec: &CloudSpec, paths: &Paths, tf: &str) -> Vec<Step> {
         Step::Run(kubectl(
             "Create the CDI resource",
             kc,
-            &["apply", "-f", &format!("{cdi}/cdi-cr.yaml")],
+            &[
+                "apply",
+                "--server-side",
+                "--force-conflicts",
+                "-f",
+                &format!("{cdi}/cdi-cr.yaml"),
+            ],
         )),
         Step::Run(kubectl(
             "Wait for CDI to be available",
@@ -1161,6 +1185,36 @@ mod tests {
         )));
         assert!(text.contains(&format!("download/{CDI_VERSION}/cdi-operator.yaml")));
         assert!(!text.contains("latest") && !text.contains("stable.txt"));
+    }
+
+    /// The KubeVirt CRD is bigger than the 256 KiB a client-side `kubectl apply` may store in its
+    /// last-applied annotation ("metadata.annotations: Too long"), so these manifests must be
+    /// applied server-side. Found by running the install on a real cluster; a plain apply fails
+    /// after the cloud cluster already exists and is billing.
+    #[test]
+    fn kubevirt_and_cdi_manifests_are_applied_server_side() {
+        for p in [Provider::Aws, Provider::Azure, Provider::Gcp] {
+            let plan = create_plan(&spec(p), &paths(), "terraform");
+            let manifests: Vec<_> = runs(&plan)
+                .into_iter()
+                .filter(|c| {
+                    c.args.iter().any(|a| {
+                        a.ends_with("kubevirt-operator.yaml")
+                            || a.ends_with("kubevirt-cr.yaml")
+                            || a.ends_with("cdi-operator.yaml")
+                            || a.ends_with("cdi-cr.yaml")
+                    })
+                })
+                .collect();
+            assert_eq!(manifests.len(), 4, "{p:?}");
+            for c in manifests {
+                assert!(
+                    c.args.iter().any(|a| a == "--server-side"),
+                    "{p:?}: {:?}",
+                    c.args
+                );
+            }
+        }
     }
 
     #[test]
