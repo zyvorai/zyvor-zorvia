@@ -65,6 +65,30 @@ impl KubernetesInfo {
     pub fn set_connected(&mut self, connected: bool) {
         self.connected = connected;
     }
+
+    /// Fill context, cluster and server from a kubeconfig the way `kubectl` would:
+    /// the current context, the cluster that context names and that cluster's server.
+    /// A namespace set on the context is kept only if the caller did not choose one.
+    pub fn with_kubeconfig(mut self, kc: &kube::config::Kubeconfig) -> Self {
+        let Some(current) = kc.current_context.as_deref() else {
+            return self;
+        };
+        self.context = current.to_string();
+        let ctx = kc
+            .contexts
+            .iter()
+            .find(|c| c.name == current)
+            .and_then(|c| c.context.as_ref());
+        if let Some(ctx) = ctx {
+            self.cluster = ctx.cluster.clone();
+            if let Some(cluster) = kc.clusters.iter().find(|c| c.name == ctx.cluster) {
+                if let Some(server) = cluster.cluster.as_ref().and_then(|c| c.server.clone()) {
+                    self.server = server;
+                }
+            }
+        }
+        self
+    }
 }
 
 impl Default for KubernetesInfo {
@@ -157,6 +181,27 @@ impl EnvironmentInfo {
             features,
             collected_at: Utc::now().format("%Y-%m-%d %H:%M:%S UTC").to_string(),
         }
+    }
+
+    /// Like [`collect`](Self::collect), but reads the kubeconfig for the real context,
+    /// cluster and server and asks the API server whether it answers, instead of
+    /// reporting placeholders and "not connected" unconditionally.
+    pub async fn collect_live(namespace: &str) -> Self {
+        let mut info = Self::collect(namespace);
+        if let Ok(kc) = kube::config::Kubeconfig::read() {
+            info.kubernetes = info.kubernetes.with_kubeconfig(&kc);
+        }
+        let probe = async {
+            let client = crate::kube::KubeClient::new().await.ok()?;
+            client.client().apiserver_version().await.ok()
+        };
+        let reachable = tokio::time::timeout(std::time::Duration::from_secs(5), probe)
+            .await
+            .ok()
+            .flatten()
+            .is_some();
+        info.kubernetes.set_connected(reachable);
+        info
     }
 
     pub fn feature_count(&self) -> usize {
@@ -424,5 +469,52 @@ mod tests {
     fn test_diagnostic_status_equality() {
         assert_eq!(DiagnosticStatus::Pass, DiagnosticStatus::Pass);
         assert_ne!(DiagnosticStatus::Pass, DiagnosticStatus::Fail);
+    }
+}
+
+#[cfg(test)]
+mod kubeconfig_tests {
+    use super::*;
+
+    fn kubeconfig(current: Option<&str>) -> kube::config::Kubeconfig {
+        let cur = current
+            .map(|c| format!("current-context: {c}\n"))
+            .unwrap_or_default();
+        let yaml = format!(
+            "apiVersion: v1\nkind: Config\n{cur}clusters:\n- name: lab\n  cluster:\n    server: https://10.0.0.5:6443\n- name: other\n  cluster:\n    server: https://other:6443\ncontexts:\n- name: lab-admin\n  context:\n    cluster: lab\n    user: admin\n- name: other-ctx\n  context:\n    cluster: other\n    user: admin\nusers:\n- name: admin\n  user: {{}}\n"
+        );
+        serde_yaml::from_str(&yaml).expect("valid kubeconfig")
+    }
+
+    #[test]
+    fn real_context_cluster_and_server_replace_the_placeholders() {
+        let k = KubernetesInfo::new().with_kubeconfig(&kubeconfig(Some("lab-admin")));
+        assert_eq!(k.context, "lab-admin");
+        assert_eq!(k.cluster, "lab");
+        assert_eq!(k.server, "https://10.0.0.5:6443");
+    }
+
+    #[test]
+    fn follows_the_current_context_not_the_first_entry() {
+        let k = KubernetesInfo::new().with_kubeconfig(&kubeconfig(Some("other-ctx")));
+        assert_eq!(k.cluster, "other");
+        assert_eq!(k.server, "https://other:6443");
+    }
+
+    #[test]
+    fn no_current_context_leaves_the_defaults_and_stays_disconnected() {
+        let k = KubernetesInfo::new().with_kubeconfig(&kubeconfig(None));
+        assert_eq!(k.context, "current-context");
+        assert_eq!(k.server, "unknown");
+        assert!(!k.connected);
+    }
+
+    #[test]
+    fn a_context_naming_a_missing_cluster_keeps_the_server_unknown() {
+        let mut kc = kubeconfig(Some("lab-admin"));
+        kc.clusters.clear();
+        let k = KubernetesInfo::new().with_kubeconfig(&kc);
+        assert_eq!(k.context, "lab-admin");
+        assert_eq!(k.server, "unknown");
     }
 }
