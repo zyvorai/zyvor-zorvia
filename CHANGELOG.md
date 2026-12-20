@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
 
 ### Fixed
+- **Storage page health message**: a Ceph check that is muted (Ceph reports HEALTH_OK) is no longer shown as a warning on the Rook-Ceph card, and when the cluster is not OK the most severe check is shown instead of whichever Kubernetes listed first.
 
 - **Storage page without Rook-Ceph**: instead of a red "not available / forbidden" banner above empty pool, filesystem and object-store forms, the page now says "Rook-Ceph is not set up here" once, keeps the raw error under collapsed Technical details, and hides the forms that cannot work. It still re-checks every 10 seconds.
 
