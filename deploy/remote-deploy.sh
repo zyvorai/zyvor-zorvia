@@ -12,6 +12,7 @@
 #   ./deploy/remote-deploy.sh 185.165.240.5 sus
 #   ./deploy/remote-deploy.sh 185.165.240.5 sus mypassword
 #   ./deploy/remote-deploy.sh 185.165.240.5 sus --quick    # skip deps
+#   ATLAS_URL=http://atlas-gateway.atlas.svc.cluster.local:5110 ./deploy/remote-deploy.sh ...   # set Atlas (unset: keep the host's)
 #   ./deploy/remote-deploy.sh 185.165.240.5 sus --uninstall
 #   ./deploy/remote-deploy.sh 185.165.240.5 sus --image      # no build: pull the public GHCR image
 #   ./deploy/remote-deploy.sh 185.165.240.5 sus --bootstrap --image   # brand-new host, zero to running
@@ -71,6 +72,16 @@ USER="${POSITIONAL[1]:-${DEPLOY_USER:-sus}}"
 PASS="${POSITIONAL[2]:-${DEPLOY_PASS:-}}"
 
 [ -z "$HOST" ] && error "Usage: $0 <host> [user] [password] [--quick]"
+
+# ATLAS_URL=<url> in the environment sets Atlas's address for this deploy (ATLAS_URL= turns it off).
+# Left unset, the value the host already has is kept. See deploy/set-atlas-url.sh.
+ATLAS_ENV=""
+if [ "${ATLAS_URL+set}" = set ]; then
+    if [ -n "$ATLAS_URL" ] && ! printf '%s' "$ATLAS_URL" | grep -Eq '^https?://[A-Za-z0-9._:/-]+$'; then
+        error "ATLAS_URL must look like http(s)://host[:port][/path] (got: $ATLAS_URL)"
+    fi
+    ATLAS_ENV="ATLAS_URL='$ATLAS_URL'"
+fi
 
 # Determine remote home directory based on login user
 if [ "$USER" = "root" ]; then
@@ -300,8 +311,8 @@ fi
 if $IMAGE_MODE; then
     step "Deploying image ${IMAGE_REF}"
     _ssh "mkdir -p ${REMOTE_DIR}/deploy" 
-    _scp "$REPO_DIR/deploy/k8s.yaml" "${USER}@${HOST}:${REMOTE_DIR}/deploy/k8s.yaml"
-    _ssh "SUDO='$SUDO' HOST='$HOST' IMAGE_REF='$IMAGE_REF' REMOTE_DIR='$REMOTE_DIR' bash -s" <<'REMOTE' 2>&1
+    _scp "$REPO_DIR/deploy/k8s.yaml" "$REPO_DIR/deploy/set-atlas-url.sh" "${USER}@${HOST}:${REMOTE_DIR}/deploy/"
+    _ssh "SUDO='$SUDO' HOST='$HOST' IMAGE_REF='$IMAGE_REF' REMOTE_DIR='$REMOTE_DIR' $ATLAS_ENV bash -s" <<'REMOTE' 2>&1
 set -euo pipefail
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 k() { $SUDO -E kubectl "$@"; }
@@ -319,6 +330,8 @@ if ! k -n zorvia-system get secret zorvia-auth >/dev/null 2>&1; then
 else
     echo "auth secret: already present (kept)"
 fi
+# Keep Atlas connected across the redeploy (the manifest ships with ATLAS_URL empty).
+bash deploy/set-atlas-url.sh deploy/k8s.yaml
 k apply -f deploy/k8s.yaml >/dev/null
 k -n zorvia-system rollout restart deployment/zorvia-api >/dev/null 2>&1 || true
 k -n zorvia-system rollout status deployment/zorvia-api --timeout=300s
@@ -528,7 +541,7 @@ _ssh "
         # value hardcoded for one host can't silently carry into a deploy
         # to a different one (this bit us: ZORVIA_EXPOSE_HOST/HOST left
         # pointing at an old host after redeploying elsewhere).
-        sed -i "s/__ZORVIA_EXPOSE_HOST__/$HOST/g" deploy/k8s.yaml
+        sed -i \"s/__ZORVIA_EXPOSE_HOST__/$HOST/g\" deploy/k8s.yaml
         # Auth Secret is no longer in k8s.yaml — create random lab creds if missing.
         # Lab mode is off: the random credentials below are unique per deploy.
         $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl create namespace zorvia-system --dry-run=client -o yaml | $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl apply -f -
@@ -545,11 +558,14 @@ _ssh "
         else
             echo 'auth secret: already present'
         fi
+        # Keep Atlas connected across the redeploy: the manifests ship with ATLAS_URL empty, and k3s
+        # reapplies its auto-deploy copy, so the value has to be in both files before they go in.
+        $ATLAS_ENV SUDO='$SUDO' bash deploy/set-atlas-url.sh deploy/k8s.yaml deploy/k3s-zorvia-web.yaml
         $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl apply -f deploy/k8s.yaml
         # Clean up legacy namespace/manifest names from earlier HTTP NodePort deploys
         $SUDO env KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl delete namespace zorvia --ignore-not-found 2>/dev/null || true
         if [ -d /var/lib/rancher/k3s/server/manifests ]; then
-            sed -i "s/__ZORVIA_EXPOSE_HOST__/$HOST/g" deploy/k3s-zorvia-web.yaml
+            sed -i \"s/__ZORVIA_EXPOSE_HOST__/$HOST/g\" deploy/k3s-zorvia-web.yaml
             $SUDO cp deploy/k3s-zorvia-web.yaml /var/lib/rancher/k3s/server/manifests/zorvia-web.yaml \
               || $SUDO cp deploy/k3s-zorvia-web.yaml /var/lib/rancher/k3s/server/manifests/zorvia-api.yaml \
               || true

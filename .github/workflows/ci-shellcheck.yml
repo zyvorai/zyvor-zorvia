@@ -6,12 +6,14 @@ on:
     paths:
       - "scripts/**"
       - "deploy/**/*.sh"
+      - "tests/deploy/**"
       - ".github/workflows/ci-shellcheck.yml"
   pull_request:
     branches: [main]
     paths:
       - "scripts/**"
       - "deploy/**/*.sh"
+      - "tests/deploy/**"
       - ".github/workflows/ci-shellcheck.yml"
   workflow_dispatch:
 
@@ -30,3 +32,5 @@ jobs:
         run: |
           find scripts deploy -type f -name '*.sh' -print0 \
             | xargs -0 shellcheck -x -e SC2086,SC1091,SC2034,SC2015
+      - name: Test deploy scripts
+        run: bash tests/deploy/set-atlas-url.sh
