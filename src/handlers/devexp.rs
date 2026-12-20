@@ -399,7 +399,7 @@ pub fn handle_init(
     Ok(())
 }
 
-pub fn handle_info(
+pub async fn handle_info(
     detailed: bool,
     diagnostics: bool,
     output: String,
@@ -407,7 +407,7 @@ pub fn handle_info(
 ) -> Result<()> {
     use crate::devexp::info::{run_diagnostics, DiagnosticStatus, EnvironmentInfo};
 
-    let info = EnvironmentInfo::collect(cli_namespace);
+    let info = EnvironmentInfo::collect_live(cli_namespace).await;
 
     match output.as_str() {
         "json" => {
@@ -430,6 +430,7 @@ pub fn handle_info(
             println!("{}", color::label("Kubernetes:"));
             println!("  Kubeconfig:  {}", info.kubernetes.kubeconfig);
             println!("  Context:     {}", info.kubernetes.context);
+            println!("  Server:      {}", info.kubernetes.server);
             println!(
                 "  Namespace:   {}",
                 color::namespace(&info.kubernetes.namespace)

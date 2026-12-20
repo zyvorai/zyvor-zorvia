@@ -1649,7 +1649,7 @@ pub async fn run(mut cli: Cli) -> Result<()> {
             detailed,
             diagnostics,
             output,
-        } => handlers::devexp::handle_info(detailed, diagnostics, output, &cli.namespace)?,
+        } => handlers::devexp::handle_info(detailed, diagnostics, output, &cli.namespace).await?,
         Commands::Adopt {
             all_namespaces,
             output,

@@ -48,6 +48,17 @@ pub enum HotplugOutcome {
     Pending,
 }
 
+/// What to tell someone whose machine has no Kubernetes config. The raw error
+/// ("failed to determine current context") does not say what to do about it.
+const NO_CLUSTER_HINT: &str = "Zorvia could not find a Kubernetes config. \
+Set KUBECONFIG, or put one at ~/.kube/config. \
+On k3s: sudo k3s kubectl config view --raw > ~/.kube/config && chmod 600 ~/.kube/config";
+
+/// Wrap a config-discovery error with [`NO_CLUSTER_HINT`], keeping the original as the cause.
+fn with_cluster_hint(err: anyhow::Error) -> anyhow::Error {
+    err.context(NO_CLUSTER_HINT)
+}
+
 /// Kubernetes client for managing KubeVirt VMs
 #[derive(Clone)]
 pub struct KubeClient {
@@ -57,7 +68,9 @@ pub struct KubeClient {
 impl KubeClient {
     /// Create a new KubeClient from default kubeconfig
     pub async fn new() -> Result<Self> {
-        let config = Config::infer().await?;
+        let config = Config::infer()
+            .await
+            .map_err(|e| with_cluster_hint(e.into()))?;
         let client = Client::try_from(config)?;
         Ok(Self { client })
     }
@@ -1336,6 +1349,24 @@ mod power_patch_tests {
         assert_eq!(
             power_patch(&vm(Some(false), None), true),
             json!({"spec": {"running": true}})
+        );
+    }
+}
+
+#[cfg(test)]
+mod cluster_hint_tests {
+    use super::*;
+
+    #[test]
+    fn missing_kubeconfig_error_says_what_to_do_and_keeps_the_cause() {
+        let e = with_cluster_hint(anyhow::anyhow!("failed to determine current context"));
+        let shown = format!("{e:#}");
+        assert!(shown.contains("KUBECONFIG"), "{shown}");
+        assert!(shown.contains("~/.kube/config"), "{shown}");
+        assert!(shown.contains("k3s"), "{shown}");
+        assert!(
+            shown.contains("failed to determine current context"),
+            "{shown}"
         );
     }
 }

@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Brand: new identity. A hand-drawn monoline wordmark with an orange v and i-dot, a "zo" app icon, a "z" for in-app chrome, and one orange accent on neutral ink replacing the indigo-to-cyan gradient. Console, sign-in, website, README, favicon, apple-touch and desktop icons are updated. See brand/README.md.
 - Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
 
+### Fixed
+- `zorvia info` now reads the kubeconfig for the real context, cluster and server, and asks the API server whether it answers; it used to print "Connected: No" and the placeholder context `current-context` every time. A missing kubeconfig now fails with what to do (set `KUBECONFIG`, or copy the k3s config) instead of "failed to determine current context".
+
 ## [0.9.0] - 2026-12-12
 
 ### Added
