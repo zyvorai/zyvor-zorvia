@@ -5,12 +5,22 @@ import { apiFetch, apiGet, apiPost, apiPut } from './client'
 import { formatHttpErrorBody } from '../utils/apiError'
 import { parseJsonResponse } from '../utils/parseJsonResponse'
 
+/** An Atlas gateway found running in this cluster (only reported while Zorvia is not connected). */
+export interface AtlasDiscovered {
+  namespace: string
+  service: string
+  url: string
+  version: string | null
+  verified: boolean
+}
+
 export interface AtlasStatus {
   enabled: boolean
   connected: boolean
   tenant_id?: string | null
   health?: unknown
   error?: string
+  discovered?: AtlasDiscovered | null
 }
 
 export interface AtlasCapabilities {

@@ -9,6 +9,7 @@
 //! for what's deliberately not proxied yet.
 
 mod client;
+pub mod discover;
 pub mod models;
 
 pub use client::{Client, Config, Error};

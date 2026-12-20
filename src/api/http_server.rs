@@ -888,6 +888,20 @@ pub mod web {
         }
 
         #[tokio::test]
+        async fn atlas_status_when_not_configured_says_nothing_was_discovered_without_a_cluster() {
+            let db = crate::api::auth::UserDb::open(":memory:").unwrap();
+            db.seed_admin("admin", "Operator-Pass-1").unwrap();
+            let app = build_router(state_with(db).await);
+            let body = login(&app, "Operator-Pass-1").await;
+            let token = body["token"].as_str().unwrap();
+            let (st, s) = call(&app, "GET", "/api/v1/atlas/status", Some(token), None).await;
+            assert_eq!(st, StatusCode::OK, "{s}");
+            assert_eq!(s["enabled"], false);
+            assert_eq!(s["connected"], false);
+            assert!(s["discovered"].is_null(), "{s}");
+        }
+
+        #[tokio::test]
         async fn a_provided_password_is_never_gated() {
             let db = crate::api::auth::UserDb::open(":memory:").unwrap();
             db.seed_admin("admin", "Operator-Pass-1").unwrap();
