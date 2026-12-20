@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Docs: the architecture diagram is now in the README and the installation guide, with links to How Zorvia works and the Dashboard guide.
 - Off-cluster backups to Azure Blob Storage, natively: `ZORVIA_BACKUP_S3_PROVIDER=azure` with `ZORVIA_BACKUP_AZURE_ACCOUNT`, the container as `ZORVIA_BACKUP_S3_BUCKET`, and the storage account key in the Secret (`account-key`). Disks are uploaded as block blobs and signed with Shared Key; the backup Job, restore and key check use the same path as S3. No per-object lock on Azure (use a container immutability policy); SAS and Entra ID are not supported. Tested against the Azurite emulator only, not a real storage account; the S3 gateway route in the docs still works.
 - Docs: three diagrams (architecture, what a click does, VM states) on a new How Zorvia works page, and a Dashboard guide with screenshots of the fleet donut and the VM list CPU trend. Both are in the Get started sidebar.
 - Dashboard: the Fleet health card shows a donut of VMs by state above the bar. VM list: running VMs get a small CPU trend line next to the vCPU count, drawn from each VM's metrics history (up to 24 running VMs are fetched).
