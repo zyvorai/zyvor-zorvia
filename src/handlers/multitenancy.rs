@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 use crate::tui::colors::cli as color;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 #[derive(Default, Serialize, Deserialize)]
@@ -357,9 +357,9 @@ pub async fn handle_quotas_create(name: String, namespace: String, preset: Strin
     };
 
     // Create real K8s ResourceQuota
-    let client = kube::Client::try_default()
+    let client = crate::kube::default_client()
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to connect to Kubernetes: {}", e))?;
+        .context("Failed to connect to Kubernetes")?;
 
     use k8s_openapi::api::core::v1::ResourceQuota;
     use k8s_openapi::apimachinery::pkg::api::resource::Quantity;

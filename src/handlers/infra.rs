@@ -3,7 +3,7 @@
 
 use crate::output::{format_output, OutputFormat};
 use crate::tui::colors::cli as color;
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, Context, Result};
 
 /// Classification of disk usage level based on percentage thresholds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1354,9 +1354,9 @@ pub async fn handle_network_policies(
     println!();
 
     // Query real K8s NetworkPolicy resources
-    let client = kube::Client::try_default()
+    let client = crate::kube::default_client()
         .await
-        .map_err(|e| anyhow!("Failed to connect to Kubernetes: {}", e))?;
+        .context("Failed to connect to Kubernetes")?;
 
     let k8s_policies_api: kube::api::Api<k8s_openapi::api::networking::v1::NetworkPolicy> =
         if all_namespaces {

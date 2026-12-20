@@ -198,7 +198,7 @@ impl DiskExpansion {
 
     /// Create with a Kubernetes client for real operations
     pub async fn with_kube(namespace: impl Into<String>) -> Result<Self> {
-        let client = Client::try_default()
+        let client = crate::kube::default_client()
             .await
             .context("Failed to create Kubernetes client")?;
         Ok(Self {
@@ -212,7 +212,7 @@ impl DiskExpansion {
         if let Some(ref client) = self.client {
             Ok(client.clone())
         } else {
-            Client::try_default()
+            crate::kube::default_client()
                 .await
                 .context("Failed to create Kubernetes client for PVC operations")
         }

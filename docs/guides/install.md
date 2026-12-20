@@ -69,7 +69,7 @@ Notes from the tested install:
 curl -sk https://<node-ip>:30152/api/v1/health
 ```
 
-A healthy install answers HTTP 200. Then open `https://<node-ip>:30152` and continue with [First sign-in](first-sign-in.md). Once you have VMs, [The Dashboard and its charts](dashboard.md) explains what you see.
+A healthy install answers HTTP 200. Then open `https://<node-ip>:30152`. The browser first shows a full-page certificate warning, because Zorvia makes its own certificate; that is expected, and [First sign-in](first-sign-in.md#the-certificate-warning) shows the two clicks to continue and how to remove it. Then continue with [First sign-in](first-sign-in.md). Once you have VMs, [The Dashboard and its charts](dashboard.md) explains what you see.
 
 ## Reaching the console without a NodePort
 

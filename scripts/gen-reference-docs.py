@@ -70,7 +70,7 @@ sidebar_position: 2
 
 # REST API reference
 
-All routes are served under `/api` on the same address as the console. This table is generated from the server's router (`build_router` in `src/api/http_server.rs`) for **%d route registrations** in %d groups, so it lists what exists; it does not describe request or response bodies. Regenerate it with `scripts/gen-reference-docs.py rest`; CI fails when it is stale. Bodies are JSON. The generated OpenAPI helper (`src/api/openapi.rs`) is not served by the API, so there is no `/api/openapi.json` yet.
+All routes are served under `/api` on the same address as the console. This table is generated from the server's router (`build_router` in `src/api/http_server.rs`) for **%d route registrations** in %d groups, so it lists what exists; it does not describe request or response bodies. Regenerate it with `scripts/gen-reference-docs.py rest`; CI fails when it is stale. Bodies are JSON. `GET /api/openapi.json` serves an OpenAPI document built by `src/api/openapi.rs`; it describes VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route in the table below.
 
 ## Authentication
 

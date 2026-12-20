@@ -59,6 +59,14 @@ fn with_cluster_hint(err: anyhow::Error) -> anyhow::Error {
     err.context(NO_CLUSTER_HINT)
 }
 
+/// A kube client from the default config (in-cluster, then kubeconfig). Every caller that used to
+/// call `Client::try_default()` directly shows the same "set KUBECONFIG" hint when none is found.
+pub async fn default_client() -> Result<Client> {
+    Client::try_default()
+        .await
+        .map_err(|e| with_cluster_hint(e.into()))
+}
+
 /// Kubernetes client for managing KubeVirt VMs
 #[derive(Clone)]
 pub struct KubeClient {

@@ -36,7 +36,7 @@ pub struct SnapshotCleanup {
 impl SnapshotManager {
     /// Create a new SnapshotManager
     pub async fn new(namespace: impl Into<String>) -> Result<Self> {
-        let client = Client::try_default()
+        let client = crate::kube::default_client()
             .await
             .context("Failed to create Kubernetes client")?;
 

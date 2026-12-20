@@ -41,7 +41,7 @@ pub struct RestoreManager {
 impl RestoreManager {
     /// Create a new RestoreManager
     pub async fn new(namespace: impl Into<String>) -> Result<Self> {
-        let client = Client::try_default()
+        let client = crate::kube::default_client()
             .await
             .context("Failed to create Kubernetes client")?;
 

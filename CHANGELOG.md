@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
 
 ### Fixed
+- Every command that talks to the cluster now says what to do when no kubeconfig is found (set `KUBECONFIG`, or copy the k3s config), not only `vm list` and `adopt`. They share one helper, `kube::default_client`.
+- `GET /api/openapi.json` serves the OpenAPI document (needs a login). It covers VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route.
+- Docs site: `css-what` is pinned to 8.1.0 (GHSA-4x64-245j-54h4); the install guide mentions the first-visit certificate warning.
 - `zorvia cloud`: apply the KubeVirt and CDI manifests server-side. A plain `kubectl apply` of the KubeVirt operator fails with "metadata.annotations: Too long" (its CRD is over the 256 KiB annotation limit), which would have stopped every create after the cloud cluster already existed. Found by installing on a real Kubeza cluster.
 - `zorvia info` now reads the kubeconfig for the real context, cluster and server, and asks the API server whether it answers; it used to print "Connected: No" and the placeholder context `current-context` every time. A missing kubeconfig now fails with what to do (set `KUBECONFIG`, or copy the k3s config) instead of "failed to determine current context".
 
