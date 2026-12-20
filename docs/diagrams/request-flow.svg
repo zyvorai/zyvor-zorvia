@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">What happens when you click Start on a VM</title>
+  <desc id="d">The browser sends an authenticated request. Zorvia checks the token and the role, writes an audit entry, patches the VirtualMachine in Kubernetes, and KubeVirt starts the machine. The console then shows the new state.</desc>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b7280"/></marker></defs>
+  <rect width="960" height="400" rx="14" fill="#ffffff" stroke="#e5e7eb"/>
+  <text x="32" y="44" font-size="20" font-weight="700" fill="#111827">What happens when you click Start</text>
+  <g font-size="13" fill="#111827" text-anchor="middle">
+    <rect x="32" y="90" width="150" height="72" rx="10" fill="#eff6ff" stroke="#93c5fd"/><text x="107" y="120" font-weight="600">1. Console</text><text x="107" y="142" fill="#6b7280" font-size="12">POST /api/vms/web/start</text>
+    <rect x="212" y="90" width="150" height="72" rx="10" fill="#fff7ed" stroke="#fdba74"/><text x="287" y="120" font-weight="600">2. Check token</text><text x="287" y="142" fill="#6b7280" font-size="12">valid, not revoked</text>
+    <rect x="392" y="90" width="150" height="72" rx="10" fill="#fff7ed" stroke="#fdba74"/><text x="467" y="120" font-weight="600">3. Check role</text><text x="467" y="142" fill="#6b7280" font-size="12">may this user start?</text>
+    <rect x="572" y="90" width="150" height="72" rx="10" fill="#fff7ed" stroke="#fdba74"/><text x="647" y="120" font-weight="600">4. Audit entry</text><text x="647" y="142" fill="#6b7280" font-size="12">who, what, result</text>
+    <rect x="752" y="90" width="176" height="72" rx="10" fill="#f0fdf4" stroke="#86efac"/><text x="840" y="120" font-weight="600">5. Kubernetes</text><text x="840" y="142" fill="#6b7280" font-size="12">patch the VirtualMachine</text>
+    <rect x="752" y="220" width="176" height="72" rx="10" fill="#f0fdf4" stroke="#86efac"/><text x="840" y="250" font-weight="600">6. KubeVirt</text><text x="840" y="272" fill="#6b7280" font-size="12">creates the VM pod</text>
+    <rect x="392" y="220" width="330" height="72" rx="10" fill="#eff6ff" stroke="#93c5fd"/><text x="557" y="250" font-weight="600">7. Console shows Starting, then Running</text><text x="557" y="272" fill="#6b7280" font-size="12">the page refreshes the state</text>
+  </g>
+  <g stroke="#6b7280" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M182 126H210"/><path d="M362 126H390"/><path d="M542 126H570"/><path d="M722 126H750"/>
+    <path d="M840 162V218"/><path d="M750 256H724"/>
+  </g>
+  <g font-size="12" fill="#6b7280">
+    <text x="32" y="338">A bad token stops at step 2 (401). A role that may not start VMs stops at step 3 (403).</text>
+  </g>
+</svg>
