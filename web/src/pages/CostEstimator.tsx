@@ -14,7 +14,7 @@ interface ProviderEstimate {
 }
 
 const PROVIDERS = [
-  { name: 'AWS S3', pricePerGB: 0.023, color: 'bg-orange-500' },
+  { name: 'AWS S3', pricePerGB: 0.023, color: 'bg-slate-500' },
   { name: 'Azure Blob', pricePerGB: 0.018, color: 'bg-blue-500' },
   { name: 'GCS', pricePerGB: 0.020, color: 'bg-red-500' },
 ]

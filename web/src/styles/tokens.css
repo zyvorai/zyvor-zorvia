@@ -11,8 +11,9 @@
   --zs-warn: var(--zb-warn);
   --zs-bad: var(--zb-bad);
   --zs-idle: var(--zb-idle);
-  --zs-accent: var(--zb-brand);
-  --zs-tile-glow: var(--zb-brand-glow);
+  /* Interactive and accent fills are Apple blue; the orange stays in the logo and brand marks only. */
+  --zs-accent: var(--zf-cta);
+  --zs-tile-glow: color-mix(in srgb, var(--zf-cta) 12%, transparent);
 }
 
 /* White text needs 4.5:1. The dark-theme link blue (#2997ff) and red (#ff453a) are too light as button fills,

@@ -331,7 +331,7 @@ function ActionBtn({ onClick, color, icon: Icon, label }: {
     green: 'zf-btn zf-btn-success zf-btn-sm',
     red: 'zf-btn zf-btn-danger zf-btn-sm',
     yellow: 'zf-btn zf-btn-ghost zf-btn-sm',
-    blue: 'zf-btn zf-btn-soft zf-btn-sm',
+    blue: 'zf-btn zf-btn-ghost zf-btn-sm',
     purple: 'zf-btn zf-btn-ghost zf-btn-sm',
   }
 

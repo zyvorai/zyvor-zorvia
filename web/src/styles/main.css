@@ -2303,3 +2303,14 @@ textarea.input-field {
 .console-main .zf-btn { border-radius: 980px; }
 .console-main .zf-btn-ghost, .console-main a.zf-btn-ghost { background: var(--zf-well); color: var(--zf-ink) !important; }
 .console-main .zf-btn-ghost:hover:not(:disabled), .console-main a.zf-btn-ghost:hover { background: var(--zf-active-tint); }
+
+/* —— Cleanup pass: colour only where it means something ——
+ * Neutral step pill, empty-state art and secondary row buttons; blue stays on the one primary action, red on destructive ones. */
+.wizard-steps button[aria-current='step'] { background: var(--zf-cta); color: #fff; box-shadow: none; }
+.le-glow { fill: var(--zf-well); }
+.le-ring { stroke: var(--zf-muted); stroke-opacity: 0.4; }
+.le-dot { fill: var(--zf-muted); }
+.le-dot-soft { fill: var(--zf-muted); opacity: 0.5; }
+.list-empty-art .list-empty-icon { color: var(--zf-muted); }
+.console-main .zf-btn-secondary, .console-main a.zf-btn-secondary { background: var(--zf-well); color: var(--zf-ink) !important; }
+.console-main .zf-btn-secondary:hover:not(:disabled), .console-main a.zf-btn-secondary:hover { background: var(--zf-active-tint); }
