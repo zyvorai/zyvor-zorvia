@@ -131,7 +131,7 @@ impl RollbackManager {
 
         // Create a new migration CRD to move the VM back to the original node
         let result = async {
-            let client = kube::Client::try_default().await?;
+            let client = crate::kube::default_client().await?;
             let mig_api: kube::api::Api<crate::kube::types::VirtualMachineInstanceMigration> =
                 kube::api::Api::namespaced(client, namespace);
 

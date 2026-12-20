@@ -871,6 +871,23 @@ pub mod web {
         }
 
         #[tokio::test]
+        async fn openapi_json_needs_a_login_and_describes_the_rest_api() {
+            let db = crate::api::auth::UserDb::open(":memory:").unwrap();
+            db.seed_admin("admin", "Operator-Pass-1").unwrap();
+            let app = build_router(state_with(db).await);
+
+            let (st, _) = call(&app, "GET", "/api/openapi.json", None, None).await;
+            assert_eq!(st, StatusCode::UNAUTHORIZED);
+
+            let body = login(&app, "Operator-Pass-1").await;
+            let token = body["token"].as_str().unwrap();
+            let (st, spec) = call(&app, "GET", "/api/openapi.json", Some(token), None).await;
+            assert_eq!(st, StatusCode::OK, "{spec}");
+            assert!(spec["openapi"].as_str().unwrap().starts_with('3'), "{spec}");
+            assert!(spec["paths"].as_object().is_some_and(|p| !p.is_empty()));
+        }
+
+        #[tokio::test]
         async fn a_provided_password_is_never_gated() {
             let db = crate::api::auth::UserDb::open(":memory:").unwrap();
             db.seed_admin("admin", "Operator-Pass-1").unwrap();
@@ -1232,6 +1249,7 @@ pub mod web {
             .route("/vms/{name}/ai/diagnose", post(ai_diagnose_vm_handler))
             .route("/datavolumes/{name}/wait", post(fabric_wait_data_volume))
             .route("/readyz", get(fabric_readyz))
+            .route("/openapi.json", get(openapi_json))
             .route("/metrics", get(fabric_prom_metrics))
             .route("/vms/{name}/port-forwards", post(fabric_add_port_forward))
             .route(
@@ -2717,6 +2735,13 @@ pub mod web {
             )],
             body,
         )
+    }
+
+    /// The OpenAPI document for the REST routes it covers (VMs, templates, profiles, blueprints,
+    /// snapshots, events, health, RDP). It is not a complete list of every route. Needs a login,
+    /// like the routes it describes.
+    async fn openapi_json() -> impl IntoResponse {
+        Json(crate::api::openapi::generate_default_spec())
     }
 
     async fn fabric_not_implemented() -> impl IntoResponse {

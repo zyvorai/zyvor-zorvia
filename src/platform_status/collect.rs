@@ -382,6 +382,6 @@ fn collect_features(status: &PlatformStatus) -> Vec<FeatureStatus> {
 
 /// Collect using a freshly inferred kubeconfig.
 pub async fn collect_default() -> Result<PlatformStatus> {
-    let client = Client::try_default().await?;
+    let client = crate::kube::default_client().await?;
     Ok(collect(client).await)
 }

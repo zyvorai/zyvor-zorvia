@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 use crate::tui::colors::cli as color;
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 pub async fn handle_backup_create(
     vm: String,
@@ -98,9 +98,9 @@ pub async fn handle_backup_list(vm: Option<String>, output: String, namespace: &
     println!();
 
     // Query VirtualMachineSnapshot CRDs (backups are snapshots in KubeVirt)
-    let client = kube::Client::try_default()
+    let client = crate::kube::default_client()
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to connect to Kubernetes: {}", e))?;
+        .context("Failed to connect to Kubernetes")?;
 
     let snapshots_api: kube::api::Api<VirtualMachineSnapshot> =
         kube::api::Api::namespaced(client, namespace);
@@ -657,9 +657,9 @@ pub async fn handle_migrate(
         );
     } else {
         // Create actual VirtualMachineInstanceMigration CRD
-        let client = kube::Client::try_default()
+        let client = crate::kube::default_client()
             .await
-            .map_err(|e| anyhow::anyhow!("Failed to connect to Kubernetes: {}", e))?;
+            .context("Failed to connect to Kubernetes")?;
 
         let migrations_api: kube::api::Api<VirtualMachineInstanceMigration> =
             kube::api::Api::namespaced(client, namespace);
@@ -716,9 +716,9 @@ pub async fn handle_migration_status(
     use crate::kube::types::VirtualMachineInstanceMigration;
     use crate::migration::{MigrationPhase, MigrationState, MigrationStatus};
 
-    let client = kube::Client::try_default()
+    let client = crate::kube::default_client()
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to connect to Kubernetes: {}", e))?;
+        .context("Failed to connect to Kubernetes")?;
 
     let mut first = true;
     loop {
@@ -865,9 +865,9 @@ pub async fn handle_migration_list(
     println!();
 
     // Query VirtualMachineInstanceMigration CRDs from K8s
-    let client = kube::Client::try_default()
+    let client = crate::kube::default_client()
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to connect to Kubernetes: {}", e))?;
+        .context("Failed to connect to Kubernetes")?;
 
     let migrations_api: kube::api::Api<VirtualMachineInstanceMigration> = if all_namespaces {
         kube::api::Api::all(client)
@@ -1051,9 +1051,9 @@ pub async fn handle_ha_config(
     };
 
     // Patch the VM's eviction strategy via the Kubernetes API
-    let client = kube::Client::try_default()
+    let client = crate::kube::default_client()
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to connect to Kubernetes: {}", e))?;
+        .context("Failed to connect to Kubernetes")?;
     let vms_api: kube::api::Api<crate::kube::types::VirtualMachine> =
         kube::api::Api::namespaced(client, namespace);
 
@@ -1231,9 +1231,9 @@ pub async fn handle_evacuate_node(
         );
     } else {
         // Cordon the node (mark as unschedulable)
-        let client = kube::Client::try_default()
+        let client = crate::kube::default_client()
             .await
-            .map_err(|e| anyhow::anyhow!("Failed to connect to Kubernetes: {}", e))?;
+            .context("Failed to connect to Kubernetes")?;
 
         let nodes_api: kube::api::Api<k8s_openapi::api::core::v1::Node> =
             kube::api::Api::all(client.clone());
@@ -1331,9 +1331,9 @@ pub async fn handle_evacuation_status(node: String, watch: bool, namespace: &str
     use crate::kube::types::VirtualMachineInstanceMigration;
     use crate::migration::evacuation::{EvacuationState, EvacuationStatus};
 
-    let client = kube::Client::try_default()
+    let client = crate::kube::default_client()
         .await
-        .map_err(|e| anyhow::anyhow!("Failed to connect to Kubernetes: {}", e))?;
+        .context("Failed to connect to Kubernetes")?;
 
     let mut first = true;
     loop {

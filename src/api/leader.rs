@@ -10,7 +10,6 @@
 use k8s_openapi::api::coordination::v1::Lease;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::MicroTime;
 use kube::api::{Api, Patch, PatchParams, PostParams};
-use kube::Client;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -62,7 +61,7 @@ pub fn spawn_leader_election() {
 }
 
 async fn run_election_loop() -> anyhow::Result<()> {
-    let client = Client::try_default().await?;
+    let client = crate::kube::default_client().await?;
     let ns = std::env::var("ZORVIA_LEADER_NAMESPACE")
         .or_else(|_| std::env::var("POD_NAMESPACE"))
         .unwrap_or_else(|_| "zorvia-system".into());
