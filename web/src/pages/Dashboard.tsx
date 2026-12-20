@@ -1,78 +1,63 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-import { lazy, Suspense, useEffect, useState, useCallback } from 'react'
-import { cpuCount, memoryLabel } from '../utils/vmSize'
+import { useEffect, useState, useCallback } from 'react'
+import { Link } from 'react-router'
 import { retryWithBackoff } from '../utils/retry'
 import { listVMs, VM } from '../api/vm'
 import { getCapacityOverview } from '../api/capacity'
-import { busiestNode, nodeUsageRows, type NodeUsageRow } from '../utils/nodeUsage'
-import { Activity, AlertTriangle, ArrowUpRight, MemoryStick, Server } from 'lucide-react'
+import { listAuditLogs } from '../api/audit'
+import { nodeUsageRows, type NodeUsageRow } from '../utils/nodeUsage'
+import {
+  fleetTotals,
+  headline,
+  needsAttention,
+  pctOf,
+  recentActivity,
+  subline,
+  type ActivityItem,
+} from '../utils/dashboardSummary'
+import { memoryLabel, cpuCount } from '../utils/vmSize'
 import { useWebSocketContext } from '../contexts/WebSocketContext'
 import { useToastContext } from '../contexts/ToastContext'
 import { SkeletonDashboard } from '../components/Skeleton'
-import { StatusBadge, DataTable, type DataTableColumn } from '../components/ui'
-import { Link } from 'react-router'
 import ErrorBanner from '../components/ErrorBanner'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { GettingStarted } from '../components/GettingStarted'
 import OnboardingChecklist from '../components/OnboardingChecklist'
-import { useCountUp } from '../hooks/useCountUp'
-import { GlowRing } from '../components/dashboard/GlowRing'
-import {
-  AttentionList,
-  Card,
-  FleetBar,
-  ResourceBars,
-  StatTile,
-  formatMemory,
-} from '../components/dashboard/DashboardWidgets'
+import '../styles/dashboard.css'
 
-const NodeCapacityChart = lazy(() => import('../components/charts/NodeCapacityChart'))
+type Resource = 'memory' | 'cpu'
 
-const recentVMColumns: DataTableColumn<VM>[] = [
-  {
-    key: 'name',
-    header: 'Name',
-    render: (vm) => (
-      <Link
-        to={`/app/vms/${vm.name}`}
-        className="font-medium text-[var(--zf-ink)] hover:text-[var(--zf-link)] transition-colors"
-      >
-        {vm.name}
-      </Link>
-    ),
-  },
-  { key: 'status', header: 'Status', render: (vm) => <StatusBadge status={vm.state} /> },
-  {
-    key: 'cpu',
-    header: 'CPU',
-    render: (vm) => <span className="text-[var(--zf-muted)] tabular-nums">{cpuCount(vm)} vCPU</span>,
-  },
-  {
-    key: 'memory',
-    header: 'Memory',
-    render: (vm) => (
-      <span className="text-[var(--zf-muted)] tabular-nums">
-        {memoryLabel(vm)}
-      </span>
-    ),
-  },
-  {
-    key: 'ip',
-    header: 'IP',
-    render: (vm) => (
-      <span className="text-[var(--zf-muted)] font-mono text-xs">{vm.ip || '—'}</span>
-    ),
-  },
-]
+const STATE_LABEL: Record<VM['state'], string> = {
+  running: 'Running',
+  starting: 'Starting',
+  stopping: 'Stopping',
+  paused: 'Paused',
+  stopped: 'Stopped',
+  failed: 'Failed',
+  unknown: 'Unknown',
+}
+const STATE_TONE: Record<VM['state'], 'ok' | 'info' | 'warn' | 'bad' | 'idle'> = {
+  running: 'ok',
+  starting: 'info',
+  stopping: 'info',
+  paused: 'warn',
+  stopped: 'idle',
+  failed: 'bad',
+  unknown: 'idle',
+}
+
+const gb = (n: number) => `${+n.toFixed(n >= 10 ? 0 : 1)}`
 
 export default function Dashboard() {
   const [vms, setVMs] = useState<VM[]>([])
   const [loading, setLoading] = useState(true)
   const [nodeRows, setNodeRows] = useState<NodeUsageRow[]>([])
+  const [activity, setActivity] = useState<ActivityItem[]>([])
+  const [resource, setResource] = useState<Resource>('memory')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const { subscribe, vmUpdates } = useWebSocketContext()
@@ -102,9 +87,10 @@ export default function Dashboard() {
   useEffect(() => {
     void loadVMs()
   }, [loadVMs])
-  // Node capacity is a bonus card: if the cluster will not say, the card is simply not shown.
+  // Capacity and activity are extras: when the cluster or the audit log will not answer, the tile is left out.
   useEffect(() => {
     getCapacityOverview().then((o) => setNodeRows(nodeUsageRows(o))).catch(() => setNodeRows([]))
+    listAuditLogs().then((l) => setActivity(recentActivity(l))).catch(() => setActivity([]))
   }, [])
   useEffect(() => {
     const unsub = subscribe((msg) => {
@@ -123,211 +109,202 @@ export default function Dashboard() {
     }
   }, [vmUpdates])
 
-  const stats = {
-    total: vms.length,
-    running: vms.filter((v) => v.state === 'running').length,
-    stopped: vms.filter((v) => v.state === 'stopped').length,
-    totalCPU: vms.reduce((a, v) => a + v.cpus, 0),
-    totalMem: vms.reduce((a, v) => a + v.memory, 0),
-  }
-
-  const totalCount = useCountUp(stats.total)
-  const runningCount = useCountUp(stats.running)
-  const memCount = useCountUp(
-    Math.round(stats.totalMem >= 1024 ? stats.totalMem / 1024 : stats.totalMem),
-  )
-
   if (loading) return <SkeletonDashboard />
 
-  const greeting = (() => {
-    const h = new Date().getHours()
-    return h < 5
-      ? 'Good night'
-      : h < 12
-        ? 'Good morning'
-        : h < 18
-          ? 'Good afternoon'
-          : 'Good evening'
-  })()
-
-  const attention = vms.filter((v) => v.state === 'failed' || v.state === 'unknown' || v.state === 'paused').length
-  const runningPct = stats.total > 0 ? Math.round((stats.running / stats.total) * 100) : 0
-  const memGb = stats.totalMem / 1024
-  const nodeTotals = nodeRows.length > 0 ? sumNodes(nodeRows) : null
+  const totals = fleetTotals(nodeRows)
+  const head = headline(vms)
+  const attention = needsAttention(vms)
+  const worst = attention[0]
+  const allocCpu = vms.reduce((a, v) => a + v.cpus, 0)
+  const allocMemGb = vms.reduce((a, v) => a + v.memory, 0) / 1024
+  const hour = new Date().getHours()
+  const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 
   return (
-    <div className="apple-section apple-section--tight">
-      <div className="zd-page">
-        <header className="zd-hero">
-          <div className="zd-hero-copy">
-            <p className="zd-eyebrow">{greeting}</p>
-            <h1 className="zd-title">Fleet overview</h1>
-            <p className="zd-lede">
-              {stats.total === 0
-                ? 'Your private cloud control plane is ready. Create a VM to get started.'
-                : `${stats.running} of ${stats.total} VM${stats.total === 1 ? '' : 's'} running.`}
-            </p>
-            <div className="zd-actions">
-              <Link to="/app/create" className="zf-btn zf-btn-primary">
-                Create VM
-              </Link>
-              <button type="button" onClick={() => void loadVMs()} className="zf-btn zf-btn-ghost">
-                Refresh
-              </button>
-            </div>
-          </div>
-          {stats.total > 0 && (
-            <div className="zd-rings">
-              <GlowRing
-                percent={runningPct}
-                label="Running"
-                value={`${runningPct}%`}
-                sub={`${stats.running} of ${stats.total} VMs`}
-                from="var(--zs-ok)"
-                to="color-mix(in srgb, var(--zs-ok) 55%, white)"
-              />
-              {nodeTotals && (
-                <>
-                  <GlowRing
-                    percent={nodeTotals.cpuPct}
-                    label="CPU allocated"
-                    value={`${nodeTotals.cpuPct}%`}
-                    sub={`${+nodeTotals.cpuUsed.toFixed(1)} of ${+nodeTotals.cpuTotal.toFixed(1)} cores`}
-                    from="var(--zb-brand)"
-                    to="var(--zb-brand-soft)"
-                  />
-                  <GlowRing
-                    percent={nodeTotals.memPct}
-                    label="Memory allocated"
-                    value={`${nodeTotals.memPct}%`}
-                    sub={`${+nodeTotals.memUsed.toFixed(0)} of ${+nodeTotals.memTotal.toFixed(0)} GiB`}
-                    from="var(--zs-info)"
-                    to="color-mix(in srgb, var(--zs-info) 50%, white)"
-                  />
-                </>
-              )}
-            </div>
+    <div className="zb-page">
+      <header className="zb-hero">
+        <p className="zb-greeting">{greeting}</p>
+        <h1 className="zb-headline">
+          {head.lead}
+          {head.rest && <> <span>{head.rest}</span></>}
+        </h1>
+        <p className="zb-sub">{subline(vms, totals?.nodes ?? 0)}</p>
+        <div className="zb-cta">
+          <Link to="/app/create" className="zb-btn">
+            Create VM
+          </Link>
+          {worst ? (
+            <Link to={`/app/vms/${worst.name}`} className="zb-link">
+              Review {worst.name} ›
+            </Link>
+          ) : (
+            <button type="button" className="zb-link" onClick={() => void loadVMs()}>
+              Refresh
+            </button>
           )}
-        </header>
-
-        {loadError && (
-          <ErrorBanner
-            title="Could not load dashboard"
-            headline={loadError}
-            hints={hintsForError(loadError)}
-            onRetry={loadVMs}
-          />
-        )}
-        {!loadError && refreshError && (
-          <ErrorBanner
-            title="Could not refresh dashboard"
-            headline={refreshError}
-            onRetry={loadVMs}
-            tone="amber"
-          />
-        )}
-
-        <div className="zd-kpis" aria-label="Fleet summary">
-          <StatTile label="Total VMs" value={totalCount} icon={<Server />} hint={`${stats.totalCPU} vCPU allocated`} />
-          <StatTile
-            label="Running"
-            value={runningCount}
-            icon={<Activity />}
-            tone={stats.total > 0 && stats.running === 0 ? 'bad' : 'ok'}
-            hint={stats.total > 0 ? `${runningPct}% of the fleet` : 'No VMs yet'}
-          />
-          <StatTile
-            label="Need attention"
-            value={attention}
-            icon={<AlertTriangle />}
-            tone={attention > 0 ? 'bad' : 'ok'}
-            hint={attention > 0 ? 'Failed, paused or unknown' : 'Nothing to fix'}
-          />
-          <StatTile
-            label="Memory allocated"
-            value={memCount}
-            unit={stats.totalMem >= 1024 ? 'GB' : 'MB'}
-            icon={<MemoryStick />}
-            hint={`${stats.stopped} stopped · ${memGb >= 1 ? `${memGb.toFixed(0)} GB` : `${stats.totalMem} MB`} total`}
-          />
         </div>
+      </header>
 
-        {vms.length === 0 ? (
-          <GettingStarted />
-        ) : (
-          <>
-            <div className="zd-grid">
-              <div className="zd-stack">
-                <Card title="Fleet health">
-                  <FleetBar vms={vms} />
-                </Card>
-                {nodeRows.length > 0 && (
-                  <Card title="Node capacity">
-                    <NodeCapacityChartSection rows={nodeRows} />
-                  </Card>
-                )}
-                <Card title="Where the capacity goes">
-                  <div className="zd-split">
-                    <ResourceBars vms={vms} pick={(v) => v.memory} format={formatMemory} label="Memory" />
-                    <ResourceBars vms={vms} pick={(v) => v.cpus} format={(n) => `${n} vCPU`} label="vCPU" />
-                  </div>
-                </Card>
-              </div>
-              <Card
-                title="Not running"
-                action={
-                  <Link to="/app/vms" className="apple-text-link text-[14px]">
-                    All VMs
+      {loadError && <ErrorBanner title="Could not load dashboard" headline={loadError} hints={hintsForError(loadError)} onRetry={loadVMs} />}
+      {!loadError && refreshError && <ErrorBanner title="Could not refresh dashboard" headline={refreshError} onRetry={loadVMs} tone="amber" />}
+
+      {vms.length === 0 ? (
+        <GettingStarted />
+      ) : (
+        <div className="zb-grid">
+          <section className="zb-tile zb-dark zb-s2 zb-r2" aria-label="Virtual machines">
+            <div>
+              <p className="zb-label">Virtual machines</p>
+              <h2 className="zb-h2">Every machine,<br />one look.</h2>
+            </div>
+            <ul className="zb-vmgrid">
+              {vms.slice(0, 6).map((v) => (
+                <li key={v.name}>
+                  <Link to={`/app/vms/${v.name}`} className="zb-vm">
+                    <span className="zb-vm-name">{v.name}</span>
+                    <span className="zb-vm-spec">
+                      {cpuCount(v)} vCPU · {memoryLabel(v)}
+                    </span>
+                    <span className="zb-state" data-tone={STATE_TONE[v.state]}>
+                      <i aria-hidden /> {STATE_LABEL[v.state]}
+                    </span>
                   </Link>
-                }
-              >
-                <AttentionList vms={vms} />
-              </Card>
-            </div>
+                </li>
+              ))}
+            </ul>
+            <Link to="/app/vms" className="zb-more">
+              See all {vms.length} virtual machine{vms.length === 1 ? '' : 's'} ›
+            </Link>
+          </section>
 
-            <div className="zd-section-title">
-              <h2>Virtual machines</h2>
-              <Link to="/app/vms" className="apple-text-link inline-flex items-center gap-1 text-[15px]">
-                View all <ArrowUpRight className="w-3.5 h-3.5" />
+          <section className="zb-tile" aria-label="Memory allocated">
+            <p className="zb-label">Memory allocated</p>
+            <p className="zb-big">
+              {gb(totals ? totals.memUsedGib : allocMemGb)}
+              <small> GB</small>
+            </p>
+            <p className="zb-note">{totals ? `of ${gb(totals.memTotalGib)} GB across the cluster` : 'across the fleet'}</p>
+            {totals && <Meter pct={pctOf(totals.memUsedGib, totals.memTotalGib)} />}
+          </section>
+
+          <section className="zb-tile" aria-label="vCPU allocated">
+            <p className="zb-label">vCPU allocated</p>
+            <p className="zb-big">
+              {+(totals ? totals.cpuUsed : allocCpu).toFixed(1)}
+              {totals && <small> of {+totals.cpuTotal.toFixed(1)}</small>}
+            </p>
+            <p className="zb-note">{totals ? `${+Math.max(0, totals.cpuTotal - totals.cpuUsed).toFixed(1)} cores still free` : 'across the fleet'}</p>
+            {totals && <Meter pct={pctOf(totals.cpuUsed, totals.cpuTotal)} />}
+          </section>
+
+          {totals && (
+            <section className="zb-tile" aria-label="Nodes">
+              <p className="zb-label">Nodes</p>
+              <p className="zb-big">{totals.nodes}</p>
+              <p className="zb-state" data-tone={totals.cordoned > 0 ? 'warn' : 'ok'}>
+                <i aria-hidden /> {totals.cordoned > 0 ? `${totals.cordoned} not accepting VMs` : 'All ready'}
+              </p>
+            </section>
+          )}
+
+          <section className={`zb-tile zb-attn${worst ? '' : ' zb-clear'}`} data-tone={worst?.state === 'failed' ? 'bad' : worst ? 'warn' : 'ok'} aria-label="Needs attention">
+            <p className="zb-label">Needs attention</p>
+            <p className="zb-big">{attention.length}</p>
+            {worst ? (
+              <>
+                <p className="zb-note">
+                  {worst.name} is {STATE_LABEL[worst.state].toLowerCase()}
+                  {worst.last_error ? `: ${worst.last_error}` : '.'}
+                </p>
+                <Link to={`/app/vms/${worst.name}`} className="zb-act">
+                  Open {worst.name} ›
+                </Link>
+              </>
+            ) : (
+              <p className="zb-note">Nothing to fix.</p>
+            )}
+          </section>
+
+          {totals && (
+            <section className={`zb-tile ${activity.length > 0 ? 'zb-s2' : 'zb-s4'}`} aria-label="Capacity by node">
+              <div className="zb-row">
+                <div>
+                  <p className="zb-label">Capacity</p>
+                  <h2 className="zb-h2 zb-h2--sm">Room to grow.</h2>
+                </div>
+                <div className="zb-seg" role="group" aria-label="Resource">
+                  {(['memory', 'cpu'] as const).map((r) => (
+                    <button key={r} type="button" aria-pressed={resource === r} onClick={() => setResource(r)}>
+                      {r === 'memory' ? 'Memory' : 'CPU'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <ul className="zb-nodes">
+                {nodeRows.map((n) => {
+                  const used = resource === 'memory' ? n.memUsedGib : n.cpuUsed
+                  const total = resource === 'memory' ? n.memTotalGib : n.cpuTotal
+                  const pct = pctOf(used, total)
+                  return (
+                    <li key={n.name}>
+                      <div className="zb-row zb-nodehead">
+                        <span>{n.name}</span>
+                        <span>
+                          {resource === 'memory' ? `${gb(used)} of ${gb(total)} GB` : `${+used.toFixed(1)} of ${+total.toFixed(1)} vCPU`}
+                          {pct >= 100 ? ' · full' : ''}
+                        </span>
+                      </div>
+                      <Meter pct={pct} hot={pct >= 90} />
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+
+          {activity.length > 0 && (
+            <section className="zb-tile zb-s2" aria-label="Recent activity">
+              <div>
+                <p className="zb-label">Today</p>
+                <h2 className="zb-h2 zb-h2--sm">What changed.</h2>
+              </div>
+              <ul className="zb-feed">
+                {activity.map((e) => (
+                  <li key={e.key}>
+                    <time>{e.time}</time>
+                    <span>{e.text}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/app/events" className="zb-more zb-more--light">
+                Open the full activity log ›
               </Link>
-            </div>
-            <DataTable columns={recentVMColumns} rows={vms.slice(0, 8)} getRowKey={(vm) => vm.name} />
-          </>
-        )}
+            </section>
+          )}
+        </div>
+      )}
 
-        {!loading && !loadError && <OnboardingChecklist hasVMs={vms.length > 0} />}
-      </div>
+      {vms.length > 0 && (
+        <section className="zb-tile zb-actions" aria-label="Quick actions">
+          <h2>Do more with your fleet.</h2>
+          <nav>
+            <Link to="/app/disk-images">Import an image ›</Link>
+            <Link to="/app/snapshots">Take a snapshot ›</Link>
+            <Link to="/app/templates">Browse templates ›</Link>
+            <Link to="/app/capacity">Plan capacity ›</Link>
+          </nav>
+        </section>
+      )}
+
+      {!loading && !loadError && <OnboardingChecklist hasVMs={vms.length > 0} />}
     </div>
   )
 }
 
-/** Cluster-wide CPU and memory use, summed over the nodes the capacity API reports. */
-function sumNodes(rows: NodeUsageRow[]) {
-  const t = rows.reduce(
-    (a, r) => ({
-      cpuUsed: a.cpuUsed + r.cpuUsed,
-      cpuTotal: a.cpuTotal + r.cpuTotal,
-      memUsed: a.memUsed + r.memUsedGib,
-      memTotal: a.memTotal + r.memTotalGib,
-    }),
-    { cpuUsed: 0, cpuTotal: 0, memUsed: 0, memTotal: 0 },
-  )
-  const pct = (u: number, n: number) => (n > 0 ? Math.min(100, Math.round((u / n) * 100)) : 0)
-  return { ...t, cpuPct: pct(t.cpuUsed, t.cpuTotal), memPct: pct(t.memUsed, t.memTotal) }
-}
-
-function NodeCapacityChartSection({ rows }: { rows: NodeUsageRow[] }) {
-  const busiest = busiestNode(rows)
+function Meter({ pct, hot = false }: { pct: number; hot?: boolean }) {
   return (
-    <>
-      {busiest && (
-        <p className="text-[13px] text-[var(--zf-muted)] mb-2">
-          Busiest: {busiest.resource} on {busiest.name} at {busiest.pct}% of what it can allocate.
-        </p>
-      )}
-      <Suspense fallback={<div className="h-40" aria-busy="true" />}>
-        <NodeCapacityChart rows={rows} />
-      </Suspense>
-    </>
+    <div className="zb-meter" role="img" aria-label={`${pct}% used`}>
+      <span style={{ width: `${pct}%` }} data-hot={hot || undefined} />
+    </div>
   )
 }
