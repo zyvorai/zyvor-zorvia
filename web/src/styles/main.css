@@ -2306,7 +2306,7 @@ textarea.input-field {
 
 /* —— Cleanup pass: colour only where it means something ——
  * Neutral step pill, empty-state art and secondary row buttons; blue stays on the one primary action, red on destructive ones. */
-.wizard-steps button[aria-current='step'] { background: var(--zf-ink); color: var(--zf-tile); box-shadow: none; }
+.wizard-steps button[aria-current='step'] { background: var(--zf-cta); color: #fff; box-shadow: none; }
 .le-glow { fill: var(--zf-well); }
 .le-ring { stroke: var(--zf-muted); stroke-opacity: 0.4; }
 .le-dot { fill: var(--zf-muted); }

@@ -149,8 +149,8 @@
   margin-top: 1.25rem;
   font-size: 1rem;
   font-weight: 600;
-  color: var(--zb-on-brand);
-  background: linear-gradient(135deg, var(--zb-brand), var(--zb-brand-soft));
+  color: #fff;
+  background: var(--zf-cta);
   border: 0;
   border-radius: 980px;
   cursor: pointer;

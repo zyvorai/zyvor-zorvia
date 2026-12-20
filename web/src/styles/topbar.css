@@ -53,8 +53,8 @@
 .console-user { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: 0.25rem; padding: 0.2rem 0.65rem 0.2rem 0.2rem; background: var(--zf-well); border: 1px solid var(--zf-hairline); border-radius: 999px; }
 .console-avatar {
   display: grid; place-items: center; width: 1.7rem; height: 1.7rem;
-  font-size: 0.8125rem; font-weight: 650; color: var(--zb-on-brand); border-radius: 50%;
-  background: var(--zb-brand);
+  font-size: 0.8125rem; font-weight: 650; color: #fff; border-radius: 50%;
+  background: var(--zf-cta);
 }
 .console-user-name { font-size: 0.8125rem; font-weight: 550; color: var(--zf-ink); }
 @media (max-width: 767px) { .console-user { padding: 0.2rem; } .console-user-name { display: none; } }
