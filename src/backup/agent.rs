@@ -16,8 +16,9 @@ use super::manifest::{
     disk_key, manifest_key, object_prefix, BackupManifest, DiskDigest, DiskEntry, EncryptionInfo,
     MANIFEST_VERSION,
 };
-use super::s3::sigv4::{sha256_hex, Credentials};
-use super::s3::{LockMode, ObjectLock, S3Client, S3Config};
+use super::s3::sigv4::sha256_hex;
+use super::s3::{LockMode, ObjectLock};
+use super::store::{ObjectStore, StoreConfig};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt;
@@ -39,7 +40,7 @@ pub struct DiskInput {
 
 #[derive(Clone)]
 pub struct AgentConfig {
-    pub s3: S3Config,
+    pub store: StoreConfig,
     pub prefix: String,
     pub backup_id: String,
     pub vm_name: String,
@@ -154,17 +155,7 @@ impl AgentConfig {
             .transpose()?;
 
         Ok(Self {
-            s3: S3Config {
-                endpoint: req("BACKUP_S3_ENDPOINT")?,
-                region: opt("BACKUP_S3_REGION").unwrap_or_else(|| "us-east-1".into()),
-                bucket: req("BACKUP_S3_BUCKET")?,
-                credentials: Credentials {
-                    access_key: req("AWS_ACCESS_KEY_ID")?,
-                    secret_key: req("AWS_SECRET_ACCESS_KEY")?,
-                    session_token: opt("AWS_SESSION_TOKEN"),
-                },
-                send_checksums: opt("BACKUP_S3_CHECKSUMS").as_deref() != Some("false"),
-            },
+            store: StoreConfig::from_lookup(&get, true)?,
             prefix: opt("BACKUP_S3_PREFIX").unwrap_or_default(),
             backup_id: req("BACKUP_ID")?,
             vm_name: req("BACKUP_VM")?,
@@ -199,7 +190,7 @@ async fn read_full(r: &mut (impl AsyncReadExt + Unpin), buf: &mut [u8]) -> Resul
 }
 
 async fn upload_part_with_retry(
-    client: &S3Client,
+    client: &ObjectStore,
     key: &str,
     upload_id: &str,
     number: u32,
@@ -237,7 +228,7 @@ async fn disk_len(file: &mut tokio::fs::File) -> Result<u64> {
 
 async fn upload_disk(
     cfg: &AgentConfig,
-    client: &S3Client,
+    client: &ObjectStore,
     disk: &DiskInput,
     key: &str,
     progress: &dyn Fn(u8, &str),
@@ -306,7 +297,7 @@ async fn upload_disk(
 /// finally the whole-disk plaintext SHA-256. Shared by verification, restore
 /// and recovery drills.
 pub async fn stream_disk(
-    client: &S3Client,
+    client: &ObjectStore,
     disk: &DiskEntry,
     key: Option<&[u8; crypto::KEY_LEN]>,
     mut sink: impl FnMut(&[u8]) -> Result<()>,
@@ -398,7 +389,7 @@ pub fn check_first_part(
 
 #[derive(Clone)]
 pub struct VerifyKeyConfig {
-    pub s3: S3Config,
+    pub store: StoreConfig,
     pub manifest_key: String,
     pub encryption_key: Option<[u8; crypto::KEY_LEN]>,
 }
@@ -427,17 +418,7 @@ impl VerifyKeyConfig {
             bail!("invalid RESTORE_MANIFEST_KEY");
         }
         Ok(Self {
-            s3: S3Config {
-                endpoint: req("BACKUP_S3_ENDPOINT")?,
-                region: opt("BACKUP_S3_REGION").unwrap_or_else(|| "us-east-1".into()),
-                bucket: req("BACKUP_S3_BUCKET")?,
-                credentials: Credentials {
-                    access_key: req("AWS_ACCESS_KEY_ID")?,
-                    secret_key: req("AWS_SECRET_ACCESS_KEY")?,
-                    session_token: opt("AWS_SESSION_TOKEN"),
-                },
-                send_checksums: true,
-            },
+            store: StoreConfig::from_lookup(&get, false)?,
             manifest_key,
             encryption_key: opt("BACKUP_ENCRYPTION_KEY")
                 .map(|k| crypto::parse_key_hex(&k))
@@ -452,7 +433,7 @@ impl VerifyKeyConfig {
 /// A wrong key fails here, long before anyone needs the data.
 pub async fn run_verify_key(
     cfg: &VerifyKeyConfig,
-    client: &S3Client,
+    client: &ObjectStore,
     progress: &dyn Fn(u8, &str),
 ) -> Result<VerifyKeyResult> {
     progress(1, "reading manifest");
@@ -500,7 +481,7 @@ pub async fn run_verify_key(
 
 /// Verify a stored disk without keeping its contents.
 pub async fn verify_disk(
-    client: &S3Client,
+    client: &ObjectStore,
     disk: &DiskEntry,
     key: Option<&[u8; crypto::KEY_LEN]>,
 ) -> Result<()> {
@@ -510,7 +491,7 @@ pub async fn verify_disk(
 /// Run the backup. `progress(percent, phase)` is called as work advances.
 pub async fn run(
     cfg: &AgentConfig,
-    client: &S3Client,
+    client: &ObjectStore,
     progress: &dyn Fn(u8, &str),
 ) -> Result<AgentResult> {
     let prefix = object_prefix(&cfg.prefix, &cfg.vm_name, &cfg.backup_id);
@@ -635,7 +616,7 @@ fn open_restore_target(path: &str, device: bool, need: u64) -> Result<std::fs::F
 
 #[derive(Clone)]
 pub struct RestoreConfig {
-    pub s3: S3Config,
+    pub store: StoreConfig,
     pub manifest_key: String,
     pub disks: Vec<RestoreDisk>,
     pub encryption_key: Option<[u8; crypto::KEY_LEN]>,
@@ -679,17 +660,7 @@ impl RestoreConfig {
             bail!("invalid RESTORE_MANIFEST_KEY");
         }
         Ok(Self {
-            s3: S3Config {
-                endpoint: req("BACKUP_S3_ENDPOINT")?,
-                region: opt("BACKUP_S3_REGION").unwrap_or_else(|| "us-east-1".into()),
-                bucket: req("BACKUP_S3_BUCKET")?,
-                credentials: Credentials {
-                    access_key: req("AWS_ACCESS_KEY_ID")?,
-                    secret_key: req("AWS_SECRET_ACCESS_KEY")?,
-                    session_token: opt("AWS_SESSION_TOKEN"),
-                },
-                send_checksums: true,
-            },
+            store: StoreConfig::from_lookup(&get, false)?,
             manifest_key,
             disks,
             encryption_key: opt("BACKUP_ENCRYPTION_KEY")
@@ -705,7 +676,7 @@ impl RestoreConfig {
 /// overwrite an existing file.
 pub async fn run_restore(
     cfg: &RestoreConfig,
-    client: &S3Client,
+    client: &ObjectStore,
     progress: &dyn Fn(u8, &str),
 ) -> Result<RestoreResult> {
     use std::io::Write;
@@ -874,8 +845,14 @@ mod tests {
         let cfg = AgentConfig::from_env(env(&[])).unwrap();
         assert_eq!(cfg.part_bytes, 64 * 1024 * 1024);
         assert!(cfg.lock.is_none() && cfg.encryption_key.is_none());
-        assert!(cfg.verify_readback && cfg.s3.send_checksums);
-        assert_eq!(cfg.s3.region, "us-east-1");
+        assert!(cfg.verify_readback);
+        match &cfg.store {
+            StoreConfig::S3(s) => {
+                assert!(s.send_checksums);
+                assert_eq!(s.region, "us-east-1");
+            }
+            StoreConfig::Azure(_) => panic!("expected the s3 store"),
+        }
         assert_eq!(cfg.disks[0].path, "/disks/root/disk.img");
     }
 

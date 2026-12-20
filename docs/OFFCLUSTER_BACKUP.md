@@ -11,9 +11,10 @@ and re-verified, and only then is the manifest published.
 | Variable | Purpose |
 |---|---|
 | `ZORVIA_BACKUP_S3_ENDPOINT`, `_BUCKET`, `_SECRET` | Required to enable off-cluster backups |
-| `ZORVIA_BACKUP_S3_PROVIDER` | `s3` (default: any S3-compatible endpoint), `aws` or `gcs`: derives the endpoint (and the `gcs` region), see [Cloud targets](#cloud-targets-aws-s3-google-cloud-storage-azure-blob) |
+| `ZORVIA_BACKUP_S3_PROVIDER` | `s3` (default: any S3-compatible endpoint), `aws`, `gcs` or `azure`: derives the endpoint (and the `gcs` region), see [Cloud targets](#cloud-targets-aws-s3-google-cloud-storage-azure-blob) |
 | `ZORVIA_BACKUP_S3_REGION`, `_PREFIX` | Optional (`us-east-1`, empty) |
-| `ZORVIA_BACKUP_S3_ACCESS_KEY_KEY`, `_SECRET_KEY_KEY` | Key names inside the Secret (`access-key`, `secret-key`) |
+| `ZORVIA_BACKUP_S3_ACCESS_KEY_KEY`, `_SECRET_KEY_KEY` | Key names inside the Secret (`access-key`, `secret-key`; for `azure`, `account-key` holds the storage account key) |
+| `ZORVIA_BACKUP_AZURE_ACCOUNT` | Azure only: the storage account name (required). `ZORVIA_BACKUP_S3_BUCKET` is then the container name |
 | `ZORVIA_BACKUP_ENCRYPTION_KEY_KEY`, `_ID` | Secret key holding a 64-hex-char AES-256 key; label recorded in the manifest |
 | `ZORVIA_BACKUP_LOCK_MODE` (`GOVERNANCE`/`COMPLIANCE`), `_LOCK_DAYS` | Object Lock retention applied to every object |
 | `ZORVIA_BACKUP_PART_MB`, `_JOB_DEADLINE_SECS` | Multipart size (default 64) and Job deadline (default 6h) |
@@ -53,17 +54,45 @@ Grant that service account `roles/storage.objectAdmin` on the bucket. GCS has no
 `ZORVIA_BACKUP_LOCK_MODE` with this provider; protect backups with a bucket retention policy instead
 (`gcloud storage buckets update gs://<bucket> --retention-period=7d`).
 
-**Azure Blob Storage** (no provider value: use a gateway)
+**Azure Blob Storage** (`ZORVIA_BACKUP_S3_PROVIDER=azure`, native)
 
-Azure Blob has its own API and no S3 endpoint, so `ZORVIA_BACKUP_S3_PROVIDER=azure` is refused with this pointer.
-Run an S3 gateway in front of the storage account, for example [S3Proxy](https://github.com/gaul/s3proxy) with its
-`azureblob` backend, and point Zorvia at it as a plain S3 target (`ZORVIA_BACKUP_S3_ENDPOINT=http://s3proxy.<ns>:80`,
-provider `s3`). Keep the gateway inside the cluster or behind your own TLS, because Zorvia sends backup data to it.
-A native Azure Blob target in the backup agent is not built yet.
+Azure Blob has no S3 API, so Zorvia talks to it directly: disks go up as block blobs and are read back the same way, signed
+with the storage account key. Create the container first (Zorvia does not create it), then store the account key in a Secret
+in the namespace of the VMs you back up:
+
+```bash
+kubectl -n <vm-namespace> create secret generic azure-backup \
+  --from-literal=account-key='<storage account key, base64, as shown in the portal>'
+```
+
+```text
+ZORVIA_BACKUP_S3_PROVIDER=azure
+ZORVIA_BACKUP_AZURE_ACCOUNT=<storage account name>
+ZORVIA_BACKUP_S3_BUCKET=<container name>
+ZORVIA_BACKUP_S3_SECRET=azure-backup
+```
+
+The endpoint is derived (`https://<account>.blob.core.windows.net`); set `ZORVIA_BACKUP_S3_ENDPOINT` to override it, for
+example to reach Azurite at `http://azurite:10000/devstoreaccount1`. Encryption (`ZORVIA_BACKUP_ENCRYPTION_KEY_KEY`) works as
+for every other target.
+
+What differs from S3:
+
+- **No per-object lock.** Zorvia refuses `ZORVIA_BACKUP_LOCK_MODE` with Azure. Protect backups with a time-based immutability
+  policy on the container instead (portal, or `az storage container immutability-policy create`).
+- **Account key only.** Shared Key authentication is the one method built; SAS tokens and Entra ID (managed identity) are not.
+  Give the Secret to this use only and rotate the key through the portal.
+- **No abort call.** A failed upload leaves staged blocks that Azure discards by itself after seven days; they are not
+  readable as backups and do not appear in the container's blob list.
+
+If you would rather not hold the account key in the cluster, the gateway route still works: run
+[S3Proxy](https://github.com/gaul/s3proxy) with its `azureblob` backend and use provider `s3` with its endpoint.
 
 What was run for these: the provider rules (endpoint and region derivation, the GCS Object Lock refusal, the Azure
-refusal) are unit-tested. The backup itself was run against Ceph RGW only (see the verified list below); it has **not**
-been run against AWS, GCS or an Azure gateway.
+requirements) are unit-tested. The Azure client was run against the Azurite emulator, which checks the Shared Key signature:
+a multi-block upload, commit, head, read-back, a blob name with a space, and a refused wrong key. It has **not** been run
+against a real Azure storage account, nor against AWS or GCS. The full backup and restore Jobs were not run against Azure. The
+backup itself was run against Ceph RGW only (see the verified list below).
 
 ### Using an Atlas bucket as the target
 

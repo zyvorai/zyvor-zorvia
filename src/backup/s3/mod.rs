@@ -78,7 +78,7 @@ fn b64_sha256(hex_digest: &str) -> String {
 }
 
 /// Text between `<tag>` and `</tag>` in an S3 XML body.
-fn xml_tag<'a>(body: &'a str, tag: &str) -> Option<&'a str> {
+pub(crate) fn xml_tag<'a>(body: &'a str, tag: &str) -> Option<&'a str> {
     let open = format!("<{tag}>");
     let close = format!("</{tag}>");
     let start = body.find(&open)? + open.len();

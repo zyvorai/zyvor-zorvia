@@ -361,6 +361,8 @@ pub enum VerificationStatus {
 #[cfg(any(feature = "web", feature = "backup-agent"))]
 pub mod agent;
 #[cfg(any(feature = "web", feature = "backup-agent"))]
+pub mod azure;
+#[cfg(any(feature = "web", feature = "backup-agent"))]
 pub mod crypto;
 #[cfg(any(feature = "web", feature = "backup-agent"))]
 pub mod manifest;
@@ -376,6 +378,8 @@ pub mod retention;
 #[cfg(any(feature = "web", feature = "backup-agent"))]
 pub mod s3;
 pub mod schedule;
+#[cfg(any(feature = "web", feature = "backup-agent"))]
+pub mod store;
 pub mod verify;
 #[cfg(feature = "web")]
 pub mod verify_key;
