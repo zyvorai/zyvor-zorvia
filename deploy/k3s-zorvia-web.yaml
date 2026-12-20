@@ -25,33 +25,6 @@ rules:
   - apiGroups: ["kubevirt.io"]
     resources: ["virtualmachines", "virtualmachineinstances", "virtualmachineinstancemigrations"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-  - apiGroups: ["snapshot.kubevirt.io"]
-    resources: ["virtualmachinesnapshots", "virtualmachinesnapshotcontents", "virtualmachinerestores"]
-    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-  # Read-only: Zorvia sizes a backup's temporary claims from each snapshot's restoreSize.
-  - apiGroups: ["snapshot.storage.k8s.io"]
-    resources: ["volumesnapshots"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: [""]
-    resources: ["namespaces", "persistentvolumeclaims", "pods", "events"]
-    verbs: ["get", "list", "watch"]
-  # Off-cluster backup: temporary PVCs restored from volume snapshots.
-  - apiGroups: [""]
-    resources: ["persistentvolumeclaims"]
-    verbs: ["create", "delete"]
-  # Pods page (cluster.admin only in the API): streaming logs, interactive shell,
-  # and delete (also used for "restart" of controller-owned pods).
-  - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["delete"]
-  - apiGroups: [""]
-    resources: ["pods/log"]
-    verbs: ["get"]
-  - apiGroups: [""]
-    resources: ["pods/exec"]
-    verbs: ["create", "get"]
-  # KubeVirt subresources: serial console, noVNC, pause/resume, freeze, guest info, hotplug.
-  # Without these the console shows 403 and Pause/Resume fail. Same rule as deploy/k8s.yaml.
   - apiGroups: ["subresources.kubevirt.io"]
     resources:
       - virtualmachineinstances/console
@@ -70,23 +43,26 @@ rules:
       - virtualmachines/addvolume
       - virtualmachines/removevolume
     verbs: ["get", "update", "patch"]
-  # CDI: OS image download and golden images (DataVolumes / DataSources).
+  - apiGroups: ["snapshot.kubevirt.io"]
+    resources: ["virtualmachinesnapshots", "virtualmachinesnapshotcontents", "virtualmachinerestores"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: ["cdi.kubevirt.io"]
     resources: ["datavolumes", "datasources"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
   - apiGroups: [""]
-    resources: ["persistentvolumeclaims"]
-    verbs: ["update", "patch"]
-  # Expose SSH/VNC/RDP: each exposed port is a NodePort Service. Without this the VM is created but
-  # the port-forward silently fails. Same rule as deploy/k8s.yaml.
+    resources: ["pods", "events"]
+    verbs: ["get", "list", "watch"]
+  # Pods page (cluster.admin only in the API): streaming logs, interactive shell,
+  # and delete (also used for "restart" of controller-owned pods).
   - apiGroups: [""]
-    resources: ["services"]
-    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
-  # Scheduler leader election (ZORVIA_LEADER_ELECTION): without this the API logs a 403 warning
-  # on every lease renewal. Same rule as deploy/k8s.yaml.
-  - apiGroups: ["coordination.k8s.io"]
-    resources: ["leases"]
-    verbs: ["get", "list", "watch", "create", "update", "patch"]
+    resources: ["pods"]
+    verbs: ["delete"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create", "get"]
   # Rescue mode (cluster.admin only in the API): a privileged Job per
   # request that mounts a VM's own PVC and runs GuestKit against it.
   - apiGroups: ["batch"]
@@ -97,7 +73,16 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["create", "delete", "patch"]
-  # Quotas feature: real ResourceQuota objects.
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Quotas feature (POST/DELETE /v1/quotas): real ResourceQuota objects.
   - apiGroups: [""]
     resources: ["resourcequotas"]
     verbs: ["get", "list", "watch", "create", "delete"]
@@ -106,7 +91,7 @@ rules:
   - apiGroups: [""]
     resources: ["nodes"]
     verbs: ["get", "list", "watch"]
-  # Network Policies feature.
+  # Network Policies feature (POST/DELETE /network-policies).
   # Read-only: verify existing Multus target attachments before VM import, and list SR-IOV pools.
   - apiGroups: ["k8s.cni.cncf.io"]
     resources: ["network-attachment-definitions"]
@@ -121,7 +106,27 @@ rules:
     verbs: ["get", "list", "watch", "create", "delete"]
   - apiGroups: ["storage.k8s.io"]
     resources: ["storageclasses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshotclasses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Read-only: Zorvia sizes a backup's temporary claims from each snapshot's restoreSize.
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshots"]
     verbs: ["get", "list", "watch"]
+  # Rook-Ceph: manage an existing CephCluster and pools/filesystems/object stores.
+  # Operator bootstrap (CRDs, ClusterRoles, Deployments) lives in the optional
+  # deploy/rook-bootstrap-rbac.yaml — never grant those to the core API SA.
+  - apiGroups: ["ceph.rook.io"]
+    resources: ["cephclusters", "cephblockpools", "cephfilesystems", "cephobjectstores"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["scheduling.k8s.io"]
+    resources: ["priorityclasses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  # Scheduler leader election
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

@@ -25,7 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
 
 ### Fixed
+
 - **Storage page without Rook-Ceph**: instead of a red "not available / forbidden" banner above empty pool, filesystem and object-store forms, the page now says "Rook-Ceph is not set up here" once, keeps the raw error under collapsed Technical details, and hides the forms that cannot work. It still re-checks every 10 seconds.
+
+- The k3s auto-deploy manifest (`deploy/k3s-zorvia-web.yaml`) now grants the same RBAC as `deploy/k8s.yaml`. It was missing the Rook-Ceph rules, so on k3s hosts the Storage page showed a "forbidden" error for CephClusters; it also lacked priority classes, volume snapshot classes and StorageClass writes. `scripts/check-deploy-rbac.py` (run in CI) fails if the two roles drift apart again.
+
 - `deploy/remote-deploy.sh` no longer switches Atlas off on every redeploy: it keeps the `ATLAS_URL` the host's Deployment already has (or takes `ATLAS_URL=<url>` from the environment) and writes it into both the applied manifest and the k3s auto-deploy copy.
 - Every command that talks to the cluster now says what to do when no kubeconfig is found (set `KUBECONFIG`, or copy the k3s config), not only `vm list` and `adopt`. They share one helper, `kube::default_client`.
 - `GET /api/openapi.json` serves the OpenAPI document (needs a login). It covers VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route.
