@@ -23,6 +23,7 @@ import {
   RookObjectStore,
 } from '../api/rook'
 import AtlasSection from './storage/AtlasSection'
+import RookUnavailable from './storage/RookUnavailable'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
 import { formatUserError } from '../utils/apiError'
@@ -118,21 +119,40 @@ export default function RookStorage() {
   }
 
   const provisioned = status?.state !== 'NotProvisioned'
+  const problem = loadError ? describeRookLoadError(loadError, namespace) : null
+  // Without Rook (or without access to it) the page is a setup state, not a fault: say so once, calmly,
+  // and do not show forms that cannot work.
+  const rookMissing = problem !== null && problem.hints.length > 0
+
+  if (rookMissing) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Distributed Storage"
+          description="Rook-Ceph cluster, block pools, filesystems, and object stores"
+          icon={Database}
+          onRefresh={() => void loadAll()}
+        />
+        <RookUnavailable
+          namespace={namespace}
+          problem={problem}
+          onNamespace={(ns) => setNamespace(ns.trim() || DEFAULT_NAMESPACE)}
+          onRetry={() => void loadAll()}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
-      {loadError && (() => {
-        const problem = describeRookLoadError(loadError, namespace)
-        return (
-          <ErrorBanner
-            title={problem.hints.length > 0 ? 'Rook-Ceph is not available' : 'Could not load Rook-Ceph status'}
-            headline={problem.headline}
-            hints={problem.hints}
-            technicalDetail={problem.technicalDetail || undefined}
-            onRetry={() => void loadAll()}
-          />
-        )
-      })()}
+      {loadError && !rookMissing && (
+        <ErrorBanner
+          title="Could not load Rook-Ceph status"
+          headline={problem!.headline}
+          technicalDetail={problem!.technicalDetail || undefined}
+          onRetry={() => void loadAll()}
+        />
+      )}
       <PageHeader
         title="Distributed Storage"
         description="Rook-Ceph cluster, block pools, filesystems, and object stores"
