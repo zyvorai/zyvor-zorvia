@@ -15,6 +15,7 @@ import HelpDialog, { type HelpTab } from './HelpDialog'
 import { useSequenceShortcuts } from '../hooks/useSequenceShortcut'
 import ProductMark, { Wordmark } from './ZyvorMark'
 import ThemeToggle from './ThemeToggle'
+import ThemePicker from './ThemePicker'
 import WhatsNew from './WhatsNew'
 import AssistantLauncher from './AssistantPanel'
 import { GO_SHORTCUTS, focusPageFilter } from './navShortcuts'
@@ -285,6 +286,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
           <ConnectionStatus />
           <AssistantLauncher />
           <WhatsNew />
+          <ThemePicker />
           <ThemeToggle />
           <span className="console-user" title={user?.username}>
             <span className="console-avatar" aria-hidden>
