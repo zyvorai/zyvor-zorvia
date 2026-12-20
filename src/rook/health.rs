@@ -51,14 +51,26 @@ pub fn summarize_ceph_cluster_status(obj: Option<&Value>) -> CephHealthSummary {
         .and_then(|c| c.get("health"))
         .and_then(|h| h.as_str())
         .map(|s| s.to_string());
-    let message = status
-        .and_then(|s| s.get("ceph"))
-        .and_then(|c| c.get("details"))
-        .and_then(|d| d.as_object())
-        .and_then(|obj| obj.values().next())
-        .and_then(|v| v.get("message"))
-        .and_then(|m| m.as_str())
-        .map(|s| s.to_string());
+    // Rook keeps muted checks in `details` while Ceph reports HEALTH_OK, so with HEALTH_OK there is nothing
+    // to warn about. Otherwise show the most severe check (errors before warnings), not an arbitrary one.
+    let message = if ceph_health.as_deref() == Some("HEALTH_OK") {
+        None
+    } else {
+        status
+            .and_then(|s| s.get("ceph"))
+            .and_then(|c| c.get("details"))
+            .and_then(|d| d.as_object())
+            .and_then(|obj| {
+                let pick = |sev: &str| {
+                    obj.values()
+                        .find(|v| v.get("severity").and_then(|x| x.as_str()) == Some(sev))
+                };
+                pick("HEALTH_ERR").or_else(|| obj.values().next())
+            })
+            .and_then(|v| v.get("message"))
+            .and_then(|m| m.as_str())
+            .map(|s| s.to_string())
+    };
 
     let state = match ceph_health.as_deref() {
         Some("HEALTH_OK") => CephHealthState::Healthy,
@@ -133,5 +145,40 @@ mod tests {
         });
         let s = summarize_ceph_cluster_status(Some(&obj));
         assert_eq!(s.message.as_deref(), Some("clock skew detected"));
+    }
+
+    #[test]
+    fn muted_checks_are_not_shown_when_ceph_is_healthy() {
+        let obj = json!({
+            "status": {
+                "phase": "Ready",
+                "ceph": {
+                    "health": "HEALTH_OK",
+                    "details": { "POOL_NO_REDUNDANCY": {
+                        "message": "2 pool(s) have no replicas configured", "severity": "HEALTH_WARN" } }
+                }
+            }
+        });
+        let s = summarize_ceph_cluster_status(Some(&obj));
+        assert_eq!(s.state, CephHealthState::Healthy);
+        assert_eq!(s.message, None);
+    }
+
+    #[test]
+    fn the_most_severe_check_is_the_one_shown() {
+        let obj = json!({
+            "status": {
+                "phase": "Ready",
+                "ceph": {
+                    "health": "HEALTH_ERR",
+                    "details": {
+                        "AAA_WARN": { "message": "just a warning", "severity": "HEALTH_WARN" },
+                        "ZZZ_ERR": { "message": "data is unavailable", "severity": "HEALTH_ERR" }
+                    }
+                }
+            }
+        });
+        let s = summarize_ceph_cluster_status(Some(&obj));
+        assert_eq!(s.message.as_deref(), Some("data is unavailable"));
     }
 }
