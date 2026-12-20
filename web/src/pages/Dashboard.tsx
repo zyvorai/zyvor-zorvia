@@ -20,6 +20,7 @@ import { hintsForError } from '../utils/daemonHints'
 import { GettingStarted } from '../components/GettingStarted'
 import OnboardingChecklist from '../components/OnboardingChecklist'
 import { useCountUp } from '../hooks/useCountUp'
+import { GlowRing } from '../components/dashboard/GlowRing'
 import {
   AttentionList,
   Card,
@@ -152,12 +153,13 @@ export default function Dashboard() {
   const attention = vms.filter((v) => v.state === 'failed' || v.state === 'unknown' || v.state === 'paused').length
   const runningPct = stats.total > 0 ? Math.round((stats.running / stats.total) * 100) : 0
   const memGb = stats.totalMem / 1024
+  const nodeTotals = nodeRows.length > 0 ? sumNodes(nodeRows) : null
 
   return (
     <div className="apple-section apple-section--tight">
       <div className="zd-page">
-        <header className="zd-head">
-          <div>
+        <header className="zd-hero">
+          <div className="zd-hero-copy">
             <p className="zd-eyebrow">{greeting}</p>
             <h1 className="zd-title">Fleet overview</h1>
             <p className="zd-lede">
@@ -165,15 +167,47 @@ export default function Dashboard() {
                 ? 'Your private cloud control plane is ready. Create a VM to get started.'
                 : `${stats.running} of ${stats.total} VM${stats.total === 1 ? '' : 's'} running.`}
             </p>
+            <div className="zd-actions">
+              <Link to="/app/create" className="zf-btn zf-btn-primary">
+                Create VM
+              </Link>
+              <button type="button" onClick={() => void loadVMs()} className="zf-btn zf-btn-ghost">
+                Refresh
+              </button>
+            </div>
           </div>
-          <div className="zd-actions">
-            <button type="button" onClick={() => void loadVMs()} className="zf-btn zf-btn-ghost">
-              Refresh
-            </button>
-            <Link to="/app/create" className="zf-btn zf-btn-primary">
-              Create VM
-            </Link>
-          </div>
+          {stats.total > 0 && (
+            <div className="zd-rings">
+              <GlowRing
+                percent={runningPct}
+                label="Running"
+                value={`${runningPct}%`}
+                sub={`${stats.running} of ${stats.total} VMs`}
+                from="var(--zs-ok)"
+                to="color-mix(in srgb, var(--zs-ok) 55%, white)"
+              />
+              {nodeTotals && (
+                <>
+                  <GlowRing
+                    percent={nodeTotals.cpuPct}
+                    label="CPU allocated"
+                    value={`${nodeTotals.cpuPct}%`}
+                    sub={`${+nodeTotals.cpuUsed.toFixed(1)} of ${+nodeTotals.cpuTotal.toFixed(1)} cores`}
+                    from="var(--zb-brand)"
+                    to="var(--zb-brand-soft)"
+                  />
+                  <GlowRing
+                    percent={nodeTotals.memPct}
+                    label="Memory allocated"
+                    value={`${nodeTotals.memPct}%`}
+                    sub={`${+nodeTotals.memUsed.toFixed(0)} of ${+nodeTotals.memTotal.toFixed(0)} GiB`}
+                    from="var(--zs-info)"
+                    to="color-mix(in srgb, var(--zs-info) 50%, white)"
+                  />
+                </>
+              )}
+            </div>
+          )}
         </header>
 
         {loadError && (
@@ -265,6 +299,21 @@ export default function Dashboard() {
       </div>
     </div>
   )
+}
+
+/** Cluster-wide CPU and memory use, summed over the nodes the capacity API reports. */
+function sumNodes(rows: NodeUsageRow[]) {
+  const t = rows.reduce(
+    (a, r) => ({
+      cpuUsed: a.cpuUsed + r.cpuUsed,
+      cpuTotal: a.cpuTotal + r.cpuTotal,
+      memUsed: a.memUsed + r.memUsedGib,
+      memTotal: a.memTotal + r.memTotalGib,
+    }),
+    { cpuUsed: 0, cpuTotal: 0, memUsed: 0, memTotal: 0 },
+  )
+  const pct = (u: number, n: number) => (n > 0 ? Math.min(100, Math.round((u / n) * 100)) : 0)
+  return { ...t, cpuPct: pct(t.cpuUsed, t.cpuTotal), memPct: pct(t.memUsed, t.memTotal) }
 }
 
 function NodeCapacityChartSection({ rows }: { rows: NodeUsageRow[] }) {

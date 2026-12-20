@@ -17,6 +17,8 @@ SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
           var stored = localStorage.getItem('zorvia-theme');
           var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+          var pal = localStorage.getItem('zorvia-palette');
+          if (pal && /^[a-z]+$/.test(pal) && pal !== 'zorvia') document.documentElement.setAttribute('data-palette', pal);
         } catch (e) {}
       })();
     </script>

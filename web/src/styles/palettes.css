@@ -1,0 +1,65 @@
+/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+ * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+ *
+ * Colour palettes. `data-palette` recolours the accent, links, primary buttons and the dashboard glow on top of
+ * light or dark (`data-theme`). The default palette (Zorvia) sets nothing here. Filled buttons keep white text at
+ * 4.5:1 or better, so each --zf-cta is a deep shade; the lighter shade is only used as text on dark. */
+
+/* The dashboard glow follows the palette; the default palette uses the brand orange and the action blue. */
+:root {
+  --zd-glow-a: var(--zb-brand);
+  --zd-glow-b: var(--zf-cta, #0071e3);
+  --zd-glow-c: var(--zb-brand-soft);
+}
+
+:root[data-palette='ocean'] {
+  --zb-brand: #0ea5e9; --zb-brand-soft: #38bdf8; --zb-brand-glow: rgba(14, 165, 233, 0.14); --zb-on-brand: #00131f;
+  --zf-link: #0a64c8; --zf-link-hover: #0852a3; --zf-cta: #0b66d0; --zf-cta-hover: #0a58b5;
+}
+:root[data-palette='aurora'] {
+  --zb-brand: #10b981; --zb-brand-soft: #34d399; --zb-brand-glow: rgba(16, 185, 129, 0.14); --zb-on-brand: #00170f;
+  --zf-link: #0f766e; --zf-link-hover: #0b5f58; --zf-cta: #0f766e; --zf-cta-hover: #0b5f58;
+}
+:root[data-palette='nebula'] {
+  --zb-brand: #8b5cf6; --zb-brand-soft: #a78bfa; --zb-brand-glow: rgba(139, 92, 246, 0.14); --zb-on-brand: #0f0626;
+  --zf-link: #6d28d9; --zf-link-hover: #5b21b6; --zf-cta: #6d28d9; --zf-cta-hover: #5b21b6;
+}
+:root[data-palette='ember'] {
+  --zb-brand: #ef4444; --zb-brand-soft: #f97316; --zb-brand-glow: rgba(239, 68, 68, 0.14); --zb-on-brand: #1f0000;
+  --zf-link: #c2410c; --zf-link-hover: #9a3412; --zf-cta: #c2410c; --zf-cta-hover: #9a3412;
+}
+:root[data-palette='rose'] {
+  --zb-brand: #ec4899; --zb-brand-soft: #f472b6; --zb-brand-glow: rgba(236, 72, 153, 0.14); --zb-on-brand: #1f0010;
+  --zf-link: #be185d; --zf-link-hover: #9d174d; --zf-cta: #be185d; --zf-cta-hover: #9d174d;
+}
+:root[data-palette='graphite'] {
+  --zb-brand: #71717a; --zb-brand-soft: #a1a1aa; --zb-brand-glow: rgba(113, 113, 122, 0.16); --zb-on-brand: #ffffff;
+  --zf-link: #3f3f46; --zf-link-hover: #27272a; --zf-cta: #3f3f46; --zf-cta-hover: #27272a;
+}
+
+/* Dark: lighter link shades for text; the deep --zf-cta above stays for filled buttons. */
+:root[data-theme='dark'][data-palette='ocean'] { --zf-link: #5ac8fa; --zf-link-hover: #8ad8fc; --zf-focus-ring: 0 0 0 4px rgba(14, 165, 233, 0.4); }
+:root[data-theme='dark'][data-palette='aurora'] { --zf-link: #2dd4bf; --zf-link-hover: #5eead4; --zf-focus-ring: 0 0 0 4px rgba(16, 185, 129, 0.4); }
+:root[data-theme='dark'][data-palette='nebula'] { --zf-link: #a78bfa; --zf-link-hover: #c4b5fd; --zf-focus-ring: 0 0 0 4px rgba(139, 92, 246, 0.4); }
+:root[data-theme='dark'][data-palette='ember'] { --zf-link: #fb923c; --zf-link-hover: #fdba74; --zf-focus-ring: 0 0 0 4px rgba(239, 68, 68, 0.4); }
+:root[data-theme='dark'][data-palette='rose'] { --zf-link: #f472b6; --zf-link-hover: #f9a8d4; --zf-focus-ring: 0 0 0 4px rgba(236, 72, 153, 0.4); }
+:root[data-theme='dark'][data-palette='graphite'] { --zf-link: #d4d4d8; --zf-link-hover: #fafafa; --zf-cta: #52525b; --zf-cta-hover: #3f3f46; }
+
+/* Palette picker */
+.zp-wrap { position: relative; }
+.zp-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 232px; padding: 0.7rem;
+  background: var(--zf-surface); border: 1px solid var(--zf-hairline); border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+}
+.zp-title { margin: 0 0 0.5rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--zf-muted); }
+.zp-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.zp-opt {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.45rem 0.55rem; border: 0; border-radius: 10px;
+  background: transparent; color: var(--zf-ink); font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer;
+}
+.zp-opt:hover { background: var(--zf-hover-tint); }
+.zp-opt[aria-checked='true'] { background: var(--zf-active-tint); font-weight: 600; }
+.zp-chip { display: inline-flex; flex: none; width: 2.2rem; height: 1.2rem; overflow: hidden; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.35); }
+.zp-chip i { flex: 1; }
+.zp-check { margin-left: auto; width: 0.95rem; height: 0.95rem; color: var(--zf-link); }
