@@ -57,6 +57,12 @@ The deployment manifests and Helm chart already carry the wiring; you only suppl
 Atlas buckets can also be the target for off-cluster VM backups: set `ZORVIA_BACKUP_ATLAS_BUCKET`
 (see `docs/OFFCLUSTER_BACKUP.md`).
 
+### Detection
+
+Zorvia does not connect itself to Atlas, but while `ATLAS_URL` is unset it looks for an Atlas gateway in the same cluster: a Service named `atlas-gateway` with an HTTP port (named `http`, or 5110). It asks that Service's unauthenticated `/version` whether it answers as `atlas-gateway`. If one is found, the Storage page shows "Atlas found in this cluster" with the address to use for `ATLAS_URL`, and `GET /api/v1/atlas/status` returns it as `discovered` (`url`, `version`, `verified`, `namespace`, `service`). You still add the token and the URL as above.
+
+Detection needs permission to list Services, which the chart's ClusterRole already grants; without it, or when no such Service exists, `discovered` is `null`. The answer is cached for a minute. Atlas under a different Service name is not detected; set `ATLAS_URL` for it.
+
 If `ATLAS_URL` is absent, Zorvia starts normally and the integration reports `enabled=false`. `GET /health` and `GET /version` on the Atlas gateway are unauthenticated; every other route (everything under `/api/atlas/v1/...`) requires the bearer token.
 
 ## Zorvia endpoints

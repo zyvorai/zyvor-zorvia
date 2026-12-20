@@ -123,12 +123,17 @@ pub(super) async fn atlas_status(State(state): State<SharedState>) -> Response {
     let c = match client(&state).await {
         Ok(c) => c,
         Err(_) => {
+            // Not configured. Say whether an Atlas gateway is running in this cluster, so the
+            // page can tell the operator what to add instead of only "not configured".
+            let kube = state.read().await.kube_client.client();
+            let discovered = crate::atlas::discover::discover(kube).await;
             return Json(serde_json::json!({
                 "enabled": false,
                 "connected": false,
                 "tenant_id": null,
+                "discovered": discovered,
             }))
-            .into_response()
+            .into_response();
         }
     };
     match c.health().await {

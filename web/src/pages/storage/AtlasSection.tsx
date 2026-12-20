@@ -40,6 +40,7 @@ import AtlasDrSection from './AtlasDrSection'
 import AtlasAiSection from './AtlasAiSection'
 import AtlasObservabilitySection from './AtlasObservabilitySection'
 import AtlasGovernanceSection from './AtlasGovernanceSection'
+import AtlasDetected from './AtlasDetected'
 
 export const ATLAS_HEALTH_STYLES: Record<string, string> = {
   ok: 'text-[var(--zf-success)] bg-[var(--zf-success)]/10 border-[var(--zf-success)]/25',
@@ -165,6 +166,8 @@ export default function AtlasSection() {
             {!enabled ? 'Not configured' : connected ? 'Connected' : 'Unreachable'}
           </span>
         </div>
+
+        {!enabled && status?.discovered && <AtlasDetected found={status.discovered} />}
 
         {!enabled && (
           <p className="text-sm text-[var(--zf-muted)]">
