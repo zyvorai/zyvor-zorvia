@@ -1,16 +1,9 @@
 /* Copyright 2026 Zyvor AI Labs · https://zyvor.dev
  * SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
  *
- * Colour palettes. `data-palette` recolours the accent, links, primary buttons and the dashboard glow on top of
+ * Colour palettes. `data-palette` recolours the accent, links and primary buttons on top of
  * light or dark (`data-theme`). The default palette (Zorvia) sets nothing here. Filled buttons keep white text at
  * 4.5:1 or better, so each --zf-cta is a deep shade; the lighter shade is only used as text on dark. */
-
-/* The dashboard glow follows the palette; the default palette uses the brand orange and the action blue. */
-:root {
-  --zd-glow-a: var(--zb-brand);
-  --zd-glow-b: var(--zf-cta, #0071e3);
-  --zd-glow-c: var(--zb-brand-soft);
-}
 
 :root[data-palette='ocean'] {
   --zb-brand: #0ea5e9; --zb-brand-soft: #38bdf8; --zb-brand-glow: rgba(14, 165, 233, 0.14); --zb-on-brand: #00131f;
