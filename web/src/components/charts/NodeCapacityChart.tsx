@@ -27,7 +27,7 @@ export default function NodeCapacityChart({ rows }: { rows: NodeUsageRow[] }) {
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           <Bar dataKey="cpuPct" name="CPU" fill={chartVar('info')} radius={[0, 4, 4, 0]} maxBarSize={16} />
-          <Bar dataKey="memPct" name="Memory" fill="#f97316" radius={[0, 4, 4, 0]} maxBarSize={16} />
+          <Bar dataKey="memPct" name="Memory" fill="#8e8e93" radius={[0, 4, 4, 0]} maxBarSize={16} />
         </BarChart>
       </ResponsiveContainer>
     </div>
