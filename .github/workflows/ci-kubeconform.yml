@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - "deploy/**"
+      - "scripts/check-deploy-rbac.py"
       - "charts/**"
       - ".github/workflows/ci-kubeconform.yml"
   pull_request:
     branches: [main]
     paths:
       - "deploy/**"
+      - "scripts/check-deploy-rbac.py"
       - "charts/**"
       - ".github/workflows/ci-kubeconform.yml"
   workflow_dispatch:
@@ -32,6 +34,10 @@ jobs:
           curl -fsSL -o /tmp/kubeconform.tgz \
             https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
           tar -xzf /tmp/kubeconform.tgz -C /usr/local/bin kubeconform
+      - name: The k3s and plain manifests grant the same RBAC
+        run: |
+          pip install --quiet pyyaml
+          python3 scripts/check-deploy-rbac.py
       - name: Validate deploy YAML
         run: |
           kubeconform -strict -summary -ignore-missing-schemas \
