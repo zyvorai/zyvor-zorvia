@@ -235,16 +235,29 @@ fn build_job(job_name: &str, namespace: &str, spec: &BackupJobSpec, mode: Mode) 
             });
         }
     }
-    env.push(secret_env(
-        "AWS_ACCESS_KEY_ID",
-        &spec.secrets.secret_name,
-        &spec.secrets.access_key_key,
-    ));
-    env.push(secret_env(
-        "AWS_SECRET_ACCESS_KEY",
-        &spec.secrets.secret_name,
-        &spec.secrets.secret_key_key,
-    ));
+    // Azure takes one secret (the storage account key); S3 takes an access key pair.
+    let azure = spec
+        .env
+        .iter()
+        .any(|(k, v)| k == "BACKUP_PROVIDER" && v == "azure");
+    if azure {
+        env.push(secret_env(
+            "AZURE_STORAGE_KEY",
+            &spec.secrets.secret_name,
+            &spec.secrets.secret_key_key,
+        ));
+    } else {
+        env.push(secret_env(
+            "AWS_ACCESS_KEY_ID",
+            &spec.secrets.secret_name,
+            &spec.secrets.access_key_key,
+        ));
+        env.push(secret_env(
+            "AWS_SECRET_ACCESS_KEY",
+            &spec.secrets.secret_name,
+            &spec.secrets.secret_key_key,
+        ));
+    }
     if let Some(k) = &spec.secrets.encryption_key_key {
         env.push(secret_env(
             "BACKUP_ENCRYPTION_KEY",
@@ -463,6 +476,29 @@ mod tests {
             .as_ref()
             .unwrap()
             .contains("/disks/root/disk.img"));
+    }
+
+    #[test]
+    fn azure_jobs_get_only_the_storage_account_key_from_the_secret() {
+        let mut sp = spec();
+        sp.env.push(("BACKUP_PROVIDER".into(), "azure".into()));
+        sp.secrets.secret_key_key = "account-key".into();
+        let job = build_backup_job("bk-1", "default", &sp).unwrap();
+        let env = pod(&job).containers[0].env.as_ref().unwrap();
+        assert!(env.iter().all(|e| !e.name.starts_with("AWS_")));
+        let k = env.iter().find(|e| e.name == "AZURE_STORAGE_KEY").unwrap();
+        assert!(k.value.is_none(), "the key must come from the Secret");
+        let r = k
+            .value_from
+            .as_ref()
+            .unwrap()
+            .secret_key_ref
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            (r.name.as_str(), r.key.as_str()),
+            ("backup-s3", "account-key")
+        );
     }
 
     #[test]

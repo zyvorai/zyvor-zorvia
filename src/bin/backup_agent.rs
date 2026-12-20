@@ -17,7 +17,7 @@ use std::process::ExitCode;
 use zorvia::backup::agent::{
     run, run_restore, run_verify_key, AgentConfig, RestoreConfig, VerifyKeyConfig,
 };
-use zorvia::backup::s3::S3Client;
+use zorvia::backup::store::ObjectStore;
 
 fn line(v: serde_json::Value) {
     println!("{v}");
@@ -34,7 +34,7 @@ async fn restore_main() -> ExitCode {
         Ok(c) => c,
         Err(e) => return fail(format!("{e:#}")),
     };
-    let client = match S3Client::new(cfg.s3.clone()) {
+    let client = match ObjectStore::new(&cfg.store) {
         Ok(c) => c,
         Err(e) => return fail(format!("{e:#}")),
     };
@@ -58,7 +58,7 @@ async fn verify_key_main() -> ExitCode {
         Ok(c) => c,
         Err(e) => return fail(format!("{e:#}")),
     };
-    let client = match S3Client::new(cfg.s3.clone()) {
+    let client = match ObjectStore::new(&cfg.store) {
         Ok(c) => c,
         Err(e) => return fail(format!("{e:#}")),
     };
@@ -90,7 +90,7 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let client = match S3Client::new(cfg.s3.clone()) {
+    let client = match ObjectStore::new(&cfg.store) {
         Ok(c) => c,
         Err(e) => {
             line(serde_json::json!({"success": false, "error": format!("{e:#}")}));

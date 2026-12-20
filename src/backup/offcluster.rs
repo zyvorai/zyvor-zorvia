@@ -22,15 +22,17 @@ use kube::core::{ApiResource, DynamicObject, GroupVersionKind};
 use serde_json::{json, Value};
 use std::time::Duration;
 
-/// Which object store the S3 target is, so the endpoint and region can be derived instead of typed.
-/// Everything speaks the S3 API: AWS S3 natively, Google Cloud Storage through its S3 interoperability
-/// endpoint (HMAC keys). Azure Blob has no S3 API and is refused with a pointer to the gateway route.
+/// Which object store the target is, so the endpoint and region can be derived instead of typed.
+/// AWS S3 and Google Cloud Storage (its S3 interoperability endpoint, HMAC keys) speak the S3 API.
+/// Azure Blob has no S3 API, so it has its own client in `backup::azure` (storage account key).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
     /// Any S3-compatible endpoint (MinIO, Ceph RGW, Atlas, ...): endpoint is required.
     S3,
     Aws,
     Gcs,
+    /// Native Azure Blob Storage (block blobs, Shared Key).
+    Azure,
 }
 
 impl Provider {
@@ -39,14 +41,10 @@ impl Provider {
             None | Some("") | Some("s3") => Ok(Self::S3),
             Some("aws") => Ok(Self::Aws),
             Some("gcs") | Some("gcp") | Some("google") => Ok(Self::Gcs),
-            Some("azure") => bail!(
-                "ZORVIA_BACKUP_S3_PROVIDER=azure is not supported: Azure Blob Storage has no S3 API. \
-                 Put an S3 gateway (MinIO or S3Proxy) in front of the storage account and use provider s3 \
-                 with the gateway's endpoint; see docs/OFFCLUSTER_BACKUP.md"
-            ),
-            Some(other) => bail!(
-                "ZORVIA_BACKUP_S3_PROVIDER '{other}' is not one of s3, aws, gcs"
-            ),
+            Some("azure") => Ok(Self::Azure),
+            Some(other) => {
+                bail!("ZORVIA_BACKUP_S3_PROVIDER '{other}' is not one of s3, aws, gcs, azure")
+            }
         }
     }
 
@@ -73,6 +71,8 @@ impl Provider {
                 endpoint.unwrap_or_else(|| "https://storage.googleapis.com".into()),
                 region.unwrap_or_else(|| "auto".into()),
             )),
+            // The endpoint comes from the storage account (see `OffClusterTarget::from_lookup`).
+            Self::Azure => bail!("Azure has no region; the endpoint is derived from the account"),
         }
     }
 }
@@ -80,6 +80,9 @@ impl Provider {
 /// Where and how backups leave the cluster.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OffClusterTarget {
+    pub provider: Provider,
+    /// Azure storage account name (not a secret); empty for S3 targets.
+    pub azure_account: String,
     pub endpoint: String,
     pub region: String,
     pub bucket: String,
@@ -109,8 +112,29 @@ impl OffClusterTarget {
             return Ok(None);
         }
         let region = opt("ZORVIA_BACKUP_S3_REGION");
-        let (endpoint, region) = provider.resolve(endpoint, region)?;
-        let bucket = bucket.ok_or_else(|| anyhow!("ZORVIA_BACKUP_S3_BUCKET is not set"))?;
+        let azure_account = opt("ZORVIA_BACKUP_AZURE_ACCOUNT").unwrap_or_default();
+        let (endpoint, region) = if provider == Provider::Azure {
+            if azure_account.is_empty() {
+                bail!("ZORVIA_BACKUP_AZURE_ACCOUNT is not set (the storage account name)");
+            }
+            (
+                endpoint
+                    .unwrap_or_else(|| format!("https://{azure_account}.blob.core.windows.net")),
+                String::new(),
+            )
+        } else {
+            provider.resolve(endpoint, region)?
+        };
+        let bucket = bucket.ok_or_else(|| {
+            anyhow!(
+                "ZORVIA_BACKUP_S3_BUCKET is not set{}",
+                if provider == Provider::Azure {
+                    " (for Azure, the container name)"
+                } else {
+                    ""
+                }
+            )
+        })?;
         if !(endpoint.starts_with("https://") || endpoint.starts_with("http://")) {
             bail!("ZORVIA_BACKUP_S3_ENDPOINT must start with http:// or https://");
         }
@@ -134,11 +158,21 @@ impl OffClusterTarget {
         if lock_mode.is_some() && provider == Provider::Gcs {
             bail!("Google Cloud Storage has no S3 Object Lock; remove ZORVIA_BACKUP_LOCK_MODE and set a retention policy on the bucket instead");
         }
+        if lock_mode.is_some() && provider == Provider::Azure {
+            bail!("Zorvia does not set per-blob retention on Azure; remove ZORVIA_BACKUP_LOCK_MODE and set a time-based immutability policy on the container instead");
+        }
         if lock_mode.is_some() && lock_days.is_none() {
             bail!("ZORVIA_BACKUP_LOCK_DAYS is required when a lock mode is set");
         }
 
+        let default_secret_key = if provider == Provider::Azure {
+            "account-key"
+        } else {
+            "secret-key"
+        };
         Ok(Some(Self {
+            provider,
+            azure_account,
             endpoint,
             region,
             bucket,
@@ -147,7 +181,7 @@ impl OffClusterTarget {
             access_key_key: opt("ZORVIA_BACKUP_S3_ACCESS_KEY_KEY")
                 .unwrap_or_else(|| "access-key".into()),
             secret_key_key: opt("ZORVIA_BACKUP_S3_SECRET_KEY_KEY")
-                .unwrap_or_else(|| "secret-key".into()),
+                .unwrap_or_else(|| default_secret_key.into()),
             encryption_key_key: opt("ZORVIA_BACKUP_ENCRYPTION_KEY_KEY"),
             encryption_key_id: opt("ZORVIA_BACKUP_ENCRYPTION_KEY_ID")
                 .unwrap_or_else(|| "default".into()),
@@ -190,7 +224,6 @@ impl OffClusterTarget {
     pub fn agent_env(&self) -> Vec<(String, String)> {
         let mut e = vec![
             ("BACKUP_S3_ENDPOINT".to_string(), self.endpoint.clone()),
-            ("BACKUP_S3_REGION".into(), self.region.clone()),
             ("BACKUP_S3_BUCKET".into(), self.bucket.clone()),
             ("BACKUP_S3_PREFIX".into(), self.prefix.clone()),
             (
@@ -198,6 +231,12 @@ impl OffClusterTarget {
                 self.encryption_key_id.clone(),
             ),
         ];
+        if self.provider == Provider::Azure {
+            e.push(("BACKUP_PROVIDER".into(), "azure".into()));
+            e.push(("BACKUP_AZURE_ACCOUNT".into(), self.azure_account.clone()));
+        } else {
+            e.push(("BACKUP_S3_REGION".into(), self.region.clone()));
+        }
         if let (Some(mode), Some(days)) = (&self.lock_mode, self.lock_days) {
             e.push(("BACKUP_LOCK_MODE".into(), mode.clone()));
             e.push(("BACKUP_RETAIN_DAYS".into(), days.to_string()));
@@ -960,11 +999,51 @@ mod tests {
     }
 
     #[test]
-    fn azure_is_refused_with_the_gateway_route() {
-        let err = OffClusterTarget::from_lookup(lookup(&[("ZORVIA_BACKUP_S3_PROVIDER", "azure")]))
-            .unwrap_err()
-            .to_string();
-        assert!(err.contains("no S3 API") && err.contains("gateway"));
+    fn azure_derives_its_endpoint_from_the_account_and_names_the_key_account_key() {
+        let t = OffClusterTarget::from_lookup(lookup(&[
+            ("ZORVIA_BACKUP_S3_PROVIDER", "azure"),
+            ("ZORVIA_BACKUP_AZURE_ACCOUNT", "myacct"),
+            ("ZORVIA_BACKUP_S3_BUCKET", "vm-backups"),
+            ("ZORVIA_BACKUP_S3_SECRET", "azure-creds"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(t.provider, Provider::Azure);
+        assert_eq!(t.endpoint, "https://myacct.blob.core.windows.net");
+        assert_eq!(t.secret_key_key, "account-key");
+        let env = t.agent_env();
+        let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
+        assert_eq!(get("BACKUP_PROVIDER"), Some("azure"));
+        assert_eq!(get("BACKUP_AZURE_ACCOUNT"), Some("myacct"));
+        assert_eq!(get("BACKUP_S3_BUCKET"), Some("vm-backups"));
+        assert_eq!(get("BACKUP_S3_REGION"), None, "Azure has no region");
+    }
+
+    #[test]
+    fn azure_needs_an_account_and_container_and_refuses_object_lock() {
+        let base = [
+            ("ZORVIA_BACKUP_S3_PROVIDER", "azure"),
+            ("ZORVIA_BACKUP_AZURE_ACCOUNT", "myacct"),
+            ("ZORVIA_BACKUP_S3_BUCKET", "c"),
+            ("ZORVIA_BACKUP_S3_SECRET", "s"),
+        ];
+        for missing in ["ZORVIA_BACKUP_AZURE_ACCOUNT", "ZORVIA_BACKUP_S3_BUCKET"] {
+            let pairs: Vec<_> = base
+                .iter()
+                .copied()
+                .filter(|(k, _)| *k != missing)
+                .collect();
+            let err = OffClusterTarget::from_lookup(lookup(&pairs)).unwrap_err();
+            assert!(
+                err.to_string().contains(missing) || err.to_string().contains("container"),
+                "{err}"
+            );
+        }
+        let mut locked = base.to_vec();
+        locked.push(("ZORVIA_BACKUP_LOCK_MODE", "GOVERNANCE"));
+        locked.push(("ZORVIA_BACKUP_LOCK_DAYS", "7"));
+        let err = OffClusterTarget::from_lookup(lookup(&locked)).unwrap_err();
+        assert!(err.to_string().contains("immutability policy"));
         assert!(Provider::parse(Some("nope")).is_err());
     }
 
