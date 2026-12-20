@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
 
 ### Fixed
+- `deploy/remote-deploy.sh` no longer switches Atlas off on every redeploy: it keeps the `ATLAS_URL` the host's Deployment already has (or takes `ATLAS_URL=<url>` from the environment) and writes it into both the applied manifest and the k3s auto-deploy copy.
 - Every command that talks to the cluster now says what to do when no kubeconfig is found (set `KUBECONFIG`, or copy the k3s config), not only `vm list` and `adopt`. They share one helper, `kube::default_client`.
 - `GET /api/openapi.json` serves the OpenAPI document (needs a login). It covers VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route.
 - Docs site: `css-what` is pinned to 8.1.0 (GHSA-4x64-245j-54h4); the install guide mentions the first-visit certificate warning.
