@@ -12,6 +12,7 @@ import {
   listAtlasJobs,
   createAtlasVolume,
   expandAtlasVolume,
+  repairAtlasVolumePvc,
   deleteAtlasVolume,
   cancelAtlasJob,
   pollAtlasJob,
@@ -248,6 +249,16 @@ export default function AtlasSection() {
                       onExpand={(newSizeBytes) =>
                         void runAtlasWrite(`expand-${v.id}`, 'Expand', v.name, () => expandAtlasVolume(v.id, newSizeBytes))
                       }
+                      onRepair={() =>
+                        void runAtlasSync(`repair-${v.id}`, 'Repair', v.name, async () => {
+                          const r = await repairAtlasVolumePvc(v.id)
+                          toast.success(
+                            r.result === 'created'
+                              ? `Recreated PVC ${r.namespace}/${r.pvc}`
+                              : `PVC ${r.namespace}/${r.pvc} already exists`,
+                          )
+                        })
+                      }
                       onDelete={async () => {
                         if (
                           !(await confirm(`Delete volume '${v.name}'`, 'Delete this volume? Any data on it is destroyed.', {
@@ -401,16 +412,18 @@ function AtlasVolumeRow({
   volume,
   busy,
   onExpand,
+  onRepair,
   onDelete,
 }: {
   volume: AtlasVolume
   busy: string | null
   onExpand: (newSizeBytes: number) => void
+  onRepair: () => void
   onDelete: () => void
 }) {
   const currentGiB = Math.ceil(volume.size_bytes / (1024 * 1024 * 1024))
   const [newSizeGiB, setNewSizeGiB] = useState(currentGiB + 10)
-  const rowBusy = busy === `expand-${volume.id}` || busy === `delete-${volume.id}`
+  const rowBusy = busy === `expand-${volume.id}` || busy === `delete-${volume.id}` || busy === `repair-${volume.id}`
 
   return (
     <div className="flex items-center justify-between py-2 gap-3">
@@ -443,6 +456,17 @@ function AtlasVolumeRow({
         >
           {rowBusy && busy === `expand-${volume.id}` ? 'Expanding…' : 'Expand'}
         </button>
+        {volume.pvc_name && volume.state !== 'available' && (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={onRepair}
+            title="Recreate the PVC if it is missing"
+            className="zf-btn zf-btn-ghost zf-btn-sm"
+          >
+            {busy === `repair-${volume.id}` ? 'Repairing…' : 'Repair'}
+          </button>
+        )}
         <button
           type="button"
           disabled={busy !== null}

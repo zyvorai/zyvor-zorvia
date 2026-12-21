@@ -1559,6 +1559,10 @@ pub mod web {
             )
             .route("/v1/atlas/volumes/{id}", delete(atlas_delete_volume))
             .route("/v1/atlas/volumes/{id}/expand", post(atlas_expand_volume))
+            .route(
+                "/v1/atlas/volumes/{id}/repair-pvc",
+                post(atlas_repair_volume_pvc),
+            )
             .route("/v1/atlas/jobs", get(atlas_list_jobs))
             .route("/v1/atlas/jobs/{id}", get(atlas_get_job))
             .route("/v1/atlas/jobs/{id}/cancel", post(atlas_cancel_job))

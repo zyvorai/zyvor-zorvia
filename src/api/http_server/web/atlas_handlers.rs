@@ -341,6 +341,167 @@ pub(super) async fn atlas_expand_volume(
     }
 }
 
+/// What the PVC of an Atlas volume should look like, from the volume record Atlas holds.
+/// Returns the namespace and the claim. Fails with a message when the record has no
+/// Kubernetes binding (no namespace or PVC name) or no usable size.
+pub(crate) fn pvc_for_volume(
+    vol: &serde_json::Value,
+) -> Result<(String, k8s_openapi::api::core::v1::PersistentVolumeClaim), String> {
+    use k8s_openapi::api::core::v1::{
+        PersistentVolumeClaim, PersistentVolumeClaimSpec, VolumeResourceRequirements,
+    };
+    use k8s_openapi::apimachinery::pkg::api::resource::Quantity;
+    use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
+
+    let text = |k: &str| {
+        vol.get(k)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+    };
+    let namespace = text("kubernetes_namespace")
+        .ok_or("this volume has no Kubernetes namespace recorded in Atlas")?;
+    let name = text("pvc_name").ok_or("this volume has no PVC name recorded in Atlas")?;
+    let size = vol
+        .get("size_bytes")
+        .and_then(|v| v.as_i64())
+        .filter(|v| *v > 0)
+        .ok_or("this volume has no usable size recorded in Atlas")?;
+    let mut annotations = std::collections::BTreeMap::new();
+    if let Some(id) = text("id") {
+        annotations.insert(
+            "zorvia.zyvor.dev/atlas-volume-id".to_string(),
+            id.to_string(),
+        );
+    }
+    let pvc = PersistentVolumeClaim {
+        metadata: ObjectMeta {
+            name: Some(name.to_string()),
+            namespace: Some(namespace.to_string()),
+            labels: Some(
+                [(
+                    "app.kubernetes.io/managed-by".to_string(),
+                    "zorvia-repair".to_string(),
+                )]
+                .into(),
+            ),
+            annotations: Some(annotations),
+            ..Default::default()
+        },
+        spec: Some(PersistentVolumeClaimSpec {
+            access_modes: Some(vec!["ReadWriteOnce".to_string()]),
+            storage_class_name: text("storage_class_name").map(str::to_string),
+            resources: Some(VolumeResourceRequirements {
+                requests: Some([("storage".to_string(), Quantity(size.to_string()))].into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    Ok((namespace.to_string(), pvc))
+}
+
+/// Finds one volume in Atlas's list answer (a bare array, or `{ "items": [...] }`).
+fn find_volume<'a>(list: &'a serde_json::Value, id: &str) -> Option<&'a serde_json::Value> {
+    let items = list
+        .as_array()
+        .or_else(|| list.get("items").and_then(|v| v.as_array()))?;
+    items
+        .iter()
+        .find(|v| v.get("id").and_then(|i| i.as_str()) == Some(id))
+}
+
+/// Recreates the PVC behind an Atlas volume when it has gone missing. Safe to repeat: when the
+/// claim exists nothing is changed.
+pub(super) async fn atlas_repair_volume_pvc(
+    State(state): State<SharedState>,
+    Path(id): Path<String>,
+    auth: Option<axum::Extension<crate::api::auth::AuthIdentity>>,
+) -> Response {
+    use k8s_openapi::api::core::v1::PersistentVolumeClaim;
+    use kube::api::{Api, PostParams};
+
+    let s = state.read().await;
+    let Some(c) = s.atlas.clone() else {
+        return disabled_response();
+    };
+    let audit = s.audit.clone();
+    let kube_client = s.kube_client.clone();
+    drop(s);
+
+    let fail = |status: StatusCode, code: &str, message: String| {
+        (
+            status,
+            Json(serde_json::json!({
+                "success": false,
+                "error": { "code": code, "message": message }
+            })),
+        )
+            .into_response()
+    };
+
+    let list = match c.list_volumes().await {
+        Ok(v) => v,
+        Err(e) => return error_response(e),
+    };
+    let Some(vol) = find_volume(&list, &id) else {
+        return fail(
+            StatusCode::NOT_FOUND,
+            "ATLAS_VOLUME_NOT_FOUND",
+            format!("Atlas has no volume {id}"),
+        );
+    };
+    let (namespace, pvc) = match pvc_for_volume(vol) {
+        Ok(v) => v,
+        Err(m) => {
+            return fail(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "ATLAS_VOLUME_NOT_BOUND",
+                m,
+            )
+        }
+    };
+    let name = pvc.metadata.name.clone().unwrap_or_default();
+
+    let api: Api<PersistentVolumeClaim> = Api::namespaced(kube_client.client(), &namespace);
+    let outcome = match api.get_opt(&name).await {
+        Ok(Some(_)) => Ok("exists"),
+        Ok(None) => api
+            .create(&PostParams::default(), &pvc)
+            .await
+            .map(|_| "created")
+            .map_err(|e| e.to_string()),
+        Err(e) => Err(e.to_string()),
+    };
+    audit_atlas(
+        &audit,
+        &caller(&auth),
+        crate::audit_trail::AuditAction::Create,
+        "atlas_volume_pvc",
+        &id,
+        outcome.is_ok(),
+        match &outcome {
+            Ok(r) => serde_json::json!({ "namespace": namespace, "pvc": name, "result": r }),
+            Err(e) => serde_json::json!({ "namespace": namespace, "pvc": name, "error": e }),
+        },
+    )
+    .await;
+    match outcome {
+        Ok(result) => Json(serde_json::json!({
+            "result": result,
+            "namespace": namespace,
+            "pvc": name,
+        }))
+        .into_response(),
+        Err(e) => fail(
+            StatusCode::BAD_GATEWAY,
+            "PVC_REPAIR_FAILED",
+            format!("could not create PVC {namespace}/{name}: {e}"),
+        ),
+    }
+}
+
 pub(super) async fn atlas_delete_volume(
     State(state): State<SharedState>,
     Path(id): Path<String>,
@@ -2711,5 +2872,73 @@ pub(super) async fn atlas_db_list_cutovers(State(state): State<SharedState>) -> 
     match c.db_list_cutovers().await {
         Ok(v) => Json(v).into_response(),
         Err(e) => error_response(e),
+    }
+}
+
+#[cfg(test)]
+mod repair_pvc_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn vol() -> serde_json::Value {
+        json!({
+            "id": "vol_1", "name": "data", "size_bytes": 21474836480_i64, "state": "pending",
+            "kubernetes_namespace": "default", "pvc_name": "data",
+            "storage_class_name": "zyvor-rbd-prod"
+        })
+    }
+
+    #[test]
+    fn rebuilds_the_claim_from_the_atlas_record() {
+        let (ns, pvc) = pvc_for_volume(&vol()).unwrap();
+        assert_eq!(ns, "default");
+        assert_eq!(pvc.metadata.name.as_deref(), Some("data"));
+        let spec = pvc.spec.unwrap();
+        assert_eq!(spec.storage_class_name.as_deref(), Some("zyvor-rbd-prod"));
+        assert_eq!(spec.access_modes.unwrap(), vec!["ReadWriteOnce"]);
+        assert_eq!(
+            spec.resources.unwrap().requests.unwrap()["storage"].0,
+            "21474836480"
+        );
+        assert_eq!(
+            pvc.metadata.annotations.unwrap()["zorvia.zyvor.dev/atlas-volume-id"],
+            "vol_1"
+        );
+    }
+
+    #[test]
+    fn a_volume_without_a_kubernetes_binding_is_refused() {
+        let mut v = vol();
+        v["pvc_name"] = json!(null);
+        assert!(pvc_for_volume(&v).unwrap_err().contains("PVC name"));
+        let mut v = vol();
+        v["kubernetes_namespace"] = json!("  ");
+        assert!(pvc_for_volume(&v).unwrap_err().contains("namespace"));
+    }
+
+    #[test]
+    fn a_missing_or_zero_size_is_refused() {
+        let mut v = vol();
+        v["size_bytes"] = json!(0);
+        assert!(pvc_for_volume(&v).is_err());
+        v.as_object_mut().unwrap().remove("size_bytes");
+        assert!(pvc_for_volume(&v).is_err());
+    }
+
+    #[test]
+    fn a_missing_storage_class_leaves_the_cluster_default() {
+        let mut v = vol();
+        v.as_object_mut().unwrap().remove("storage_class_name");
+        let (_, pvc) = pvc_for_volume(&v).unwrap();
+        assert!(pvc.spec.unwrap().storage_class_name.is_none());
+    }
+
+    #[test]
+    fn finds_a_volume_in_a_bare_array_or_an_items_object() {
+        let list = json!([vol()]);
+        assert!(find_volume(&list, "vol_1").is_some());
+        assert!(find_volume(&list, "vol_2").is_none());
+        let wrapped = json!({ "items": [vol()] });
+        assert!(find_volume(&wrapped, "vol_1").is_some());
     }
 }
