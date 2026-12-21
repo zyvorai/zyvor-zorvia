@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Atlas: a failed job in Recent jobs shows a one-line summary of its error with a **Show details** toggle, instead of the whole raw Kubernetes diff.
 - Atlas: a **Repair** button on volumes that are not available recreates the volume's PVC when it has gone missing (`POST /api/v1/atlas/volumes/{id}/repair-pvc`). It rebuilds the claim from the Atlas record (name, namespace, size, storage class), changes nothing when the PVC exists, and is audited.
 - `deploy/set-atlas-url.sh` and `remote-deploy.sh` now keep `ATLAS_TENANT_ID` across redeploys the way they keep `ATLAS_URL` (set it, clear it, or leave it unset and the running value is kept), so a redeploy no longer brings back "Atlas tenant is required".
 - Atlas: "Create volume" on the Storage page works without a tenant id again. The API required `tenant_id` in the body, but the console (correctly) leaves it out so the server can fill it from `ATLAS_TENANT_ID`; the request was rejected with 422 before that happened. Without `ATLAS_TENANT_ID` the error now says so.

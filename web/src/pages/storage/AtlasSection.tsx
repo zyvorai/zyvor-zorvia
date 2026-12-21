@@ -33,6 +33,7 @@ import {
 import { useToastContext } from '../../contexts/ToastContext'
 import { toastFailure } from '../../utils/toastError'
 import { formatBytes } from '../../utils/format'
+import { summarizeAtlasError } from '../../utils/atlasError'
 import { useConfirm } from '../../hooks/useConfirm'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import AtlasRbdSection from './AtlasRbdSection'
@@ -490,14 +491,34 @@ const ATLAS_JOB_STATE_STYLES: Record<string, string> = {
 }
 
 function AtlasJobRow({ job, busy, onCancel }: { job: AtlasJob; busy: boolean; onCancel: () => void }) {
+  const [showDetails, setShowDetails] = useState(false)
+  const err = job.error ? summarizeAtlasError(job.error) : null
   return (
     <div className="flex items-center justify-between py-2 gap-3">
-      <div>
+      <div className="min-w-0">
         <div className="font-medium text-sm text-[var(--zf-ink)]">{job.job_type}</div>
-        <div className="text-xs text-[var(--zf-muted)]">
+        <div className="text-xs text-[var(--zf-muted)] break-words">
           {job.id}
-          {job.error ? ` · ${job.error}` : ''}
+          {err?.summary ? ` · ${err.summary}` : ''}
+          {err?.truncated && (
+            <>
+              {' '}
+              <button
+                type="button"
+                onClick={() => setShowDetails((v) => !v)}
+                aria-expanded={showDetails}
+                className="underline text-[var(--zf-cta)]"
+              >
+                {showDetails ? 'Hide details' : 'Show details'}
+              </button>
+            </>
+          )}
         </div>
+        {showDetails && job.error && (
+          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-[var(--zf-hairline)] bg-[var(--zf-canvas)] p-2 text-xs text-[var(--zf-muted)]">
+            {job.error}
+          </pre>
+        )}
       </div>
       <div className="flex items-center gap-2 shrink-0">
         {!isAtlasJobTerminal(job) && (
