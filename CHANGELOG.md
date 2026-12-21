@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Disk Images: the table header in the black terminal panel is readable in light mode (9.5:1 instead of 3.5:1).
 - Simpler app icon and favicon: one **z** (three strokes, the diagonal in orange) on the dark tile instead of "zo". Regenerated the brand SVGs, the desktop and apple-touch PNGs, the `.icns`, the website favicon and the hero social card.
 - Cleaner, simpler wordmark: even letter spacing, a lighter stroke, and orange on the v only (the dot of the i is now ink). Updated in the console, the website, the brand SVGs (`brand/generate.py`) and the social cards.
 - Colour palettes no longer recolour buttons: primary buttons are Apple blue in every palette; a palette changes accents, links and focus rings only.

@@ -2314,3 +2314,7 @@ textarea.input-field {
 .list-empty-art .list-empty-icon { color: var(--zf-muted); }
 .console-main .zf-btn-secondary, .console-main a.zf-btn-secondary { background: var(--zf-well); color: var(--zf-ink) !important; }
 .console-main .zf-btn-secondary:hover:not(:disabled), .console-main a.zf-btn-secondary:hover { background: var(--zf-active-tint); }
+
+/* Table headers inside the black terminal panel (Disk Images and similar) keep the light-grey text:
+   the default header grey is 3.5:1 on black in light mode. */
+.zf-terminal .zf-ls th { color: #aeaeb2; }
