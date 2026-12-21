@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Simpler app icon and favicon: one **z** (three strokes, the diagonal in orange) on the dark tile instead of "zo". Regenerated the brand SVGs, the desktop and apple-touch PNGs, the `.icns`, the website favicon and the hero social card.
 - Cleaner, simpler wordmark: even letter spacing, a lighter stroke, and orange on the v only (the dot of the i is now ink). Updated in the console, the website, the brand SVGs (`brand/generate.py`) and the social cards.
 - Colour palettes no longer recolour buttons: primary buttons are Apple blue in every palette; a palette changes accents, links and focus rings only.
 - Console colour cleanup: the Create VM step pill, empty-state illustrations and secondary row buttons (Pods Logs/Terminal and similar) are neutral now, and Pause and Restart on a VM are secondary buttons. Every button and fill is Apple blue now (sign-in, active wizard step, the account avatar); orange stays in the logo only. Red stays on Stop and delete.
