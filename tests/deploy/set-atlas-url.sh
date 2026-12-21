@@ -12,9 +12,9 @@ check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo
 mkdir -p "$work/bin"
 cat > "$work/bin/kubectl" <<'K'
 #!/usr/bin/env bash
-# Fake: prints $FAKE_LIVE_URL as the Deployment's ATLAS_URL; fails when FAKE_NO_DEPLOY is set.
+# Fake: prints $FAKE_LIVE_URL (or $FAKE_LIVE_TENANT when asked for ATLAS_TENANT_ID); fails when FAKE_NO_DEPLOY is set.
 [ -n "${FAKE_NO_DEPLOY:-}" ] && exit 1
-printf '%s' "${FAKE_LIVE_URL-}"
+case "$*" in *ATLAS_TENANT_ID*) printf '%s' "${FAKE_LIVE_TENANT-}" ;; *) printf '%s' "${FAKE_LIVE_URL-}" ;; esac
 K
 chmod +x "$work/bin/kubectl"
 export PATH="$work/bin:$PATH"
@@ -52,6 +52,34 @@ case "$out" in *refusing*) pass=$((pass+1)) ;; *) fail=$((fail+1)); echo "FAIL: 
 
 mk; FAKE_LIVE_URL=http://atlas.a.svc:5110 run >/dev/null; FAKE_LIVE_URL=http://atlas.a.svc:5110 run >/dev/null
 check "running twice is the same as once" "$(grep -c 'atlas.a.svc' "$work/m.yaml")" 1
+
+tn() { grep -A1 -- '- name: ATLAS_TENANT_ID' "$work/m.yaml" | tail -1 | sed 's/^ *value: //'; }
+U=http://atlas.a.svc:5110
+
+mk; FAKE_LIVE_URL=$U FAKE_LIVE_TENANT=global run >/dev/null
+check "keeps the live tenant id" "$(tn)" '"global"'
+check "the tenant entry sits right after ATLAS_URL" "$(grep -A3 -- '- name: ATLAS_URL' "$work/m.yaml" | sed -n 3p | sed 's/^ *//')" '- name: ATLAS_TENANT_ID'
+check "the token entry is still there" "$(grep -c -- '- name: ATLAS_TOKEN' "$work/m.yaml")" 1
+
+mk; FAKE_LIVE_URL=$U FAKE_LIVE_TENANT=global ATLAS_TENANT_ID=acme run >/dev/null
+check "explicit tenant wins over the live one" "$(tn)" '"acme"'
+
+mk; FAKE_LIVE_URL=$U run >/dev/null
+check "no tenant anywhere adds no entry" "$(grep -c ATLAS_TENANT_ID "$work/m.yaml")" 0
+
+mk; FAKE_LIVE_URL=$U FAKE_LIVE_TENANT=global ATLAS_TENANT_ID="" run >/dev/null
+check "explicit empty tenant removes it" "$(grep -c ATLAS_TENANT_ID "$work/m.yaml")" 0
+check "removing it leaves ATLAS_URL intact" "$(val)" '"http://atlas.a.svc:5110"'
+
+mk; FAKE_LIVE_URL=$U FAKE_LIVE_TENANT=global run >/dev/null; FAKE_LIVE_URL=$U FAKE_LIVE_TENANT=global run >/dev/null
+check "running twice keeps one tenant entry" "$(grep -c -- '- name: ATLAS_TENANT_ID' "$work/m.yaml")" 1
+
+mk; FAKE_LIVE_URL=$U FAKE_LIVE_TENANT='<no value>' run >/dev/null
+check "a valueFrom tenant entry is not copied" "$(grep -c ATLAS_TENANT_ID "$work/m.yaml")" 0
+
+mk; out="$(FAKE_LIVE_URL=$U ATLAS_TENANT_ID='x"; rm -rf /' run || true)"
+check "a hostile tenant is refused and nothing is written" "$(grep -c ATLAS_TENANT_ID "$work/m.yaml")" 0
+case "$out" in *refusing*) pass=$((pass+1)) ;; *) fail=$((fail+1)); echo "FAIL: no refusal for tenant: $out" ;; esac
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

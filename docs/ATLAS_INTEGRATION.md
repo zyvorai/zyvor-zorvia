@@ -53,7 +53,7 @@ The deployment manifests and Helm chart already carry the wiring; you only suppl
 2. Store it: `kubectl -n zorvia-system create secret generic zorvia-atlas --from-literal=token=<jwt>`.
 3. Enable it: raw manifests read `ATLAS_URL` (empty = off) and the optional `zorvia-atlas` Secret;
    with Helm set `atlas.url` and `atlas.tokenSecret`. Tokens expire, so re-mint before `ttl_secs` runs out.
-   `deploy/remote-deploy.sh` keeps the address across redeploys: it reads `ATLAS_URL` from the running Deployment and writes it into the manifests before applying them (k3s reapplies its own copy, which would otherwise switch Atlas off). Run it with `ATLAS_URL=<url>` to change the address, or `ATLAS_URL=` to turn Atlas off.
+   `deploy/remote-deploy.sh` keeps the address across redeploys: it reads `ATLAS_URL` from the running Deployment and writes it into the manifests before applying them (k3s reapplies its own copy, which would otherwise switch Atlas off). Run it with `ATLAS_URL=<url>` to change the address, or `ATLAS_URL=` to turn Atlas off. `ATLAS_TENANT_ID` is kept the same way: Zorvia needs a tenant to create a volume, so run with `ATLAS_TENANT_ID=<tenant>` once (e.g. `global`) and later redeploys keep it; `ATLAS_TENANT_ID=` removes it.
 
 Atlas buckets can also be the target for off-cluster VM backups: set `ZORVIA_BACKUP_ATLAS_BUCKET`
 (see `docs/OFFCLUSTER_BACKUP.md`).
