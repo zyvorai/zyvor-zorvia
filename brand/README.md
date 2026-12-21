@@ -6,7 +6,7 @@ The name is the logo. The wordmark is a hand-drawn monoline "zorvia" in round st
 | --- | --- | --- |
 | `wordmark.svg`, `wordmark-dark.svg` | Primary logo, for light and dark pages | Headers, README, docs, decks |
 | `wordmark-mono.svg` | One colour (`currentColor`) | Print, stamps, single-colour placements |
-| `icon.svg` | "zo" on a near-black tile | App icon, avatars, store listings |
+| `icon.svg` | One **z** (diagonal in orange) on a near-black tile | App icon, avatars, store listings |
 | `favicon.svg` | Same, with heavier strokes | Browser tab (readable at 16 px) |
 | `icon-maskable.svg` | Same, full bleed with a safe zone | Android/PWA maskable icon, apple-touch icon |
 | `icon-z.svg`, `icon-z-dark.svg`, `icon-z-mono.svg` | The **z** with no tile, diagonal in orange | In-app chrome, the console top bar |

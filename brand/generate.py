@@ -35,11 +35,13 @@ def tile(inner, title, radius=116, bg=TILE):
 </svg>"""
 
 
-def zo(stroke=38, scale=1.0):
-    # "zo": the first two letters of the wordmark. Centred on 256,256.
+def zo(stroke=56, scale=1.0, half=120):
+    # The tile mark: one z, three strokes, the diagonal in the accent. Centred on 256,256.
     t = f'transform="translate(256 256) scale({scale}) translate(-256 -256)"' if scale != 1 else ""
+    x0, x1, y0, y1 = 256 - half, 256 + half, 256 - 100, 256 + 100
     return (f'<g {t} fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="{stroke}">'
-            f'<path d="M96 196H212L96 316H212" stroke="{SNOW}"/><circle cx="338" cy="256" r="76" stroke="{ORANGE}"/></g>')
+            f'<path d="M{x0} {y0}H{x1}" stroke="{SNOW}"/><path d="M{x1} {y0}L{x0} {y1}" stroke="{ORANGE}"/>'
+            f'<path d="M{x0} {y1}H{x1}" stroke="{SNOW}"/></g>')
 
 
 def z_strokes(ink, acc):
@@ -52,9 +54,9 @@ write("wordmark.svg", wordmark(INK, ORANGE))
 write("wordmark-dark.svg", wordmark(SNOW, ORANGE))
 write("wordmark-mono.svg", wordmark("currentColor", "currentColor"))
 
-# App icon (zo on a dark tile), the favicon (heavier strokes for 16 px) and a maskable variant (full bleed, safe zone).
+# App icon (one z on a dark tile), the favicon (heavier strokes for 16 px) and a maskable variant (full bleed, safe zone).
 write("icon.svg", tile(zo(), "Zorvia"))
-write("favicon.svg", tile(zo(stroke=52), "Zorvia", radius=112))
+write("favicon.svg", tile(zo(stroke=76, half=124), "Zorvia", radius=112))
 write("icon-maskable.svg", f"""<svg {NS} viewBox="0 0 512 512" role="img" aria-label="Zorvia"><title>Zorvia</title><rect width="512" height="512" fill="{TILE}"/>{zo(scale=0.78)}</svg>""")
 
 # In-app z (no tile): follows the page ink; diagonal in the accent.

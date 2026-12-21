@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Zorvia">
   <title>Zorvia</title>
   <rect width="512" height="512" rx="112" fill="#0f0f12"/>
-  <g  fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="52"><path d="M96 196H212L96 316H212" stroke="#f5f5f7"/><circle cx="338" cy="256" r="76" stroke="#f97316"/></g>
+  <g  fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="76"><path d="M132 156H380" stroke="#f5f5f7"/><path d="M380 156L132 356" stroke="#f97316"/><path d="M132 356H380" stroke="#f5f5f7"/></g>
 </svg>
