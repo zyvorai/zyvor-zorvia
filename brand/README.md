@@ -1,6 +1,6 @@
 # Zorvia brand
 
-The name is the logo. The wordmark is a hand-drawn monoline "zorvia" in round strokes, with the **v** and the dot of the **i** in orange. The small marks are cut from the same letters, so every size reads as the same brand.
+The name is the logo. The wordmark is a hand-drawn monoline "zorvia" in round strokes, with only the **v** in orange. The small marks are cut from the same letters, so every size reads as the same brand.
 
 | File | What it is | Use |
 | --- | --- | --- |

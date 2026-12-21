@@ -39,28 +39,28 @@ export default function ProductMark({
 export function Wordmark({ className = '', title = 'Zorvia' }: { className?: string; title?: string }) {
   return (
     <svg
-      viewBox="-3 -9 358 98"
+      viewBox="-3 -9 392 98"
       className={className}
       style={{ height: '1.05em', width: 'auto', color: 'var(--zf-ink, #1d1d1f)' }}
       role="img"
       aria-label={title}
       focusable="false"
       fill="none"
-      strokeWidth="14"
+      strokeWidth="12"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
       <title>{title}</title>
       <g stroke="currentColor">
         <path d="M8 24H58L8 76H58" />
-        <circle cx="100" cy="50" r="28" />
-        <path d="M146 24V76M146 48Q146 24 176 26" />
-        <path d="M262 24V76" />
-        <circle cx="318" cy="50" r="28" />
-        <path d="M346 24V76" />
+        <circle cx="112" cy="50" r="28" />
+        <path d="M166 24V76M166 48Q166 24 194 26" />
+        <path d="M298 24V76" />
+        <circle cx="352" cy="50" r="28" />
+        <path d="M380 24V76" />
+        <circle cx="298" cy="2" r="6" fill="currentColor" stroke="none" />
       </g>
-      <path stroke={ORANGE} d="M198 24L224 76L250 24" />
-      <circle cx="262" cy="2" r="7" fill={ORANGE} stroke="none" />
+      <path stroke={ORANGE} d="M220 24L246 76L272 24" />
     </svg>
   )
 }
