@@ -207,7 +207,7 @@ export default function DiskImages() {
                           if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleSelect(img.path) }
                         }}
                       >
-                        <td style={{ color: on ? '#31e722' : '#4a4a4c' }}>{on ? '●' : '○'}</td>
+                        <td style={{ color: on ? '#31e722' : '#8e8e93' }}>{on ? '●' : '○'}</td>
                         <td className="font-semibold text-[var(--zf-term-fg)]">{img.name}</td>
                         <td style={{ color: formatColor(img.format) }}>{img.format}</td>
                         <td className="text-right" style={{ color: img.size_bytes ? '#f935f8' : DIM }}>
