@@ -97,7 +97,7 @@ async function fetchInstance(): Promise<FabricInstanceInfo> {
   }
 }
 
-function PasswordHelp({ instance, open }: { instance: FabricInstanceInfo | null; open: boolean }) {
+export function PasswordHelp({ instance, open }: { instance: FabricInstanceInfo | null; open: boolean }) {
   const [copied, setCopied] = useState(false)
   const ns = instance?.kubernetes_namespace || 'zorvia-system'
   const command = `kubectl -n ${ns} get secret zorvia-auth -o jsonpath='{.data.admin-password}' | base64 -d; echo`
@@ -143,6 +143,10 @@ function PasswordHelp({ instance, open }: { instance: FabricInstanceInfo | null;
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
+          <p style={{ margin: '8px 0 0' }}>
+            On a k3s host, <span className="font-mono">kubectl</span> may fail with &ldquo;connection to localhost:8080
+            refused&rdquo;. Run it as <span className="font-mono">sudo k3s kubectl</span> instead.
+          </p>
         </>
       )}
     </details>
