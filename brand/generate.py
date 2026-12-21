@@ -2,7 +2,7 @@
 """Regenerates the SVGs in brand/ (stdlib only):  python3 brand/generate.py
 
 The wordmark is hand-drawn monoline strokes, so no font is needed and it renders the same everywhere.
-Orange is the one brand accent. Ink and the dark tile are the only other colours.
+Orange is the one brand accent (only the v in the wordmark). Ink and the dark tile are the only other colours.
 """
 import pathlib
 
@@ -19,11 +19,11 @@ def write(name, body):
 
 
 def wordmark(ink, acc, title="Zorvia"):
-    return f"""<svg {NS} viewBox="-3 -9 358 98" role="img" aria-label="{title}" fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    return f"""<svg {NS} viewBox="-3 -9 392 98" role="img" aria-label="{title}" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
   <title>{title}</title>
-  <g stroke="{ink}"><path d="M8 24H58L8 76H58"/><circle cx="100" cy="50" r="28"/><path d="M146 24V76M146 48Q146 24 176 26"/><path d="M262 24V76"/><circle cx="318" cy="50" r="28"/><path d="M346 24V76"/></g>
-  <path stroke="{acc}" d="M198 24L224 76L250 24"/>
-  <circle cx="262" cy="2" r="7" fill="{acc}" stroke="none"/>
+  <g stroke="{ink}"><path d="M8 24H58L8 76H58"/><circle cx="112" cy="50" r="28"/><path d="M166 24V76M166 48Q166 24 194 26"/><path d="M298 24V76"/><circle cx="352" cy="50" r="28"/><path d="M380 24V76"/></g>
+  <path stroke="{acc}" d="M220 24L246 76L272 24"/>
+  <circle cx="298" cy="2" r="6" fill="{ink}" stroke="none"/>
 </svg>"""
 
 
