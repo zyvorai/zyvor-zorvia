@@ -173,6 +173,14 @@ export const createAtlasVolume = (body: CreateAtlasVolumeRequest) =>
   apiPost<AtlasJobEnvelope>('/api/v1/atlas/volumes', body)
 export const expandAtlasVolume = (id: string, newSizeBytes: number) =>
   apiPost<AtlasJobEnvelope>(`/api/v1/atlas/volumes/${encodeURIComponent(id)}/expand`, { new_size_bytes: newSizeBytes })
+/** Recreates the PVC behind a volume when it is gone; changes nothing when it exists. */
+export interface RepairAtlasPvcResult {
+  result: 'created' | 'exists'
+  namespace: string
+  pvc: string
+}
+export const repairAtlasVolumePvc = (id: string) =>
+  apiPost<RepairAtlasPvcResult>(`/api/v1/atlas/volumes/${encodeURIComponent(id)}/repair-pvc`, {})
 /** `confirm` must be true for production/protected-class volumes -- Atlas rejects the delete
     with a 400 naming that requirement if it's needed and omitted. Unlike the other writes this
     uses apiFetch directly (not the shared apiDelete, which discards the response body) because
