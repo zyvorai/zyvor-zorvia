@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Disk Images: the empty "not selected" marker is brighter (6:1 instead of 2.4:1 on the black panel).
 - Disk Images: the table header in the black terminal panel is readable in light mode (9.5:1 instead of 3.5:1).
 - Simpler app icon and favicon: one **z** (three strokes, the diagonal in orange) on the dark tile instead of "zo". Regenerated the brand SVGs, the desktop and apple-touch PNGs, the `.icns`, the website favicon and the hero social card.
 - Cleaner, simpler wordmark: even letter spacing, a lighter stroke, and orange on the v only (the dot of the i is now ink). Updated in the console, the website, the brand SVGs (`brand/generate.py`) and the social cards.
