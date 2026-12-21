@@ -82,6 +82,13 @@ if [ "${ATLAS_URL+set}" = set ]; then
     fi
     ATLAS_ENV="ATLAS_URL='$ATLAS_URL'"
 fi
+# ATLAS_TENANT_ID works the same way: set it to change it, set it empty to remove it, leave it unset to keep the host's.
+if [ "${ATLAS_TENANT_ID+set}" = set ]; then
+    if [ -n "$ATLAS_TENANT_ID" ] && ! printf '%s' "$ATLAS_TENANT_ID" | grep -Eq '^[A-Za-z0-9._-]+$'; then
+        error "ATLAS_TENANT_ID may only hold letters, digits, . _ - (got: $ATLAS_TENANT_ID)"
+    fi
+    ATLAS_ENV="$ATLAS_ENV ATLAS_TENANT_ID='$ATLAS_TENANT_ID'"
+fi
 
 # Determine remote home directory based on login user
 if [ "$USER" = "root" ]; then

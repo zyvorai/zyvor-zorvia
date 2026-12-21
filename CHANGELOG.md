@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `deploy/set-atlas-url.sh` and `remote-deploy.sh` now keep `ATLAS_TENANT_ID` across redeploys the way they keep `ATLAS_URL` (set it, clear it, or leave it unset and the running value is kept), so a redeploy no longer brings back "Atlas tenant is required".
 - Atlas: "Create volume" on the Storage page works without a tenant id again. The API required `tenant_id` in the body, but the console (correctly) leaves it out so the server can fill it from `ATLAS_TENANT_ID`; the request was rejected with 422 before that happened. Without `ATLAS_TENANT_ID` the error now says so.
 - Disk Images: the empty "not selected" marker is brighter (6:1 instead of 2.4:1 on the black panel).
 - Disk Images: the table header in the black terminal panel is readable in light mode (9.5:1 instead of 3.5:1).
