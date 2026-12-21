@@ -372,6 +372,9 @@ fn default_true() -> bool {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateVolumeRequest {
+    /// Optional on the wire: when empty or absent, `AtlasClient::create_volume` fills it from
+    /// `ATLAS_TENANT_ID`. Without the default, the console (which omits it) got a 422.
+    #[serde(default)]
     pub tenant_id: String,
     pub name: String,
     pub size_bytes: i64,
@@ -407,5 +410,26 @@ pub struct JobRecord {
 impl JobRecord {
     pub fn is_terminal(&self) -> bool {
         self.state == "succeeded" || self.state == "failed"
+    }
+}
+
+#[cfg(test)]
+mod create_volume_request_tests {
+    use super::*;
+
+    #[test]
+    fn tenant_id_is_optional_on_the_wire() {
+        // The console posts no tenant_id; the client fills it from ATLAS_TENANT_ID.
+        let req: CreateVolumeRequest =
+            serde_json::from_str(r#"{"name":"v1","size_bytes":1073741824}"#).unwrap();
+        assert_eq!(req.tenant_id, "");
+        assert_eq!(req.name, "v1");
+    }
+
+    #[test]
+    fn explicit_tenant_id_is_kept() {
+        let req: CreateVolumeRequest =
+            serde_json::from_str(r#"{"tenant_id":"acme","name":"v1","size_bytes":1}"#).unwrap();
+        assert_eq!(req.tenant_id, "acme");
     }
 }
