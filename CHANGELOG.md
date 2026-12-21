@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
 
 ### Fixed
+- Sign-in: the password hint now says to use `sudo k3s kubectl` on a k3s host, where plain `kubectl` fails with a localhost:8080 error.
 - Dashboard: the heading on the dark virtual machines tile was invisible in light mode (dark text on the dark tile).
 - **Storage page health message**: a Ceph check that is muted (Ceph reports HEALTH_OK) is no longer shown as a warning on the Rook-Ceph card, and when the cluster is not OK the most severe check is shown instead of whichever Kubernetes listed first.
 
