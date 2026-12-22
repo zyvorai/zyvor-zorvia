@@ -49,7 +49,7 @@ const sidebars: SidebarsConfig = {
       collapsed: true,
       items: ['CLI_REMOTE', 'IMAGE_UPLOAD', 'RESOURCE_POOLS', 'FLEET', 'DR_REPLICATION', 'VOLUME_ENCRYPTION', 'CERTIFICATE_LIFECYCLE'],
     },
-    'guides/troubleshooting',
+    'guides/troubleshooting', 'guides/faq',
     'release-notes',
   ],
 };

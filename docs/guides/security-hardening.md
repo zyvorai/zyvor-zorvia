@@ -15,7 +15,7 @@ Zorvia is powerful by design: it can create VMs, open shells in pods and change 
 |---|---|---|
 | Install with `labMode: false` and your own credentials | The chart default is `labMode: true`, which allows known passwords and a shared API key. | [Credentials](#credentials-and-lab-mode) |
 | Keep the console off the public internet | Sign-in, the health probes and `/api/metrics` are reachable by anyone who reaches the port. | [Network exposure](#network-exposure) |
-| Serve your own certificate | The built-in certificate is self-signed and made at every pod start. | [TLS](#tls) |
+| Serve your own certificate | The built-in certificate is self-signed, and the Helm chart makes a new one at every pod start. | [TLS](#tls) |
 | Turn on single sign-on or two-factor, and set a key provider | Two-factor secrets are stored in the clear without one. | [Identity](#identity-and-secrets-at-rest) |
 | Give each tool its own API token with an expiry | Tokens without `expires_at` never expire. | [Administering Zorvia](administer.md#api-tokens) |
 | Leave MCP, the assistant and experimental features off unless you need them | Each widens what a signed-in caller can do. | [Features that are off](#features-that-are-off-by-default) |
@@ -44,7 +44,7 @@ The chart's default Service is a `NodePort` (30152) for lab use. For production:
 
 ## TLS
 
-By default an init container makes a self-signed certificate **every time the pod starts**, so browsers show a warning and a saved exception stops working after a restart. Two fixes:
+By default the Helm chart's init container makes a self-signed certificate **every time the pod starts**, so browsers show a warning and a saved exception stops working after a restart. (The raw manifests used by the deploy script keep their certificate on the data volume instead, but it is still self-signed.) Two fixes:
 
 - Terminate TLS in front of Zorvia (Ingress, Gateway or Route) and set `tls.inPod: false`, as `values-production.yaml` does.
 - Or serve your own certificate: create a `kubernetes.io/tls` Secret and set `tls.existingSecret`. The chart values show the `openssl` and `kubectl` commands. Rotation is in [TLS rotation](../TLS_ROTATION.md).
