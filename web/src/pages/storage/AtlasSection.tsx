@@ -130,14 +130,22 @@ export default function AtlasSection() {
 
   /** Backend lifecycle (create/delete/discover/cordon/uncordon) is
       synchronous on Atlas's side -- no job to poll, just refresh. */
-  const runAtlasSync = async (busyKey: string, actionLabel: string, resourceName: string, op: () => Promise<unknown>) => {
+  /** `actionLabel` is the past-tense success text ("Deleted 'x'"). `failureVerb` is the matching
+      infinitive for the error toast ("Failed to delete"); without it the label is lower-cased. */
+  const runAtlasSync = async (
+    busyKey: string,
+    actionLabel: string,
+    resourceName: string,
+    op: () => Promise<unknown>,
+    failureVerb?: string,
+  ) => {
     setBusy(busyKey)
     try {
       await op()
       toast.success(`${actionLabel} '${resourceName}'`)
       await load()
     } catch (e) {
-      toastFailure(toast, `Failed to ${actionLabel.toLowerCase()}`, e)
+      toastFailure(toast, `Failed to ${failureVerb ?? actionLabel.toLowerCase()}`, e)
     } finally {
       setBusy(null)
     }
@@ -207,13 +215,14 @@ export default function AtlasSection() {
                       key={b.id}
                       backend={b}
                       busy={busy}
-                      onDiscover={() => void runAtlasSync(`discover-${b.id}`, 'Discovery started for', b.name, () => discoverAtlasBackend(b.id))}
+                      onDiscover={() => void runAtlasSync(`discover-${b.id}`, 'Discovery started for', b.name, () => discoverAtlasBackend(b.id), 'start discovery')}
                       onToggleCordon={() =>
                         void runAtlasSync(
                           `cordon-${b.id}`,
                           b.cordoned ? 'Uncordoned' : 'Cordoned',
                           b.name,
                           () => (b.cordoned ? uncordonAtlasBackend(b.id) : cordonAtlasBackend(b.id)),
+                          b.cordoned ? 'uncordon' : 'cordon',
                         )
                       }
                       onDelete={async () => {
@@ -225,7 +234,7 @@ export default function AtlasSection() {
                         ) {
                           return
                         }
-                        void runAtlasSync(`delete-backend-${b.id}`, 'Deleted', b.name, () => deleteAtlasBackend(b.id, false))
+                        void runAtlasSync(`delete-backend-${b.id}`, 'Deleted', b.name, () => deleteAtlasBackend(b.id, false), 'delete backend')
                       }}
                     />
                   ))}
@@ -235,7 +244,7 @@ export default function AtlasSection() {
 
             <CreateAtlasBackendForm
               disabled={busy !== null}
-              onCreate={(name) => void runAtlasSync('create-backend', 'Created', name, () => createAtlasBackend({ name }))}
+              onCreate={(name) => void runAtlasSync('create-backend', 'Created', name, () => createAtlasBackend({ name }), 'create backend')}
             />
 
             {volumes.length > 0 && (
