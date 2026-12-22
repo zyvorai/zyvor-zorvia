@@ -10,7 +10,7 @@ sidebar_position: 2
 Zorvia generates its own certificate on first start, so the browser shows a full-page warning such as **Your connection is not private** (`ERR_CERT_AUTHORITY_INVALID` in Chrome). This is expected on a fresh install.
 
 1. Choose **Advanced**, then **Proceed to `<address>` (unsafe)**.
-2. The certificate is kept on the data volume, so the warning does not return after a pod restart while you keep using the same address. If you change the address the console is served on, a new certificate is issued and the browser asks again.
+2. With the deploy script and the raw manifests, the certificate is kept on the data volume, so the warning does not return after a pod restart while you keep using the same address. **With the Helm chart it is made again at every pod start**, so the warning returns after each restart unless you set `tls.existingSecret`. If you change the address the console is served on, a new certificate is issued and the browser asks again.
 
 To remove the warning permanently, supply your own certificate with the chart value `tls.existingSecret` (see [TLS rotation](../TLS_ROTATION.md)).
 
