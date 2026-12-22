@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Atlas: failed backend actions read "Failed to cordon" / "delete backend" / "create backend" / "start discovery" instead of "Failed to cordoned" and similar.
 - CI: the macOS build is its own job that runs on pushes to main only, not on pull requests, and does not fail the workflow. GitHub's macOS runners were often unavailable (cancelled after 15 minutes without a runner), which put a red mark on unrelated PRs.
 - Atlas: a failed job in Recent jobs shows a one-line summary of its error with a **Show details** toggle, instead of the whole raw Kubernetes diff.
 - Atlas: a **Repair** button on volumes that are not available recreates the volume's PVC when it has gone missing (`POST /api/v1/atlas/volumes/{id}/repair-pvc`). It rebuilds the claim from the Atlas record (name, namespace, size, storage class), changes nothing when the PVC exists, and is audited.
