@@ -718,6 +718,10 @@ mod tests {
             Some(ApiPermission::StorageAdmin)
         );
         assert_eq!(required_permission("GET", "/v1/atlas/volumes"), None);
+        assert_eq!(
+            required_permission("GET", "/v1/atlas/volumes/pvc-status"),
+            None
+        );
         assert_eq!(required_permission("GET", "/v1/atlas/status"), None);
         assert_eq!(required_permission("GET", "/v1/atlas/backends"), None);
     }

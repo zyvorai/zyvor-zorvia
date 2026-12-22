@@ -9,6 +9,7 @@ import {
   listAtlasClusters,
   listAtlasPools,
   listAtlasVolumes,
+  listAtlasVolumePvcStatus,
   listAtlasJobs,
   createAtlasVolume,
   expandAtlasVolume,
@@ -59,6 +60,7 @@ export default function AtlasSection() {
   const [clusters, setClusters] = useState<AtlasCluster[]>([])
   const [pools, setPools] = useState<AtlasPool[]>([])
   const [volumes, setVolumes] = useState<AtlasVolume[]>([])
+  const [pvcPhases, setPvcPhases] = useState<Record<string, string>>({})
   const [jobs, setJobs] = useState<AtlasJob[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
@@ -72,20 +74,23 @@ export default function AtlasSection() {
         setClusters([])
         setPools([])
         setVolumes([])
+        setPvcPhases({})
         setJobs([])
         return
       }
-      const [b, c, p, v, j] = await Promise.all([
+      const [b, c, p, v, j, ph] = await Promise.all([
         listAtlasBackends().catch(() => []),
         listAtlasClusters().catch(() => []),
         listAtlasPools().catch(() => []),
         listAtlasVolumes().catch(() => []),
         listAtlasJobs().catch(() => []),
+        listAtlasVolumePvcStatus().catch(() => []),
       ])
       setBackends(b)
       setClusters(c)
       setPools(p)
       setVolumes(v)
+      setPvcPhases(Object.fromEntries(ph.map((x) => [x.volume_id, x.phase])))
       setJobs(j)
     } catch {
       // Status fetch itself failing (network/auth) leaves status null; the
@@ -255,6 +260,7 @@ export default function AtlasSection() {
                     <AtlasVolumeRow
                       key={v.id}
                       volume={v}
+                      pvcPhase={pvcPhases[v.id]}
                       busy={busy}
                       onExpand={(newSizeBytes) =>
                         void runAtlasWrite(`expand-${v.id}`, 'Expand', v.name, () => expandAtlasVolume(v.id, newSizeBytes))
@@ -420,12 +426,15 @@ function CreateAtlasBackendForm({ disabled, onCreate }: { disabled: boolean; onC
 
 function AtlasVolumeRow({
   volume,
+  pvcPhase,
   busy,
   onExpand,
   onRepair,
   onDelete,
 }: {
   volume: AtlasVolume
+  /** What the cluster says about this volume's PVC, when Atlas does not call it available. */
+  pvcPhase?: string
   busy: string | null
   onExpand: (newSizeBytes: number) => void
   onRepair: () => void
@@ -450,6 +459,14 @@ function AtlasVolumeRow({
         >
           {volume.state}
         </span>
+        {volume.state !== 'available' && pvcPhase === 'Bound' && (
+          <span
+            title="Atlas still lists this volume as not available, but the cluster reports its PVC as Bound."
+            className={`px-2 py-0.5 rounded-full text-xs font-medium border ${ATLAS_HEALTH_STYLES.ok}`}
+          >
+            PVC bound
+          </span>
+        )}
         <input
           type="number"
           min={currentGiB + 1}

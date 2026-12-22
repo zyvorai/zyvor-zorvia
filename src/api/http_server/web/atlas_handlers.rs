@@ -412,6 +412,71 @@ fn find_volume<'a>(list: &'a serde_json::Value, id: &str) -> Option<&'a serde_js
         .find(|v| v.get("id").and_then(|i| i.as_str()) == Some(id))
 }
 
+/// What the cluster says about the PVC behind an Atlas volume: `Bound`, `Pending`, `Lost`,
+/// `missing` (no such claim) or `Unknown` (no phase reported, or the lookup failed).
+pub(crate) fn pvc_phase(
+    pvc: Option<&k8s_openapi::api::core::v1::PersistentVolumeClaim>,
+) -> &'static str {
+    let Some(pvc) = pvc else { return "missing" };
+    match pvc.status.as_ref().and_then(|s| s.phase.as_deref()) {
+        Some("Bound") => "Bound",
+        Some("Pending") => "Pending",
+        Some("Lost") => "Lost",
+        _ => "Unknown",
+    }
+}
+
+/// The claims behind Atlas volumes that Atlas does not yet call available, with the phase the
+/// cluster reports for each. Atlas sets `pending` when it creates a volume and does not re-check
+/// the claim, so this lets the console show that the claim is in fact bound.
+pub(super) async fn atlas_volume_pvc_status(State(state): State<SharedState>) -> Response {
+    use k8s_openapi::api::core::v1::PersistentVolumeClaim;
+    use kube::api::Api;
+
+    let s = state.read().await;
+    let Some(c) = s.atlas.clone() else {
+        return disabled_response();
+    };
+    let kube_client = s.kube_client.clone();
+    drop(s);
+
+    let list = match c.list_volumes().await {
+        Ok(v) => v,
+        Err(e) => return error_response(e),
+    };
+    let items = list
+        .as_array()
+        .or_else(|| list.get("items").and_then(|v| v.as_array()))
+        .cloned()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for vol in items {
+        let text = |k: &str| {
+            vol.get(k)
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+        };
+        if text("state") == Some("available") {
+            continue;
+        }
+        let (Some(id), Some(ns), Some(name)) =
+            (text("id"), text("kubernetes_namespace"), text("pvc_name"))
+        else {
+            continue;
+        };
+        let api: Api<PersistentVolumeClaim> = Api::namespaced(kube_client.client(), ns);
+        let phase = match api.get_opt(name).await {
+            Ok(found) => pvc_phase(found.as_ref()),
+            Err(_) => "Unknown",
+        };
+        out.push(serde_json::json!({
+            "volume_id": id, "namespace": ns, "pvc_name": name, "phase": phase
+        }));
+    }
+    Json(out).into_response()
+}
+
 /// Recreates the PVC behind an Atlas volume when it has gone missing. Safe to repeat: when the
 /// claim exists nothing is changed.
 pub(super) async fn atlas_repair_volume_pvc(
@@ -2886,6 +2951,27 @@ mod repair_pvc_tests {
             "kubernetes_namespace": "default", "pvc_name": "data",
             "storage_class_name": "zyvor-rbd-prod"
         })
+    }
+
+    #[test]
+    fn pvc_phase_reports_the_cluster_state() {
+        use k8s_openapi::api::core::v1::{PersistentVolumeClaim, PersistentVolumeClaimStatus};
+        let with = |p: Option<&str>| PersistentVolumeClaim {
+            status: Some(PersistentVolumeClaimStatus {
+                phase: p.map(str::to_string),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert_eq!(pvc_phase(None), "missing");
+        assert_eq!(pvc_phase(Some(&with(Some("Bound")))), "Bound");
+        assert_eq!(pvc_phase(Some(&with(Some("Pending")))), "Pending");
+        assert_eq!(pvc_phase(Some(&with(Some("Lost")))), "Lost");
+        assert_eq!(pvc_phase(Some(&with(None))), "Unknown");
+        assert_eq!(
+            pvc_phase(Some(&PersistentVolumeClaim::default())),
+            "Unknown"
+        );
     }
 
     #[test]

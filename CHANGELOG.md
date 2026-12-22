@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Atlas: a volume Atlas still lists as pending now shows a "PVC bound" badge when the cluster reports its PVC as Bound (new read-only route `GET /api/v1/atlas/volumes/pvc-status`). Atlas does not re-check the claim after creating the volume.
 - Atlas: failed backend actions read "Failed to cordon" / "delete backend" / "create backend" / "start discovery" instead of "Failed to cordoned" and similar.
 - CI: the macOS build is its own job that runs on pushes to main only, not on pull requests, and does not fail the workflow. GitHub's macOS runners were often unavailable (cancelled after 15 minutes without a runner), which put a red mark on unrelated PRs.
 - Atlas: a failed job in Recent jobs shows a one-line summary of its error with a **Show details** toggle, instead of the whole raw Kubernetes diff.

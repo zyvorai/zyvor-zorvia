@@ -1557,6 +1557,7 @@ pub mod web {
                 "/v1/atlas/volumes",
                 get(atlas_list_volumes).post(atlas_create_volume),
             )
+            .route("/v1/atlas/volumes/pvc-status", get(atlas_volume_pvc_status))
             .route("/v1/atlas/volumes/{id}", delete(atlas_delete_volume))
             .route("/v1/atlas/volumes/{id}/expand", post(atlas_expand_volume))
             .route(
