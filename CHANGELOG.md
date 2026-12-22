@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- CI: the macOS build is its own job that runs on pushes to main only, not on pull requests, and does not fail the workflow. GitHub's macOS runners were often unavailable (cancelled after 15 minutes without a runner), which put a red mark on unrelated PRs.
 - Atlas: a failed job in Recent jobs shows a one-line summary of its error with a **Show details** toggle, instead of the whole raw Kubernetes diff.
 - Atlas: a **Repair** button on volumes that are not available recreates the volume's PVC when it has gone missing (`POST /api/v1/atlas/volumes/{id}/repair-pvc`). It rebuilds the claim from the Atlas record (name, namespace, size, storage class), changes nothing when the PVC exists, and is audited.
 - `deploy/set-atlas-url.sh` and `remote-deploy.sh` now keep `ATLAS_TENANT_ID` across redeploys the way they keep `ATLAS_URL` (set it, clear it, or leave it unset and the running value is kept), so a redeploy no longer brings back "Atlas tenant is required".
