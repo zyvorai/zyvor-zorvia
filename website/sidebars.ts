@@ -21,7 +21,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Administer',
-      items: ['guides/admin-basics', 'UPGRADE', 'TLS_ROTATION', 'KEY_PROVIDER', 'DIAGNOSTIC_PRIVACY', 'OIDC', 'SAML', 'TENANCY', 'HA', 'POSTGRES', 'adopt-existing-kubevirt-cluster'],
+      items: ['guides/admin-basics', 'guides/administer', 'UPGRADE', 'TLS_ROTATION', 'KEY_PROVIDER', 'DIAGNOSTIC_PRIVACY', 'OIDC', 'SAML', 'TENANCY', 'HA', 'POSTGRES', 'adopt-existing-kubevirt-cluster'],
     },
     {
       type: 'category',
