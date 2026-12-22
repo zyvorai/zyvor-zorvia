@@ -179,6 +179,15 @@ export interface RepairAtlasPvcResult {
   namespace: string
   pvc: string
 }
+/** What the cluster reports for the PVC behind a volume Atlas does not yet call available. */
+export interface AtlasVolumePvcStatus {
+  volume_id: string
+  namespace: string
+  pvc_name: string
+  phase: 'Bound' | 'Pending' | 'Lost' | 'missing' | 'Unknown'
+}
+export const listAtlasVolumePvcStatus = () =>
+  apiGet<AtlasVolumePvcStatus[]>('/api/v1/atlas/volumes/pvc-status')
 export const repairAtlasVolumePvc = (id: string) =>
   apiPost<RepairAtlasPvcResult>(`/api/v1/atlas/volumes/${encodeURIComponent(id)}/repair-pvc`, {})
 /** `confirm` must be true for production/protected-class volumes -- Atlas rejects the delete
