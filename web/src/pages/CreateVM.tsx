@@ -23,6 +23,7 @@ import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { useToastContext } from '../contexts/ToastContext'
 import { portForwardWarning } from '../lib/portForwardErrors'
+import { buildCloudConfig } from '../utils/cloudConfig'
 import SshKeyGenerator, { type GeneratedSshKey } from '../components/SshKeyGenerator'
 
 interface DiskRow {
@@ -643,7 +644,27 @@ export default function CreateVM() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-[var(--zf-muted)] mb-1">Custom user-data YAML (optional)</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs text-[var(--zf-muted)]">Custom user-data YAML (optional)</label>
+                      <button
+                        type="button"
+                        className="px-3 py-1.5 rounded-lg border border-[var(--zf-hairline)] text-xs"
+                        onClick={() => setCiUserData(buildCloudConfig({
+                          hostname: ciHostname.trim() || name.trim() || 'zorvia-vm',
+                          username: ciUsername.trim() || 'zorvia',
+                          password: ciPassword,
+                          sshKeys: ciSshKeys.split('\n').map((l) => l.trim()).filter(Boolean),
+                        }))}
+                      >
+                        {ciUserData.trim() ? 'Regenerate' : 'Generate cloud-config'}
+                      </button>
+                    </div>
+                    {ciUserData.trim() ? (
+                      <p className="mb-1 text-xs text-[var(--zf-muted)]">This replaces the fields above. Regenerate after changing them.</p>
+                    ) : null}
+                    {ciUserData.trim() && ciSshKeys.split('\n').some((k) => k.trim() && !ciUserData.includes(k.trim())) ? (
+                      <p role="alert" className="mb-1 text-xs text-[var(--zf-danger)]">This YAML is missing an SSH key from the field above.</p>
+                    ) : null}
                     <textarea
                       value={ciUserData}
                       onChange={(e) => setCiUserData(e.target.value)}
