@@ -565,17 +565,9 @@ pub async fn fabric_create_vm(
     .await;
     match create_result {
         Ok(_vm) => {
-            let start = req.start.unwrap_or(true);
-            if start {
-                let _ = client.start_vm(&namespace, &req.name).await;
-                if std::env::var("ZORVIA_SKIP_GUEST_WAIT").ok().as_deref() != Some("1") {
-                    let _ = client
-                        .wait_until_guest_ready(&namespace, &req.name, guest_wait_secs())
-                        .await;
-                }
-            }
-
-            // Port forwards + convenience expose flags
+            // Port forwards + convenience expose flags.
+            // These come before the start and guest wait: a caller that goes away during that
+            // wait (closed tab, proxy timeout) drops this handler, and anything after it.
             let mut forwards = req.port_forwards.unwrap_or_default();
             if req.expose_ssh.unwrap_or(false) {
                 forwards.push(FabricPortForward {
@@ -634,6 +626,16 @@ pub async fn fabric_create_vm(
                             "message": fail.message,
                         }));
                     }
+                }
+            }
+
+            let start = req.start.unwrap_or(true);
+            if start {
+                let _ = client.start_vm(&namespace, &req.name).await;
+                if std::env::var("ZORVIA_SKIP_GUEST_WAIT").ok().as_deref() != Some("1") {
+                    let _ = client
+                        .wait_until_guest_ready(&namespace, &req.name, guest_wait_secs())
+                        .await;
                 }
             }
 
