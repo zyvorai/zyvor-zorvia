@@ -810,10 +810,11 @@ function PortForwardsSection({ vm, onUpdated }: { vm: VM; onUpdated: () => void 
   }
 
   const handleAdd = async () => {
-    const h = parseInt(hostPort)
+    // Blank asks for any free node port; the server ignores numbers outside that range.
+    const h = hostPort.trim() ? Number(hostPort) : 0
     const g = parseInt(guestPort)
-    if (!hostPort || !Number.isInteger(h) || h < 1 || h > 65535) {
-      setFormError('Host port must be between 1 and 65535')
+    if (h !== 0 && (!Number.isInteger(h) || h < 30000 || h > 32767)) {
+      setFormError('Host port must be between 30000 and 32767, or blank for an automatic one')
       return
     }
     if (!guestPort || !Number.isInteger(g) || g < 1 || g > 65535) {
@@ -823,8 +824,10 @@ function PortForwardsSection({ vm, onUpdated }: { vm: VM; onUpdated: () => void 
     setSubmitting(true)
     setFormError('')
     try {
-      await addPortForward(vm.name, { hostPort: h, guestPort: g, protocol })
-      toast.success(`Port ${h} → ${g}/${protocol} exposed`)
+      const updated = await addPortForward(vm.name, { hostPort: h, guestPort: g, protocol })
+      const added = updated?.port_forwards?.find((f) => f.guest_port === g && f.protocol === protocol)
+      const port = added?.host_port || h
+      toast.success(port ? `Port ${port} → ${g}/${protocol} exposed` : `Guest port ${g}/${protocol} exposed`)
       setShowForm(false)
       setHostPort('')
       setGuestPort('22')
@@ -877,9 +880,10 @@ function PortForwardsSection({ vm, onUpdated }: { vm: VM; onUpdated: () => void 
               type="number"
               value={hostPort}
               onChange={(e) => setHostPort(e.target.value)}
-              placeholder="Host port"
-              min={1}
-              max={65535}
+              placeholder="Auto"
+              aria-label="Host port (blank for automatic)"
+              min={30000}
+              max={32767}
               className="input-field w-28 py-1.5"
             />
             <span className="text-[var(--zf-muted)] text-sm">→</span>
@@ -939,6 +943,13 @@ function PortForwardsSection({ vm, onUpdated }: { vm: VM; onUpdated: () => void 
             className: 'text-right',
             render: (f) => (
               <div className="flex items-center justify-end gap-1">
+                {f.guest_port === 22 && f.protocol === 'tcp' && (
+                  <CopyButton
+                    text={`ssh -p ${f.host_port} <user>@${f.expose_host || window.location.hostname}`}
+                    label="Copy SSH command"
+                    successMessage="SSH command copied — replace <user> with the VM's login"
+                  />
+                )}
                 {f.guest_port === 3389 && (
                   <button
                     onClick={() => downloadRdpFile(f.expose_host || window.location.hostname, f.host_port)}

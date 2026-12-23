@@ -30,7 +30,6 @@ export default function MarketingLayout({
           <nav className="flex items-center gap-8 min-w-0">
             <Link to="/" className="mkt-brand" aria-label="zyvor Zorvia home">
               <ZyvorLockup markClassName="w-6 h-6" />
-              <span>Zorvia</span>
             </Link>
             <div className="mkt-nav-links">
               {LINKS.map((l) => (
