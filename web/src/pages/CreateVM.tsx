@@ -23,6 +23,7 @@ import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { useToastContext } from '../contexts/ToastContext'
 import { portForwardWarning } from '../lib/portForwardErrors'
+import SshKeyGenerator, { type GeneratedSshKey } from '../components/SshKeyGenerator'
 
 interface DiskRow {
   name: string
@@ -151,6 +152,8 @@ export default function CreateVM() {
   const [ciUsername, setCiUsername] = useState('zorvia')
   const [ciPassword, setCiPassword] = useState('')
   const [ciSshKeys, setCiSshKeys] = useState('')
+  // Held in memory only: the private half is never sent or stored.
+  const [generatedKey, setGeneratedKey] = useState<GeneratedSshKey | null>(null)
   const [ciUserData, setCiUserData] = useState('')
   const [guestAgent, setGuestAgent] = useState<'default' | 'zyvor' | 'qemu' | 'none'>('default')
   const [exposeSsh, setExposeSsh] = useState(true)
@@ -302,6 +305,10 @@ export default function CreateVM() {
     { label: '16 GB', value: 16384 },
   ]
 
+  // A generated key still in use whose private half has not been taken yet.
+  const unsavedKey = guestOs === 'linux' && generatedKey !== null && !generatedKey.saved
+    && ciSshKeys.includes(generatedKey.publicKey)
+
   const validateStep = (step: number): string | null => {
     if (step === 0) {
       if (!name.trim()) return 'VM name is required'
@@ -366,6 +373,7 @@ export default function CreateVM() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const msg = validateStep(0) || validateStep(1)
+      || (unsavedKey ? 'Copy or download the generated private key (step 1) before creating the VM' : null)
     if (msg) {
       setValidationError(msg)
       setValidationTick((t) => t + 1)
@@ -619,6 +627,19 @@ export default function CreateVM() {
                       rows={3}
                       className="w-full px-3 py-2 border border-[var(--zf-hairline)] rounded-lg text-sm font-mono"
                       placeholder="ssh-ed25519 AAAA…"
+                    />
+                    <SshKeyGenerator
+                      vmName={name}
+                      username={ciUsername.trim()}
+                      generated={generatedKey}
+                      onChange={(next, previous) => {
+                        setGeneratedKey(next)
+                        // Keep the user's own keys; replace only the one generated before.
+                        setCiSshKeys((keys) => [
+                          ...keys.split('\n').map((l) => l.trim()).filter((l) => l && l !== previous?.publicKey && l !== next.publicKey),
+                          next.publicKey,
+                        ].join('\n'))
+                      }}
                     />
                   </div>
                   <div>
@@ -1554,6 +1575,9 @@ export default function CreateVM() {
                 Back
               </button>
             )}
+            {unsavedKey && wizardStep === WIZARD_STEPS.length - 1 ? (
+              <p className="self-center text-xs text-[var(--zf-muted)]">Copy or download the private key on step 1 first.</p>
+            ) : null}
             {wizardStep < WIZARD_STEPS.length - 1 ? (
               // Distinct keys matter: without them React reuses this DOM node for the submit
               // button below, flips it to type="submit" mid-click, and the browser then submits
@@ -1571,7 +1595,7 @@ export default function CreateVM() {
               <button
                 key="wizard-create"
                 type="submit"
-                disabled={loading || !name || !image}
+                disabled={loading || !name || !image || unsavedKey}
                 className="flex-1 zf-btn zf-btn-primary"
               >
                 {loading ? (
