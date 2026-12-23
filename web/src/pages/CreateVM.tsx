@@ -25,6 +25,8 @@ import { useToastContext } from '../contexts/ToastContext'
 import { portForwardWarning } from '../lib/portForwardErrors'
 import { buildCloudConfig } from '../utils/cloudConfig'
 import SshKeyGenerator, { type GeneratedSshKey } from '../components/SshKeyGenerator'
+import { GenerateSecret, SuggestButton } from '../components/Generate'
+import { randomName, randomPassword } from '../utils/generate'
 
 interface DiskRow {
   name: string
@@ -552,6 +554,7 @@ export default function CreateVM() {
                   required
                   autoFocus
                 />
+                <SuggestButton label="Suggest a name" onClick={() => setName(randomName())} />
               </div>
 
               <div>
@@ -619,6 +622,7 @@ export default function CreateVM() {
                       onChange={(e) => setCiPassword(e.target.value)}
                       className="w-full px-3 py-2 border border-[var(--zf-hairline)] rounded-lg text-sm"
                     />
+                    <GenerateSecret label="Generate a password" value={ciPassword} make={randomPassword} onChange={setCiPassword} />
                   </div>
                   <div>
                     <label className="block text-xs text-[var(--zf-muted)] mb-1">SSH authorized keys (one per line)</label>

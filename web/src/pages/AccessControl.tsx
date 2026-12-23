@@ -13,6 +13,8 @@ import { PageHeader, EmptyState, DataTable } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
+import { GenerateSecret } from '../components/Generate'
+import { randomPassword } from '../utils/generate'
 
 const ROLES: UserRole[] = ['admin', 'user', 'viewer']
 
@@ -160,7 +162,7 @@ export default function AccessControl() {
           <h3 className="text-sm font-semibold text-[var(--zf-ink)]">New User</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div><label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Username</label><input type="text" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="username" className="input-field text-sm" /></div>
-            <div><label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Password</label><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="password" className="input-field text-sm" /></div>
+            <div><label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Password</label><input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="password" className="input-field text-sm" /><GenerateSecret label="Generate" value={newPassword} make={randomPassword} onChange={setNewPassword} /></div>
             <div><label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Role</label>
               <div className="flex gap-2">
                 {ROLES.map(r => (

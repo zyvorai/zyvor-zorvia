@@ -43,6 +43,8 @@ import AiTab from './vm-details/AiTab'
 import { AnsiText } from '../components/AnsiText'
 import { AppleTerminalFrame } from '../components/AppleTerminalFrame'
 import { isSpinnerNoise } from '../utils/ansi'
+import { SuggestButton } from '../components/Generate'
+import { snapshotName } from '../utils/generate'
 
 type Tab = 'overview' | 'metrics' | 'disks' | 'network' | 'snapshots' | 'logs' | 'hotplug' | 'devices' | 'guest' | 'cloudinit' | 'advanced' | 'rescue' | 'ai'
 
@@ -1136,6 +1138,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
                 placeholder="snapshot-name"
                 className="input-field py-1.5"
               />
+              <SuggestButton label="Suggest a name" onClick={() => setNewName(snapshotName(vm.name))} />
             </div>
             <div>
               <label className="block text-xs text-[var(--zf-muted)] mb-1">Type</label>

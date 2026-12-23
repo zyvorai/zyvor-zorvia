@@ -12,6 +12,8 @@ import { PageHeader, EmptyState, DataTable } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
+import { GenerateSecret } from '../components/Generate'
+import { randomSecret } from '../utils/generate'
 
 const EVENTS = [
   'vm.created', 'vm.deleted', 'vm.started', 'vm.stopped', 'vm.restarted', 'vm.failed',
@@ -142,6 +144,7 @@ export default function Webhooks() {
                 <div>
                   <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Secret (optional)</label>
                   <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="sent as X-Zorvia-Webhook-Secret" className="input-field text-sm w-full" />
+                  <GenerateSecret label="Generate a secret" value={secret} make={randomSecret} onChange={setSecret} />
                 </div>
               </div>
               <div>
