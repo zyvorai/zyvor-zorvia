@@ -275,13 +275,81 @@ pub struct DataVolumeSource {
     pub name: String,
 }
 
+/// KubeVirt rejects inline cloud-init user-data longer than this many bytes.
+const KUBEVIRT_USER_DATA_LIMIT: usize = 2048;
+
+/// `user_data` is always plain text here. On the wire it moves to gzip-compressed
+/// `userDataBase64` when it is over KubeVirt's inline limit (see [`CloudInitWire`]).
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(from = "CloudInitWire", into = "CloudInitWire")]
+pub struct CloudInitNoCloudSource {
+    pub user_data: Option<String>,
+    pub network_data: Option<String>,
+}
+
+/// The fields as KubeVirt has them.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct CloudInitNoCloudSource {
+pub struct CloudInitWire {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_data: Option<String>,
+    #[serde(rename = "userDataBase64", skip_serializing_if = "Option::is_none")]
+    pub user_data_base64: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub network_data: Option<String>,
+}
+
+impl From<CloudInitNoCloudSource> for CloudInitWire {
+    fn from(source: CloudInitNoCloudSource) -> Self {
+        let compressed = source
+            .user_data
+            .as_deref()
+            .filter(|text| text.len() > KUBEVIRT_USER_DATA_LIMIT)
+            .and_then(gzip_base64);
+        Self {
+            user_data: source.user_data.filter(|_| compressed.is_none()),
+            user_data_base64: compressed,
+            network_data: source.network_data,
+        }
+    }
+}
+
+impl From<CloudInitWire> for CloudInitNoCloudSource {
+    fn from(wire: CloudInitWire) -> Self {
+        Self {
+            user_data: wire
+                .user_data
+                .or_else(|| wire.user_data_base64.as_deref().and_then(decode_user_data)),
+            network_data: wire.network_data,
+        }
+    }
+}
+
+/// cloud-init unpacks gzip user-data itself, and KubeVirt measures the decoded bytes.
+fn gzip_base64(text: &str) -> Option<String> {
+    use base64::Engine;
+    use std::io::Write;
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+    gz.write_all(text.as_bytes()).ok()?;
+    Some(base64::engine::general_purpose::STANDARD.encode(gz.finish().ok()?))
+}
+
+fn decode_user_data(encoded: &str) -> Option<String> {
+    use base64::Engine;
+    use std::io::Read;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .ok()?;
+    if !bytes.starts_with(&[0x1f, 0x8b]) {
+        return String::from_utf8(bytes).ok();
+    }
+    // Bounded: the value comes from the cluster and may not be one we wrote.
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(bytes.as_slice())
+        .take(1 << 20)
+        .read_to_string(&mut text)
+        .ok()?;
+    Some(text)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -1028,5 +1096,33 @@ mod tests {
         };
 
         assert_eq!(extract_first_ip(&status), None);
+    }
+}
+
+#[cfg(test)]
+mod cloud_init_wire_tests {
+    use super::*;
+
+    fn source(text: &str) -> CloudInitNoCloudSource {
+        CloudInitNoCloudSource {
+            user_data: Some(text.to_string()),
+            network_data: None,
+        }
+    }
+
+    #[test]
+    fn short_user_data_stays_plain() {
+        let json = serde_json::to_value(source("#cloud-config\n")).unwrap();
+        assert_eq!(json, serde_json::json!({"userData": "#cloud-config\n"}));
+    }
+
+    #[test]
+    fn long_user_data_is_compressed_and_reads_back() {
+        let text = format!("#cloud-config\nruncmd:\n{}", "  - echo hello\n".repeat(400));
+        let json = serde_json::to_value(source(&text)).unwrap();
+        assert!(json.get("userData").is_none());
+        assert!(json["userDataBase64"].as_str().unwrap().len() < 2048);
+        let back: CloudInitNoCloudSource = serde_json::from_value(json).unwrap();
+        assert_eq!(back.user_data.as_deref(), Some(text.as_str()));
     }
 }
