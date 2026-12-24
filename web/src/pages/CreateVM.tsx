@@ -23,7 +23,7 @@ import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { useToastContext } from '../contexts/ToastContext'
 import { portForwardWarning } from '../lib/portForwardErrors'
-import { buildCloudConfig } from '../utils/cloudConfig'
+import { buildCloudConfig, cloudConfigHasNoLogin } from '../utils/cloudConfig'
 import SshKeyGenerator, { type GeneratedSshKey } from '../components/SshKeyGenerator'
 import { GenerateSecret, SuggestButton } from '../components/Generate'
 import { randomName, randomPassword } from '../utils/generate'
@@ -668,6 +668,9 @@ export default function CreateVM() {
                     ) : null}
                     {ciUserData.trim() && ciSshKeys.split('\n').some((k) => k.trim() && !ciUserData.includes(k.trim())) ? (
                       <p role="alert" className="mb-1 text-xs text-[var(--zf-danger)]">This YAML is missing an SSH key from the field above.</p>
+                    ) : null}
+                    {ciUserData.trim() && cloudConfigHasNoLogin(ciUserData) ? (
+                      <p role="alert" className="mb-1 text-xs text-[var(--zf-danger)]">This YAML has no SSH key or password, so nobody will be able to sign in.</p>
                     ) : null}
                     <textarea
                       value={ciUserData}
