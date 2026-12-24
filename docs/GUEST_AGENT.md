@@ -26,7 +26,7 @@ silently ignored.
 
 ### How the Zyvor agent is fetched and trusted
 
-The guest downloads a **pinned release** (`GuestKit v1.3.3`) over HTTPS and runs
+The guest downloads a **pinned release** (`GuestKit v1.3.4`) over HTTPS and runs
 `sha256sum -c` against a pinned checksum before installing; a changed or tampered download is
 not installed, and the guest installs `qemu-guest-agent` instead. For air-gapped or mirrored environments set on the Zorvia deployment:
 
