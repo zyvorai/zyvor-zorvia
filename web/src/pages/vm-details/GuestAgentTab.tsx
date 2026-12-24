@@ -82,7 +82,7 @@ export default function GuestAgentTab({ vm }: { vm: VM }) {
       <div className="space-y-3">
         <ErrorBanner title="Guest agent unavailable" headline={error ?? 'No answer from the guest agent'} onRetry={() => void load()} />
         <p className="text-sm text-[var(--zf-muted)]">
-          This tab needs the Zyvor guest agent. Create the VM with <code>guest_agent: zyvor</code> (Debian-family guests) and
+          This tab needs the Zyvor guest agent. Create the VM with <code>guest_agent: zyvor</code> (x86-64 Linux guests) and
           wait for it to connect; the stock qemu-guest-agent does not provide these views.
         </p>
       </div>

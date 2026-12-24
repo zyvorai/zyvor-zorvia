@@ -693,7 +693,7 @@ export default function CreateVM() {
                     aria-label="Guest agent"
                   >
                     <option value="default">Server default</option>
-                    <option value="zyvor">Zyvor guest agent (GuestKit; Debian/Ubuntu guests)</option>
+                    <option value="zyvor">Zyvor guest agent (falls back to QEMU)</option>
                     <option value="qemu">qemu-guest-agent (package install)</option>
                     <option value="none">None</option>
                   </select>
