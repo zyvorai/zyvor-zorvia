@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY src/ src/
+COPY terraform/cloud/ terraform/cloud/
 RUN cargo build --release --locked --no-default-features --features rescue-agent --bin rescue-agent \
     && strip target/release/rescue-agent
 
