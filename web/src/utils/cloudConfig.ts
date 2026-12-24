@@ -16,3 +16,8 @@ export function buildCloudConfig(form: { hostname: string; username: string; pas
   lines.push('package_update: false')
   return lines.join('\n')
 }
+
+/** True when a cloud-config sets up no way to sign in: no SSH key and no password. */
+export function cloudConfigHasNoLogin(userData: string): boolean {
+  return !/(^|\s)(ssh_authorized_keys|ssh-authorized-keys|ssh_import_id|password|passwd|plain_text_passwd|hashed_passwd|chpasswd):/m.test(userData)
+}

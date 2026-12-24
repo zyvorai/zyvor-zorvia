@@ -11,7 +11,7 @@ guest inventory can see inside the guest.
 
 | value | installs |
 |---|---|
-| `zyvor` | The **Zyvor guest agent** from [GuestKit](https://github.com/zyvorai/guestkit): a QEMU-guest-agent-compatible replacement that answers `guest-info`, `guest-get-osinfo`, `guest-fsfreeze-*`, `guest-fstrim`, `guest-exec` and more, plus GuestKit's own evidence/health methods. Debian-family guests (it ships as a `.deb`). |
+| `zyvor` | The **Zyvor guest agent** from [GuestKit](https://github.com/zyvorai/guestkit): a QEMU-guest-agent-compatible replacement that answers `guest-info`, `guest-get-osinfo`, `guest-fsfreeze-*`, `guest-fstrim`, `guest-exec` and more, plus GuestKit's own evidence/health methods. x86-64 systemd guests (a static tarball). Falls back to `qemu-guest-agent` if the install fails. |
 | `qemu` | Stock `qemu-guest-agent` through the distro package manager (any family with that package). |
 | `none` | Nothing. |
 
@@ -26,23 +26,21 @@ silently ignored.
 
 ### How the Zyvor agent is fetched and trusted
 
-The guest downloads a **pinned release** (`GuestKit v1.2.5`) over HTTPS and runs
-`sha256sum -c` against a pinned checksum before `dpkg -i`; a changed or tampered download is
-not installed. For air-gapped or mirrored environments set on the Zorvia deployment:
+The guest downloads a **pinned release** (`GuestKit v1.3.3`) over HTTPS and runs
+`sha256sum -c` against a pinned checksum before installing; a changed or tampered download is
+not installed, and the guest installs `qemu-guest-agent` instead. For air-gapped or mirrored environments set on the Zorvia deployment:
 
 | variable | meaning |
 |---|---|
-| `ZORVIA_GUEST_AGENT_URL` | `https://` URL of the `.deb` (URL-safe characters only) |
+| `ZORVIA_GUEST_AGENT_URL` | `https://` URL of the release `.tar.gz` (URL-safe characters only) |
 | `ZORVIA_GUEST_AGENT_SHA256` | its SHA-256 (64 hex) |
 | `ZORVIA_GUEST_AGENT` | default for VMs created without `guest_agent` |
 
-### The channel permission (why a udev rule is written)
+### The channel permission
 
 KubeVirt's agent channel `/dev/virtio-ports/org.qemu.guest_agent.0` is `root:root 0600`, while
-the packaged service runs as the unprivileged `zyvor-agent` user, so the agent starts but never
-connects (`failed to open virtio channel`). GuestKit's package fixes this with a udev rule
-([guestkit#41](https://github.com/zyvorai/guestkit/pull/41)); until a release contains it, Zorvia's
-cloud-init writes the identical rule and triggers udev. The rule is harmless once the package ships it.
+the service runs as the unprivileged `zyvor-agent` user. The release ships a udev rule that the
+installer puts in place.
 
 ## What it enables, and what is not done yet
 
@@ -61,8 +59,8 @@ cloud-init writes the identical rule and triggers udev. The rule is harmless onc
   cloud-init still writes `/etc/systemd/system/guestkit-agent.service.d/10-zorvia-freeze.conf`, granting only
   `CAP_SYS_ADMIN` as an ambient capability. **VMs created with `guest_agent: zyvor` before 1.2.5 keep the old agent** and need that
   drop-in (or an upgrade of the package inside the guest, or `guest_agent: qemu`) before they can be snapshotted online.
-- Not yet: Windows (the agent supports it, installed offline by GuestKit; no Zorvia path yet) and RPM
-  guests for the Zyvor agent (no `.rpm` asset is published).
+- Not yet: Windows (the agent supports it, installed offline by GuestKit; no Zorvia path yet) and non-x86-64
+  guests for the Zyvor agent.
 
 ## Calling the agent from Zorvia
 

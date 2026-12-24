@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Guest agent: `guest_agent: zyvor` downloaded a GuestKit release that no longer exists. It now installs the pinned v1.3.3 tarball (checksum verified), works on any x86-64 systemd guest, and falls back to `qemu-guest-agent` if the install fails. The Cloud-init tab's template uses the same commands.
+
 ### Added
 - Atlas: a volume Atlas still lists as pending now shows a "PVC bound" badge when the cluster reports its PVC as Bound (new read-only route `GET /api/v1/atlas/volumes/pvc-status`). Atlas does not re-check the claim after creating the volume.
 - Atlas: failed backend actions read "Failed to cordon" / "delete backend" / "create backend" / "start discovery" instead of "Failed to cordoned" and similar.

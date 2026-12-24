@@ -12,9 +12,10 @@
 //!
 //! The Zyvor agent is fetched by the guest itself from a pinned release URL and
 //! its SHA-256 is checked before installation (`sha256sum -c`), so a changed or
-//! tampered download is not installed. Mirror it internally (air-gapped labs)
-//! with `ZORVIA_GUEST_AGENT_URL` + `ZORVIA_GUEST_AGENT_SHA256`. The package is a
-//! `.deb`: Debian-family guests only. Everything here is pure and unit-tested.
+//! tampered download is not installed; the guest then falls back to
+//! `qemu-guest-agent`. Mirror it internally (air-gapped labs) with
+//! `ZORVIA_GUEST_AGENT_URL` + `ZORVIA_GUEST_AGENT_SHA256`. The package is a static
+//! x86-64 tarball for systemd guests. Everything here is pure and unit-tested.
 
 use anyhow::{anyhow, bail, Result};
 use serde_yaml::{Mapping, Value};
@@ -33,10 +34,10 @@ pub const FREEZE_DROPIN: &str =
     "[Service]\nCapabilityBoundingSet=CAP_SYS_ADMIN\nAmbientCapabilities=CAP_SYS_ADMIN\n";
 
 /// Pinned GuestKit release shipped by default.
-pub const DEFAULT_VERSION: &str = "1.2.5";
+pub const DEFAULT_VERSION: &str = "1.3.3";
 pub const DEFAULT_URL: &str =
-    "https://github.com/zyvorai/guestkit/releases/download/v1.2.5/zyvor-vm-tools_1.2.5_amd64.deb";
-pub const DEFAULT_SHA256: &str = "9d2c211a7b1b372b14f602f0812d9596942776090e0fcfcd5b3a486803eb101c";
+    "https://github.com/zyvorai/guestkit/releases/download/v1.3.3/zyvor-vm-tools-linux-amd64.tar.gz";
+pub const DEFAULT_SHA256: &str = "b4866e047549e24a462ea026d6812efc78d27339847d5152590b222d363dbf13";
 
 /// Which agent to install.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,12 +105,20 @@ impl AgentPackage {
     }
 }
 
-/// udev rule that hands the hypervisor channel to the agent's unprivileged user.
-/// GuestKit 1.2.5 ships the same rule; cloud-init still writes it (identical content,
-/// harmless) so older or mirrored packages work too.
-const UDEV_RULE: &str = "# Let the unprivileged zyvor-agent user open the hypervisor channel.\n\
-SUBSYSTEM==\"virtio-ports\", ATTR{name}==\"org.qemu.guest_agent.0\", GROUP=\"zyvor-agent\", MODE=\"0660\"\n\
-SUBSYSTEM==\"virtio-ports\", ATTR{name}==\"com.zyvor.guestkit.0\", GROUP=\"zyvor-agent\", MODE=\"0660\"\n";
+/// Run when the Zyvor agent cannot be installed: give the channel back and use the distro's
+/// `qemu-guest-agent`, so the VM still reports a connected agent.
+const QEMU_FALLBACK: &str = "{ systemctl disable --now guestkit-agent zyvor-guest-agent-exec 2>/dev/null; (apt-get update && apt-get install -y qemu-guest-agent || dnf install -y qemu-guest-agent || zypper -n install qemu-guest-agent) && systemctl start qemu-guest-agent; }";
+
+/// Shell that downloads the release tarball, checks it, installs the agent and confirms it
+/// is running; any failing step falls through to [`QEMU_FALLBACK`]. The pieces are chained
+/// with `&&` because `set -e` is ignored on the left of `||`.
+fn zyvor_install_script(pkg: &AgentPackage) -> String {
+    format!(
+        "([ \"$(uname -m)\" = x86_64 ] && d=$(mktemp -d) && curl -fsSL -o \"$d/t.tgz\" \"{url}\" && echo \"{sha}  $d/t.tgz\" | sha256sum -c - && tar -xzf \"$d/t.tgz\" -C \"$d\" && install -m 755 \"$d/guestkitd\" \"$d/guestkitd-exec\" /usr/bin/ && {{ getent group zyvor-agent >/dev/null || groupadd -r zyvor-agent; }} && {{ getent passwd zyvor-agent >/dev/null || useradd -r -g zyvor-agent -d /var/lib/zyvor -s /usr/sbin/nologin zyvor-agent; }} && install -d -o zyvor-agent -g zyvor-agent -m 750 /var/lib/zyvor /var/lib/guestkit && install -d /etc/zyvor/hooks/pre-snapshot /etc/guestkit && install -m 644 \"$d/agent-policy.yaml\" \"$d/guest-agent.toml\" /etc/zyvor/ && install -m 755 \"$d\"/hooks/pre-snapshot/*.sh /etc/zyvor/hooks/pre-snapshot/ && install -m 644 \"$d/guestkit-agent.service\" \"$d/zyvor-guest-agent-exec.service\" /etc/systemd/system/ && install -m 644 \"$d/60-zyvor-guest-agent.rules\" /etc/udev/rules.d/ && systemctl daemon-reload && udevadm control --reload && udevadm trigger --subsystem-match=virtio-ports --action=change && udevadm settle --timeout=10 && systemctl enable guestkit-agent zyvor-guest-agent-exec && systemctl restart guestkit-agent zyvor-guest-agent-exec && sleep 5 && systemctl is-active --quiet guestkit-agent) || {QEMU_FALLBACK}",
+        url = pkg.url,
+        sha = pkg.sha256
+    )
+}
 
 fn cmd(argv: &[&str]) -> Value {
     Value::Sequence(
@@ -165,45 +174,16 @@ pub fn merge_cloud_init(user_data: &str, kind: AgentKind, pkg: &AgentPackage) ->
             )?;
         }
         AgentKind::Zyvor => {
-            let mut rule = Mapping::new();
-            rule.insert(
-                "path".into(),
-                Value::String("/etc/udev/rules.d/60-zyvor-guest-agent.rules".into()),
-            );
-            rule.insert("content".into(), Value::String(UDEV_RULE.into()));
-            let mut files = vec![Value::Mapping(rule)];
             if !pkg.is_default() {
                 let mut dropin = Mapping::new();
                 dropin.insert("path".into(), Value::String(FREEZE_DROPIN_PATH.into()));
                 dropin.insert("content".into(), Value::String(FREEZE_DROPIN.into()));
-                files.push(Value::Mapping(dropin));
+                append(map, "write_files", vec![Value::Mapping(dropin)])?;
             }
-            append(map, "write_files", files)?;
-            let install = format!(
-                "command -v dpkg >/dev/null 2>&1 || {{ echo 'zyvor guest agent: needs a Debian-family guest' >&2; exit 0; }}; \
-                 set -e; curl -fsSL -o /tmp/zyvor-vm-tools.deb '{url}'; \
-                 echo '{sha}  /tmp/zyvor-vm-tools.deb' | sha256sum -c -; \
-                 dpkg -i /tmp/zyvor-vm-tools.deb; rm -f /tmp/zyvor-vm-tools.deb",
-                url = pkg.url,
-                sha = pkg.sha256
-            );
             append(
                 map,
                 "runcmd",
-                vec![
-                    cmd(&["sh", "-c", &install]),
-                    cmd(&["udevadm", "control", "--reload"]),
-                    cmd(&[
-                        "udevadm",
-                        "trigger",
-                        "--subsystem-match=virtio-ports",
-                        "--action=change",
-                    ]),
-                    cmd(&["udevadm", "settle", "--timeout=10"]),
-                    cmd(&["systemctl", "daemon-reload"]),
-                    cmd(&["systemctl", "enable", "--now", "guestkit-agent.service"]),
-                    cmd(&["systemctl", "restart", "guestkit-agent.service"]),
-                ],
+                vec![cmd(&["sh", "-c", &zyvor_install_script(pkg)])],
             )?;
         }
         AgentKind::None => unreachable!(),
@@ -265,23 +245,21 @@ mod tests {
         let install = run[1][2].as_str().unwrap();
         assert!(install.contains(DEFAULT_URL) && install.contains("sha256sum -c -"));
         assert!(install.contains(DEFAULT_SHA256));
-        assert!(run
-            .iter()
-            .any(|c| c == &cmd(&["systemctl", "restart", "guestkit-agent.service"])));
+        assert!(install.contains("systemctl is-active --quiet guestkit-agent"));
+        assert!(install.contains("|| { systemctl disable --now guestkit-agent"));
+        assert!(install.contains("install -y qemu-guest-agent"));
         let files = v["write_files"].as_sequence().unwrap();
         assert_eq!(
             files.len(),
-            2,
-            "user file kept and udev rule added; the pinned 1.2.5 package needs no freeze drop-in"
+            1,
+            "only the user's file; the package ships its udev rule"
         );
-        let rule = files[1]["content"].as_str().unwrap();
-        assert!(rule.contains("org.qemu.guest_agent.0") && rule.contains("zyvor-agent"));
     }
 
     #[test]
     fn a_mirrored_or_older_package_gets_the_freeze_drop_in() {
         let other = AgentPackage::new(
-            "https://mirror.example.com/zyvor-vm-tools_1.2.4_amd64.deb".into(),
+            "https://mirror.example.com/zyvor-vm-tools-1.2.4.tar.gz".into(),
             "a".repeat(64),
         )
         .unwrap();
@@ -289,9 +267,9 @@ mod tests {
         let out = merge_cloud_init("#cloud-config\n", AgentKind::Zyvor, &other).unwrap();
         let v: Value = serde_yaml::from_str(&out["#cloud-config".len()..]).unwrap();
         let files = v["write_files"].as_sequence().unwrap();
-        assert_eq!(files.len(), 2);
-        let dropin = files[1]["content"].as_str().unwrap();
-        assert!(files[1]["path"]
+        assert_eq!(files.len(), 1);
+        let dropin = files[0]["content"].as_str().unwrap();
+        assert!(files[0]["path"]
             .as_str()
             .unwrap()
             .ends_with("10-zorvia-freeze.conf"));
