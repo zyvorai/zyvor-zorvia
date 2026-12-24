@@ -83,7 +83,8 @@ aes-gcm = { version = "0.11", optional = true }
 # images without tzdata behave the same as everywhere else.
 jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
 totp-rs = { version = "6.0", features = ["gen_secret", "otpauth"], optional = true }
-base64 = { version = "0.23", optional = true }
+base64 = "0.23"
+flate2 = "1"
 sha2 = { version = "0.11", optional = true }
 subtle = { version = "2.6", optional = true }
 urlencoding = { version = "2", optional = true }
@@ -119,7 +120,7 @@ default = ["web"]
 web = [
   "axum", "axum-server", "dep:rustls", "tower-http", "dep:tower",
   "dep:jsonwebtoken", "dep:bcrypt", "dep:rusqlite", "dep:uuid",
-  "dep:totp-rs", "dep:base64", "dep:sha2", "dep:subtle", "dep:urlencoding",
+  "dep:totp-rs", "dep:sha2", "dep:subtle", "dep:urlencoding",
   "dep:futures-util", "dep:tokio-tungstenite", "dep:native-tls", "dep:openssl",
   "dep:reqwest", "dep:rpassword", "dep:pty-process", "dep:jiff", "dep:aes-gcm",
   "dep:tokio-postgres", "dep:postgres-native-tls",
@@ -135,7 +136,7 @@ saml = ["web", "dep:samael"]
 rescue-agent = ["dep:guestkit"]
 # Builds the `backup-agent` binary (off-cluster backup Job entrypoint). Not
 # part of the server build; only the backup-agent image build enables it.
-backup-agent = ["dep:rustls", "dep:reqwest", "dep:sha2", "dep:base64", "dep:aes-gcm"]
+backup-agent = ["dep:rustls", "dep:reqwest", "dep:sha2", "dep:aes-gcm"]
 
 [dev-dependencies]
 tempfile = "3.27"
