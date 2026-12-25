@@ -278,6 +278,7 @@ pub fn enterprise_flag(env_key: &str) -> bool {
         }
 }
 
+#[cfg(feature = "web")]
 pub fn registry_json() -> serde_json::Value {
     serde_json::json!({
         "experimental_enabled": experimental_enabled(),
@@ -295,6 +296,7 @@ pub fn registry_json() -> serde_json::Value {
 /// Console pages that have nothing to show while their gate is off, keyed by the
 /// route name under `/app/`. The web console leaves the `false` ones out of its
 /// menus and search. Each value uses the same check as the page's API.
+#[cfg(feature = "web")]
 fn console_pages_json() -> serde_json::Value {
     serde_json::json!({
         "autoscaler": experimental_enabled(),
@@ -314,6 +316,7 @@ mod tests {
         assert!(allow_non_ga("vm-lifecycle"));
     }
 
+    #[cfg(feature = "web")]
     #[test]
     fn console_pages_are_reported_off_by_default() {
         // Do not set ZORVIA_EXPERIMENTAL in unit tests.
