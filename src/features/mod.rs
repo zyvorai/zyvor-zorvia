@@ -288,6 +288,20 @@ pub fn registry_json() -> serde_json::Value {
             "notes": f.notes,
             "available": allow_non_ga(f.id),
         })).collect::<Vec<_>>(),
+        "console_pages": console_pages_json(),
+    })
+}
+
+/// Console pages that have nothing to show while their gate is off, keyed by the
+/// route name under `/app/`. The web console leaves the `false` ones out of its
+/// menus and search. Each value uses the same check as the page's API.
+fn console_pages_json() -> serde_json::Value {
+    serde_json::json!({
+        "autoscaler": experimental_enabled(),
+        "certificates": allow_non_ga(crate::certs::FEATURE_ID),
+        "dr-pairs": crate::dr::pairs::enabled(),
+        "fleet": enterprise_flag("ZORVIA_FEATURE_FLEET"),
+        "volume-encryption": allow_non_ga(crate::volume_encryption::FEATURE_ID),
     })
 }
 
@@ -298,6 +312,24 @@ mod tests {
     #[test]
     fn ga_always_allowed() {
         assert!(allow_non_ga("vm-lifecycle"));
+    }
+
+    #[test]
+    fn console_pages_are_reported_off_by_default() {
+        // Do not set ZORVIA_EXPERIMENTAL in unit tests.
+        if experimental_enabled() {
+            return;
+        }
+        let pages = registry_json()["console_pages"].clone();
+        for page in [
+            "autoscaler",
+            "certificates",
+            "dr-pairs",
+            "fleet",
+            "volume-encryption",
+        ] {
+            assert_eq!(pages[page], serde_json::json!(false), "{page}");
+        }
     }
 
     #[test]

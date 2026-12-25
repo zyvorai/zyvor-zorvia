@@ -30,6 +30,11 @@ export async function listSnapshots(vmName: string): Promise<VMSnapshot[]> {
   return apiGet<VMSnapshot[]>(`${API_BASE_URL}/vms/${vmName}/snapshots`)
 }
 
+/** Every VM's snapshots in the server's namespace, in one request. */
+export async function listAllSnapshots(): Promise<VMSnapshot[]> {
+  return apiGet<VMSnapshot[]>(`${API_BASE_URL}/snapshots`)
+}
+
 export async function createSnapshot(vmName: string, req: CreateSnapshotRequest): Promise<VMSnapshot> {
   return apiPost<VMSnapshot>(`${API_BASE_URL}/vms/${vmName}/snapshots`, req)
 }
