@@ -268,6 +268,8 @@ A 30-day trial is available on request from sales@zyvor.dev (a paid evaluation O
 
 ## License
 
+**Free, with no order** ([Zorvia Free Use Addendum](FREE-USE-ADDENDUM.md)): evaluate on any number of nodes for 60 days (no production use), or run up to 3 nodes, production included. This applies where other text here says a paid order is needed.
+
 Zorvia is source-available under the [Zyvor Production Licence v2.0](LICENSE). A 30-day trial is available on request from [sales@zyvor.dev](mailto:sales@zyvor.dev) (a paid evaluation Order at no charge); production and any other use needs a paid Order ([zyvor.dev/buy](https://zyvor.dev/buy)). See [NOTICE](NOTICE).
 
 **Price:** INR 67,999 per node per year incl. 18% GST in India; US$686 per node per year excl. tax elsewhere. Buy: [zyvor.dev/buy](https://zyvor.dev/buy). Orders of USD 5,000 or more and quotes are invoiced in USD through Skydo.
