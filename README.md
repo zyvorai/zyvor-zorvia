@@ -10,6 +10,8 @@
 
 </div>
 
+**KubeVirt runs the VM. Zorvia gives your team everything around it.**
+
 <a id="console-gallery"></a><a id="the-console"></a>
 
 ![The Zorvia fleet overview](website/static/img/console-dashboard.jpg)
@@ -34,14 +36,54 @@ The console is at `https://<HOST>:30152/app` (self-signed certificate); sign in 
 
 ## What you get
 
-| Feature | What it does |
-|---|---|
-| **Create** | Named OS templates, resource profiles and multi-VM blueprints. [Details](docs/profiles-blueprints-templates.md) |
-| **Operate** | Hotplug, live migration, snapshots and resize; lint, drift and plan checks. [Day-2](docs/day-2-ops.md) |
-| **Reach** | Serial console, VNC and in-browser SSH over permission-checked WebSockets. |
-| **Govern** | Roles, namespace allow-lists, quotas, network policy and opt-in OIDC (Beta). [Tenancy](docs/TENANCY.md) |
-| **Prove** | A persistent audit trail with JSONL export, scheduled snapshots and verified off-cluster backups. [Backups](docs/OFFCLUSTER_BACKUP.md) |
-| **AI assistants** | An opt-in MCP endpoint with the caller's own permissions; destructive tools need an approval token. [MCP](docs/MCP.md) |
+<table>
+<tr>
+<td width="33%" valign="top">
+
+**Create**
+
+Named OS templates, resource profiles and multi-VM blueprints. [Details](docs/profiles-blueprints-templates.md)
+
+</td>
+<td width="33%" valign="top">
+
+**Operate**
+
+Hotplug, live migration, snapshots and resize; lint, drift and plan checks. [Day-2](docs/day-2-ops.md)
+
+</td>
+<td width="33%" valign="top">
+
+**Reach**
+
+Serial console, VNC and in-browser SSH over permission-checked WebSockets.
+
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+
+**Govern**
+
+Roles, namespace allow-lists, quotas, network policy and opt-in OIDC (Beta). [Tenancy](docs/TENANCY.md)
+
+</td>
+<td width="33%" valign="top">
+
+**Prove**
+
+A persistent audit trail with JSONL export, scheduled snapshots and verified off-cluster backups. [Backups](docs/OFFCLUSTER_BACKUP.md)
+
+</td>
+<td width="33%" valign="top">
+
+**AI assistants**
+
+An opt-in MCP endpoint with the caller's own permissions; destructive tools need an approval token. [MCP](docs/MCP.md)
+
+</td>
+</tr>
+</table>
 
 ## How it works
 
