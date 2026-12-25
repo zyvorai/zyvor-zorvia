@@ -9,7 +9,7 @@
 
 ## What you pay for
 
-Zorvia is source-available under the Zyvor Production Licence v2.0. Production Use requires a commercial license (sales@zyvor.dev). Customers pay for the commercial license and **services around the software**: production support, deployment, migration, training and managed operations. Support is a paid service contract, not a software licence, and nothing in the product checks for one.
+Zorvia is source-available under the Zyvor Production Licence v2.0. Production Use beyond 3 nodes (see the [Free Use Addendum](https://github.com/zyvorai/zyvor-zorvia/blob/main/FREE-USE-ADDENDUM.md)) requires a commercial license (sales@zyvor.dev). Customers pay for the commercial license and **services around the software**: production support, deployment, migration, training and managed operations. Support is a paid service contract, not a software licence, and nothing in the product checks for one.
 
 An expired or missing contract never stops VMs or disables existing functionality ([COMMERCIAL_OFFERINGS.md](COMMERCIAL_OFFERINGS.md)).
 
@@ -47,7 +47,7 @@ Zorvia's per-node support prices above are the **Zyvor Support meter** in the Zy
 - A node is one physical server with up to 2 CPU sockets and 64 cores. The minimum for every platform edition is one node. The Supported Plus minimum is $6,000 (₹599,995 in India).
 - Volume bands (256–499 nodes −10%, 500–999 −15%, 1,000+ −20%) and term discounts (2-year −5%, 3-year −10%, combined cap −25%) apply to per-node list prices; annual minimums apply after discounts.
 - VM migration (Transiva) is priced per VM on one ladder: $75 / ₹7,434 (1–99 VMs), $60 / ₹5,947 (100–499), $50 / ₹4,956 (500+), project minimum $2,500 / ₹247,800 (India figures are USD x 99.12 including 18% GST). The h2kvm engine is included at no extra charge in a Transiva project.
-- **Getting started:** a commercial license is required to run Zorvia in production. A free two-week migration assessment, a 30-day proof of concept and 30-day trial key for production licences (extendable to 60 days by agreement), a capped 90-day migration promotion and a startup program are available by agreement. Edu, nonprofit and design-partner discounts are a percentage, never stack and total at most 50%.
+- **Getting started:** a commercial license is required beyond the free grants of the [Free Use Addendum](https://github.com/zyvorai/zyvor-zorvia/blob/main/FREE-USE-ADDENDUM.md) to run Zorvia in production. A free two-week migration assessment, a 30-day proof of concept and 30-day trial key for production licences (extendable to 60 days by agreement), a capped 90-day migration promotion and a startup program are available by agreement. Edu, nonprofit and design-partner discounts are a percentage, never stack and total at most 50%.
 - The founding price cannot be combined with the proof-of-concept or any program discount; volume and term bands are capped at 25% in total, measured against list price.
 - Renewal increases are capped at 7%. Counts use a fixed measurement date; true-ups are prospective only, with a 90-day grace period.
 

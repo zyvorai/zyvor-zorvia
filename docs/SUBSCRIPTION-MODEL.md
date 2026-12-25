@@ -1,6 +1,6 @@
 # Zorvia: support subscriptions
 
-Zorvia is source-available under the Zyvor Production Licence v2.0. Production use requires a commercial license from Zyvor (sales@zyvor.dev).
+Zorvia is source-available under the Zyvor Production Licence v2.0. Production use beyond 3 nodes (see the [Free Use Addendum](https://github.com/zyvorai/zyvor-zorvia/blob/main/FREE-USE-ADDENDUM.md)) requires a commercial license from Zyvor (sales@zyvor.dev).
 
 Teams that want supported releases and defined response targets can buy an annual **support subscription** from Zyvor.
 

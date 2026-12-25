@@ -50,7 +50,7 @@ The in-console assistant uses the same tools and the same approval flow. Guide: 
 
 Zorvia is opinionated about one thing: VMs on KubeVirt, run like a platform. It works with any KubeVirt cluster, so your VMs stay ordinary `VirtualMachine` objects.
 
-- **Existing KubeVirt cluster** — point Zorvia at it, read-only first: [adoption runbook](adopt-existing-kubevirt-cluster.md). A 30-day trial is available on request from sales@zyvor.dev (a paid evaluation Order at no charge); production and any other use needs a paid Order under the Zyvor Production Licence v2.0.
+- **Existing KubeVirt cluster** — point Zorvia at it, read-only first: [adoption runbook](adopt-existing-kubevirt-cluster.md). Under the [Free Use Addendum](https://github.com/zyvorai/zyvor-zorvia/blob/main/FREE-USE-ADDENDUM.md), evaluation is free for 60 days on any number of nodes (no production use), and use on up to 3 nodes for your own internal operations, production included, is free; beyond that a paid Order is needed.
 - **Coming from VMware** — Zorvia has no production importer of its own. Use the Zyvor suite: [Transiva](https://github.com/zyvorai/zyvor-transiva) (export) → [h2kvm](https://github.com/zyvorai/zyvor-h2kvm) (convert, deploy) → [GuestKit](https://github.com/zyvorai/zyvor-guestkit) (assure) → Zorvia (operate).
 - **Commercial support** — production support and SLAs by contract. Scope and terms are agreed with sales: [talk to sales](https://zyvor.dev/contact?intent=sales&utm_source=github&utm_medium=zorvia&utm_campaign=readme_edition).
 
