@@ -148,6 +148,7 @@ pub async fn app_events_handler(
         let events: Vec<serde_json::Value> = events
             .into_iter()
             .map(|e| {
+                let seen = apps::event_seen(&e);
                 let kind = e.involved_object.kind.unwrap_or_default();
                 let object = e.involved_object.name.unwrap_or_default();
                 serde_json::json!({
@@ -156,8 +157,7 @@ pub async fn app_events_handler(
                     "message": e.message.unwrap_or_default(),
                     "count": e.count.unwrap_or(1),
                     "object": format!("{kind}/{object}"),
-                    "last_seen": e.last_timestamp.map(|t| t.0.to_string())
-                        .or_else(|| e.event_time.map(|t| t.0.to_string())),
+                    "last_seen": seen,
                 })
             })
             .collect();
