@@ -4,12 +4,11 @@
 import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react'
 import { cpuCount, memoryLabel } from '../utils/vmSize'
 import { Link, useNavigate } from 'react-router'
-import { Play, Square, Trash2, Terminal, Tag, MoreVertical, ExternalLink, AlertTriangle } from 'lucide-react'
+import { Play, Square, Trash2, Terminal, Tag, MoreVertical, ExternalLink } from 'lucide-react'
 import { VM } from '../api/vm'
 import { useVMActions } from '../hooks/useVMActions'
 import { usePermissions } from '../hooks/usePermissions'
 import { getTagColor } from './TagEditor'
-import { StatusBadge } from './ui'
 import ConfirmDialog from './ConfirmDialog'
 
 interface VMCardProps {
@@ -53,41 +52,72 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
       <div
         onDoubleClick={handleCardDoubleClick}
         title="Double-click to open console"
-        className="group zv-card"
+        className="zv-card"
         data-state={vm.state}
       >
-        {/* Header */}
-        <div className="px-5 pt-5 pb-3">
-          <div className="flex items-start justify-between mb-3">
-            <div className="min-w-0 flex-1">
-              <Link
-                to={`/app/vms/${vm.name}`}
-                className="text-base font-semibold text-[var(--zf-ink)] hover:text-[var(--zf-link)] transition-colors truncate block"
-              >
-                {vm.name}
-              </Link>
-              <p className="text-xs text-[var(--zf-muted)] mt-0.5 truncate">{vm.image}</p>
-              {vm.state === 'failed' && vm.last_error && (
-                <p className="flex items-start gap-1 text-xs text-[var(--zf-danger)] mt-1.5" title={vm.last_error}>
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span className="line-clamp-2">{vm.last_error}</span>
-                </p>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 ml-3">
-              <StatusBadge status={vm.state} title={vm.state === 'failed' ? vm.last_error : undefined} />
-              <div className="relative" ref={menuRef}>
+        <p className="zv-state">
+          <i aria-hidden />
+          {vm.state}
+        </p>
+        <Link to={`/app/vms/${vm.name}`} className="zv-name">
+          {vm.name}
+        </Link>
+        <p className="zv-spec">
+          {cpuCount(vm)} vCPU · {memoryLabel(vm)} · {vm.image}
+        </p>
+        {vm.state === 'failed' && vm.last_error ? (
+          <p className="zv-error" title={vm.last_error}>
+            {vm.last_error}
+          </p>
+        ) : (
+          <p className="zv-address">{vm.ip ?? 'No address yet'}</p>
+        )}
+
+        {vm.tags && vm.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mt-3">
+            {vm.tags.slice(0, 3).map((tag) => (
+              <span key={tag} className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getTagColor(tag)}`}>
+                {tag}
+              </span>
+            ))}
+            {vm.tags.length > 3 && (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--zf-canvas-alt)] text-[var(--zf-muted)]">
+                +{vm.tags.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="zv-actions">
+          {vm.state === 'running' && (
+            <Link to={`/app/vms/${vm.name}/console`} className="zf-btn zf-btn-ghost zv-pill">
+              Open console
+            </Link>
+          )}
+          {canWrite &&
+            (vm.state === 'stopped' || vm.state === 'failed' ? (
+              <button type="button" onClick={handleStart} className="zf-btn zf-btn-ghost zv-pill">
+                <Play className="w-3.5 h-3.5" />
+                Start
+              </button>
+            ) : (
+              <button type="button" onClick={handleStop} className="zf-btn zf-btn-ghost zv-pill zv-stop">
+                <Square className="w-3.5 h-3.5" />
+                Stop
+              </button>
+            ))}
+              <div className="relative ml-auto" ref={menuRef}>
                 <button
                   onClick={() => setShowMenu(!showMenu)}
                   aria-label={`Actions for ${vm.name}`}
                   aria-haspopup="menu"
                   aria-expanded={showMenu}
-                  className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+                  className="zv-more"
                 >
                   <MoreVertical className="w-4 h-4" />
                 </button>
                 {showMenu && (
-                  <div className="absolute right-0 top-full mt-1 w-44 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-lg shadow-xl py-1 z-20">
+                  <div className="absolute right-0 bottom-full mb-1 w-44 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-lg shadow-xl py-1 z-20">
                     <Link
                       to={`/app/vms/${vm.name}`}
                       className="flex items-center gap-2 px-3 py-2 text-sm text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors"
@@ -124,77 +154,6 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
                   </div>
                 )}
               </div>
-            </div>
-          </div>
-
-          {/* Resources */}
-          <dl className="zv-facts">
-            <div>
-              <dt>vCPU</dt>
-              <dd>{cpuCount(vm)}</dd>
-            </div>
-            <div>
-              <dt>Memory</dt>
-              <dd>{memoryLabel(vm)}</dd>
-            </div>
-            <div>
-              <dt>IP</dt>
-              <dd className="font-mono">{vm.ip ?? '—'}</dd>
-            </div>
-          </dl>
-        </div>
-
-        {/* Tags */}
-        {vm.tags && vm.tags.length > 0 && (
-          <div className="px-5 pb-3">
-            <div className="flex flex-wrap gap-1.5">
-              {vm.tags.slice(0, 3).map((tag) => (
-                <span
-                  key={tag}
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium ${getTagColor(tag)}`}
-                >
-                  {tag}
-                </span>
-              ))}
-              {vm.tags.length > 3 && (
-                <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[var(--zf-canvas-alt)] text-[var(--zf-muted)]">
-                  +{vm.tags.length - 3}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Actions */}
-        <div className="px-5 py-3 border-t border-[var(--zf-hairline)] flex items-center gap-2">
-          {canWrite && (
-            <>
-              {vm.state === 'stopped' || vm.state === 'failed' ? (
-                <button
-                  onClick={handleStart}
-                  className="zf-btn zf-btn-success zf-btn-sm"
-                >
-                  <Play className="w-3.5 h-3.5" />
-                  Start
-                </button>
-              ) : (
-                <button
-                  onClick={handleStop}
-                  className="zf-btn zf-btn-ghost zf-btn-sm zv-stop"
-                >
-                  <Square className="w-3.5 h-3.5" />
-                  Stop
-                </button>
-              )}
-            </>
-          )}
-          <Link
-            to={`/app/vms/${vm.name}/console`}
-            className={`${canWrite ? 'ml-auto' : ''} p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-link)] hover:bg-[var(--zf-link)]/10 transition-colors`}
-            title="Open Console"
-          >
-            <Terminal className="w-4 h-4" />
-          </Link>
         </div>
       </div>
 

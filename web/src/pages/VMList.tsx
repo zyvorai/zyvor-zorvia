@@ -237,6 +237,13 @@ export default function VMList() {
     return counts
   }, [vms])
 
+  const failed = vms.filter((vm) => vm.state === 'failed')
+  const summary = [
+    `${vms.length} ${vms.length === 1 ? 'machine' : 'machines'}`,
+    `${stateCounts.running ?? 0} running`,
+    ...(failed.length ? [`${failed.length} failed`] : []),
+  ].join(' · ')
+
   if (loading) {
     return (
       <div>
@@ -271,7 +278,7 @@ export default function VMList() {
       <PageHeader
         title="Virtual Machines"
         eyebrow="Compute"
-        description="List, start, stop, and manage the fleet."
+        description={vms.length > 0 ? summary : 'List, start, stop, and manage the fleet.'}
         onRefresh={() => { setLoading(true); void loadVMs() }}
         refreshing={loading}
         actions={
@@ -283,6 +290,29 @@ export default function VMList() {
           ) : undefined
         }
       />
+
+      {failed.length > 0 && (
+        <section className="zf-panel zv-attention" aria-label="One thing to do">
+          <div>
+            <div className="zv-kicker">One thing to do</div>
+            <h2>{failed.length === 1 ? `${failed[0].name} has failed` : `${failed.length} machines have failed`}</h2>
+            <p>
+              {failed.length === 1
+                ? failed[0].last_error || 'Open it to see what happened.'
+                : failed.map((vm) => vm.name).join(', ')}
+            </p>
+          </div>
+          {failed.length === 1 ? (
+            <Link to={`/app/vms/${failed[0].name}`} className="zf-btn zf-btn-primary">
+              Open machine
+            </Link>
+          ) : (
+            <button type="button" className="zf-btn zf-btn-primary" onClick={() => { setSearchQuery(''); setSelectedTags([]); setStateFilter('failed') }}>
+              Show them
+            </button>
+          )}
+        </section>
+      )}
 
       {vms.length > 0 && (
         <div className="zv-toolbar">
@@ -417,7 +447,7 @@ export default function VMList() {
                 <span className="text-sm text-[var(--zf-muted)]">{vmsInGroup.length} {vmsInGroup.length === 1 ? 'VM' : 'VMs'}</span>
               </div>
               {viewMode === 'grid' ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                   {vmsInGroup.map((vm) => (<VMCard key={`${tag}-${vm.name}`} vm={vm} onUpdate={loadVMs} onManageTags={() => setTagEditorVM(vm)} />))}
                 </div>
               ) : (
@@ -427,7 +457,7 @@ export default function VMList() {
           ))}
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filteredVMs.map((vm) => (<VMCard key={vm.name} vm={vm} onUpdate={loadVMs} onManageTags={() => setTagEditorVM(vm)} />))}
         </div>
       ) : (
