@@ -8,4 +8,4 @@ Walkthrough material for the interactive TUI lives in the canonical guide:
 zorvia api tui --interactive
 ```
 
-For product overview and day-2 surfaces (web console, drift, Kryton), start at the root [README.md](../README.md).
+For product overview and day-2 surfaces (web console, drift, Kryton), start at the root [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md).

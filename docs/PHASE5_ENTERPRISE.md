@@ -126,4 +126,4 @@ Do **not** leave `ZORVIA_EXPERIMENTAL=1` on production clusters.
 
 - CDI golden images (shipping today): [GOLDEN_IMAGES.md](GOLDEN_IMAGES.md)
 - OIDC SSO (separate from Phase 5 flags): [OIDC.md](OIDC.md)
-- Roadmap wording: root [README.md](../README.md)
+- Roadmap wording: root [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md)
