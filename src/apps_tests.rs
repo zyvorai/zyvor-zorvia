@@ -374,3 +374,21 @@ fn events_are_matched_to_the_app_only() {
     assert!(!event_belongs("Pod", "web-other", "web", &pods));
     assert!(!event_belongs("VirtualMachine", "web", "web", &pods));
 }
+
+#[test]
+fn events_with_only_an_event_time_are_placed_by_it() {
+    let event = |v: Value| serde_json::from_value::<Event>(v).expect("event");
+    let base = |extra: (&str, &str)| {
+        let mut v = json!({"metadata": {"name": "e"}, "involvedObject": {}});
+        v[extra.0] = json!(extra.1);
+        event(v)
+    };
+    let pulled = base(("lastTimestamp", "2026-12-25T10:00:02Z"));
+    let scheduled = base(("eventTime", "2026-12-25T10:00:01.000000Z"));
+    let started = base(("lastTimestamp", "2026-12-25T10:00:03Z"));
+    let mut events = [started, pulled, scheduled];
+    events.sort_by_key(event_seen);
+    let seen: Vec<_> = events.iter().filter_map(event_seen).collect();
+    assert!(seen[0].starts_with("2026-12-25T10:00:01"), "{seen:?}");
+    assert!(seen[2].starts_with("2026-12-25T10:00:03"), "{seen:?}");
+}

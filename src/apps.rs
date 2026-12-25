@@ -944,6 +944,15 @@ fn event_belongs(kind: &str, object: &str, app: &str, pods: &BTreeSet<String>) -
     }
 }
 
+/// When an event was last seen, as `YYYY-MM-DDTHH:MM:SS[.f]Z`. Newer events
+/// (the scheduler's, for one) set only `eventTime`.
+pub fn event_seen(e: &Event) -> Option<String> {
+    e.last_timestamp
+        .as_ref()
+        .map(|t| t.0.to_string())
+        .or_else(|| e.event_time.as_ref().map(|t| t.0.to_string()))
+}
+
 pub async fn events(client: &Client, ns: &str, name: &str) -> Result<Vec<Event>> {
     owned_workload(client, ns, name).await?;
     let pods: BTreeSet<String> = app_pods(client, ns, name)
@@ -965,7 +974,7 @@ pub async fn events(client: &Client, ns: &str, name: &str) -> Result<Vec<Event>>
             )
         })
         .collect();
-    events.sort_by_key(|e| e.last_timestamp.as_ref().map(|t| t.0));
+    events.sort_by_key(event_seen);
     Ok(events)
 }
 
