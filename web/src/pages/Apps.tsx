@@ -2,21 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useCallback, useEffect, useState } from 'react'
-import { Pencil, Play, Plus, RotateCw, Scaling, ScrollText, Square, Trash2 } from 'lucide-react'
+import { Pencil, Play, Plus, RotateCw, Scaling, ScrollText, Square, Trash2, Undo2 } from 'lucide-react'
 import { DataTable, EmptyState, PageHeader, StatusBadge, type DataTableColumn } from '../components/ui'
 import ErrorBanner from '../components/ErrorBanner'
 import ConfirmDialog from '../components/ConfirmDialog'
 import AppCreateForm from '../components/AppCreateForm'
 import AppPanel, { type PanelMode } from '../components/AppPanel'
-import { DeleteDialog, EditDialog, ScaleDialog } from '../components/AppDialogs'
+import { DeleteDialog, EditDialog, ScaleDialog, UndoDialog } from '../components/AppDialogs'
 import { useConfirm } from '../hooks/useConfirm'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
 import { listNamespaces } from '../api/pods'
-import { appAction, appCapabilities, exposeApp, listApps, type AppSummary, type ExposeType } from '../api/apps'
+import { hoursLabel, KEEP_HOURS, timeLeft } from '../utils/apps'
+import { appAction, appCapabilities, exposeApp, listApps, setAppExpiry, type AppSummary, type ExposeType } from '../api/apps'
 
 const REFRESH_MS = 10_000
-type Dialog = { kind: 'scale' | 'edit' | 'delete'; app: AppSummary }
+type Dialog = { kind: 'scale' | 'edit' | 'delete' | 'undo'; app: AppSummary }
 
 const appKey = (a: AppSummary) => `${a.namespace}/${a.name}`
 
@@ -111,6 +112,14 @@ export default function Apps() {
     await act(a, `Could not expose ${a.name}`, `${a.name} is now ${type}`, () => exposeApp(a.namespace, a.name, type))
   }
 
+  const keep = (a: AppSummary) =>
+    act(a, `Could not keep ${a.name}`, `${a.name} is now kept forever`, () => setAppExpiry(a.namespace, a.name, null))
+
+  const extend = (a: AppSummary, hours: number) =>
+    act(a, `Could not extend ${a.name}`, `${a.name} extended by ${hoursLabel(hours)}`, () =>
+      setAppExpiry(a.namespace, a.name, hours),
+    )
+
   const columns: DataTableColumn<AppSummary>[] = [
     {
       key: 'name',
@@ -135,7 +144,50 @@ export default function Apps() {
         </div>
       ),
     },
-    { key: 'status', header: 'Status', render: (a) => <StatusBadge status={status(a).badge} label={status(a).label} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (a) => (
+        <div onClick={(e) => e.stopPropagation()}>
+          <StatusBadge status={status(a).badge} label={status(a).label} />
+          {a.expires_at && (
+            <div className="mt-1 text-xs text-[var(--zf-warning-text)]">
+              {a.removing ? 'Expired, being removed' : `Removed in ${timeLeft(a.expires_at)}`}
+              {!a.removing && manage && (
+                <span className="flex gap-1 mt-1">
+                  <button
+                    type="button"
+                    className="zf-btn zf-btn-secondary zf-btn-sm"
+                    aria-label={`Keep ${a.name} forever`}
+                    disabled={busy === appKey(a)}
+                    onClick={() => void keep(a)}
+                  >
+                    Keep
+                  </button>
+                  <select
+                    aria-label={`Extend ${a.name}`}
+                    className="input-field"
+                    style={{ width: 'auto', minHeight: 30, padding: '2px 8px' }}
+                    value=""
+                    disabled={busy === appKey(a)}
+                    onChange={(e) => void extend(a, Number(e.target.value))}
+                  >
+                    <option value="" disabled>
+                      Extend
+                    </option>
+                    {KEEP_HOURS.map((h) => (
+                      <option key={h} value={h}>
+                        +{hoursLabel(h)}
+                      </option>
+                    ))}
+                  </select>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      ),
+    },
     { key: 'ready', header: 'Ready', render: (a) => <span className="tabular-nums">{`${a.ready}/${a.replicas}`}</span> },
     {
       key: 'expose',
@@ -178,6 +230,18 @@ export default function Apps() {
             {button('Restart', RotateCw, () => void restart(a), off || a.replicas === 0)}
             {button('Scale', Scaling, () => setDialog({ kind: 'scale', app: a }))}
             {button('Edit', Pencil, () => setDialog({ kind: 'edit', app: a }))}
+            {a.undo && (
+              <button
+                type="button"
+                className="console-icon-btn"
+                aria-label={`Undo last ${a.undo.action} of ${a.name}`}
+                title={`Undo ${a.undo.action}:\n${a.undo.restores.join('\n')}`}
+                onClick={() => setDialog({ kind: 'undo', app: a })}
+                disabled={off}
+              >
+                <Undo2 className="w-4 h-4" />
+              </button>
+            )}
             {button('Delete', Trash2, () => setDialog({ kind: 'delete', app: a }))}
           </div>
         )
@@ -247,6 +311,7 @@ export default function Apps() {
       {creating && <AppCreateForm namespaces={namespaces} initialNamespace={namespace} onClose={() => setCreating(false)} onCreated={done} />}
       {dialog?.kind === 'scale' && <ScaleDialog app={dialog.app} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'edit' && <EditDialog app={dialog.app} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'undo' && <UndoDialog app={dialog.app} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'delete' && <DeleteDialog app={dialog.app} onClose={() => setDialog(null)} onDone={done} />}
 
       {confirmState && (

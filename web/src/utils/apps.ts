@@ -43,6 +43,22 @@ export const TEMPLATES: Record<
   },
 }
 
+/** Lifetimes the server accepts, in hours. */
+export const KEEP_HOURS = [1, 2, 24] as const
+
+export const hoursLabel = (h: number) => (h === 1 ? '1 hour' : `${h} hours`)
+
+/** `1d 2h`, `1h 05m`, `12m`; under a minute (or past) is `under 1m`. */
+export function timeLeft(expiresAt: string, now: number = Date.now()): string {
+  const minutes = Math.floor((Date.parse(expiresAt) - now) / 60_000)
+  if (!(minutes >= 1)) return 'under 1m'
+  const d = Math.floor(minutes / 1440)
+  const h = Math.floor((minutes % 1440) / 60)
+  const m = minutes % 60
+  if (d) return `${d}d ${h}h`
+  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`
+}
+
 /** `KEY=value` per line; blank lines and `#` comments are ignored. */
 export function parseEnv(text: string): { env: EnvEntry[]; error: string | null } {
   const env: EnvEntry[] = []

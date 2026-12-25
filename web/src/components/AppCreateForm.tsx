@@ -5,7 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { createApp, type AppTemplate } from '../api/apps'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
-import { parseEnv, TEMPLATES } from '../utils/apps'
+import { hoursLabel, KEEP_HOURS, parseEnv, TEMPLATES } from '../utils/apps'
 import { Modal } from './ui/Modal'
 
 interface Props {
@@ -35,6 +35,7 @@ export default function AppCreateForm({ namespaces, initialNamespace, onClose, o
   const [volumeGb, setVolumeGb] = useState(String(TEMPLATES.nginx.volumeGb))
   const [mountPath, setMountPath] = useState('/data')
   const [envText, setEnvText] = useState('')
+  const [keepHours, setKeepHours] = useState('')
   const [busy, setBusy] = useState(false)
   const preset = TEMPLATES[template]
   const parsed = parseEnv(envText)
@@ -62,6 +63,7 @@ export default function AppCreateForm({ namespaces, initialNamespace, onClose, o
         replicas: Number(replicas),
         volume_gb: Number(volumeGb),
         mount_path: template === 'custom' ? mountPath : undefined,
+        keep_hours: keepHours ? Number(keepHours) : undefined,
       })
       toast.success(
         res.secret ? `Created ${name}. Its password is in Secret ${namespace}/${res.secret}.` : `Created ${name}`,
@@ -129,7 +131,23 @@ export default function AppCreateForm({ namespaces, initialNamespace, onClose, o
               <input className="input-field w-full" required value={mountPath} onChange={(e) => setMountPath(e.target.value)} />
             </Field>
           )}
+          <Field label="Keep for">
+            <select className="input-field w-full" value={keepHours} onChange={(e) => setKeepHours(e.target.value)}>
+              <option value="">Forever</option>
+              {KEEP_HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {hoursLabel(h)}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
+        {keepHours && (
+          <p className="text-xs text-[var(--zf-warning-text)]">
+            After {hoursLabel(Number(keepHours))} the app and its Service are deleted automatically. A volume is kept,
+            together with the password Secret that opens it; without a volume the data is lost.
+          </p>
+        )}
         <Field label="Environment (KEY=value per line)">
           <textarea className="input-field w-full font-mono text-xs" rows={4} value={envText} onChange={(e) => setEnvText(e.target.value)} />
         </Field>

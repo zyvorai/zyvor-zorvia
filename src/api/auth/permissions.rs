@@ -830,6 +830,8 @@ mod tests {
             ("PUT", "/v1/apps/default/web"),
             ("DELETE", "/v1/apps/default/web"),
             ("POST", "/v1/apps/default/web/scale"),
+            ("POST", "/v1/apps/default/web/undo"),
+            ("POST", "/v1/apps/default/web/expiry"),
         ] {
             assert_eq!(
                 required_permission(method, path),

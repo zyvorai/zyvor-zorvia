@@ -8,6 +8,9 @@
 //! `zorvia.io/app=<name>`, and every change first reads the object and refuses
 //! it unless both labels match. Nothing here sets `privileged` or `hostPath`,
 //! and Secret values are never read back or logged.
+//!
+//! [`undo`] takes back the last scale, stop, start or edit; [`expiry`] removes
+//! apps that were deployed for a limited time.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -23,6 +26,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::kube::expose::LABEL_MANAGED;
+
+pub mod expiry;
+pub mod undo;
 
 pub const LABEL_APP: &str = "zorvia.io/app";
 pub const LABEL_TEMPLATE: &str = "zorvia.io/app-template";
@@ -188,6 +194,9 @@ pub struct CreateApp {
     pub volume_gb: Option<u32>,
     #[serde(default)]
     pub mount_path: Option<String>,
+    /// Hours until the app removes itself; absent means forever.
+    #[serde(default)]
+    pub keep_hours: Option<u32>,
 }
 
 /// A request with defaults applied and every field checked.
@@ -202,6 +211,7 @@ struct Spec {
     replicas: i32,
     volume_gb: u32,
     mount_path: String,
+    keep_hours: Option<u32>,
 }
 
 /// DNS-1035 label, short enough for `data-<name>-<ordinal>` and pod labels.
@@ -319,7 +329,11 @@ impl CreateApp {
                 "mount path must be an absolute directory",
             ));
         }
+        if let Some(h) = self.keep_hours {
+            expiry::check_hours(h)?;
+        }
         Ok(Spec {
+            keep_hours: self.keep_hours,
             name: self.name,
             namespace: self.namespace,
             template: self.template,
@@ -450,11 +464,20 @@ fn build<T: serde::de::DeserializeOwned>(value: Value) -> Result<T> {
         .map_err(|_| AppError::new(500, "BUILD_FAILED", "could not build the manifest"))
 }
 
+fn workload_meta(spec: &Spec) -> ObjectMeta {
+    let mut m = meta(spec, &spec.name);
+    if let Some(h) = spec.keep_hours {
+        let at = chrono::Utc::now() + chrono::Duration::hours(h.into());
+        expiry::set_label(&mut m, at);
+    }
+    m
+}
+
 fn deployment(spec: &Spec) -> Result<Deployment> {
     build(json!({
         "apiVersion": "apps/v1",
         "kind": "Deployment",
-        "metadata": meta(spec, &spec.name),
+        "metadata": workload_meta(spec),
         "spec": {
             "replicas": spec.replicas,
             "selector": { "matchLabels": selector(&spec.name) },
@@ -467,7 +490,7 @@ fn stateful_set(spec: &Spec) -> Result<StatefulSet> {
     build(json!({
         "apiVersion": "apps/v1",
         "kind": "StatefulSet",
-        "metadata": meta(spec, &spec.name),
+        "metadata": workload_meta(spec),
         "spec": {
             "replicas": spec.replicas,
             "serviceName": spec.name,
@@ -508,6 +531,7 @@ fn template_of(meta: &ObjectMeta) -> Template {
     }
 }
 
+#[derive(Clone)]
 enum Workload {
     Deployment(Box<Deployment>),
     StatefulSet(Box<StatefulSet>),
@@ -814,6 +838,12 @@ pub struct AppSummary {
     pub node_port: Option<i32>,
     pub volume_size: Option<String>,
     pub created: Option<String>,
+    /// When the app removes itself; `None` means never.
+    pub expires_at: Option<String>,
+    /// The removal has started and can no longer be cancelled.
+    pub removing: bool,
+    /// The last change, while it can still be taken back.
+    pub undo: Option<undo::UndoInfo>,
 }
 
 fn summarize(w: &Workload, services: &[Service]) -> AppSummary {
@@ -861,6 +891,9 @@ fn summarize(w: &Workload, services: &[Service]) -> AppSummary {
         cluster_ip: svc.and_then(|s| s.cluster_ip.clone()),
         node_port: svc_port.and_then(|p| p.node_port),
         volume_size: w.volume_size(),
+        expires_at: expiry::expires_at(meta).map(expiry::rfc3339),
+        removing: expiry::removing(meta, chrono::Utc::now()),
+        undo: undo::info(w),
         created: meta.creation_timestamp.as_ref().map(|t| t.0.to_string()),
         name,
         namespace,
@@ -986,6 +1019,7 @@ async fn apply_replicas(
     name: &str,
     mut w: Workload,
     replicas: i32,
+    action: undo::Action,
 ) -> Result<i32> {
     let template = template_of(w.meta());
     check_replicas(template, replicas)?;
@@ -993,6 +1027,7 @@ async fn apply_replicas(
         check_claims(client, ns, name, template, replicas).await?;
     }
     let current = w.replicas();
+    let before = w.clone();
     if replicas == 0 && current > 0 {
         w.meta_mut()
             .annotations
@@ -1000,17 +1035,19 @@ async fn apply_replicas(
             .insert(ANNOTATION_REPLICAS.into(), current.to_string());
     }
     w.set_replicas(replicas);
+    undo::record(&before, &mut w, action);
     replace(client, ns, name, &w).await?;
     Ok(replicas)
 }
 
 pub async fn scale(client: &Client, ns: &str, name: &str, replicas: i32) -> Result<i32> {
     let w = owned_workload(client, ns, name).await?;
-    apply_replicas(client, ns, name, w, replicas).await
+    apply_replicas(client, ns, name, w, replicas, undo::Action::Scale).await
 }
 
 pub async fn stop(client: &Client, ns: &str, name: &str) -> Result<i32> {
-    scale(client, ns, name, 0).await
+    let w = owned_workload(client, ns, name).await?;
+    apply_replicas(client, ns, name, w, 0, undo::Action::Stop).await
 }
 
 pub async fn start(client: &Client, ns: &str, name: &str) -> Result<i32> {
@@ -1026,7 +1063,7 @@ pub async fn start(client: &Client, ns: &str, name: &str) -> Result<i32> {
         .and_then(|v| v.parse().ok())
         .unwrap_or(1)
         .clamp(1, template_of(w.meta()).max_replicas());
-    apply_replicas(client, ns, name, w, n).await
+    apply_replicas(client, ns, name, w, n, undo::Action::Start).await
 }
 
 /// Same effect as `kubectl rollout restart`.
@@ -1061,6 +1098,7 @@ pub async fn edit(client: &Client, ns: &str, name: &str, change: EditApp) -> Res
         check_env(env)?;
     }
     let mut w = owned_workload(client, ns, name).await?;
+    let before = w.clone();
     let container = w
         .template_mut()
         .and_then(|t| t.spec.as_mut())
@@ -1089,6 +1127,7 @@ pub async fn edit(client: &Client, ns: &str, name: &str, change: EditApp) -> Res
         next.extend(kept);
         container.env = Some(next);
     }
+    undo::record(&before, &mut w, undo::Action::Edit);
     replace(client, ns, name, &w).await
 }
 

@@ -80,9 +80,10 @@ pub mod web {
     #[path = "app_handlers.rs"]
     mod app_handlers;
     use app_handlers::{
-        app_capabilities_handler, app_events_handler, app_pods_handler, create_app_handler,
-        delete_app_handler, edit_app_handler, expose_app_handler, list_apps_handler,
-        restart_app_handler, scale_app_handler, start_app_handler, stop_app_handler,
+        app_capabilities_handler, app_events_handler, app_expiry_handler, app_pods_handler,
+        create_app_handler, delete_app_handler, edit_app_handler, expose_app_handler,
+        list_apps_handler, restart_app_handler, scale_app_handler, spawn_app_expiry_loop,
+        start_app_handler, stop_app_handler, undo_app_handler,
     };
 
     #[path = "hotplug_handlers.rs"]
@@ -1516,6 +1517,8 @@ pub mod web {
             .route("/v1/apps/{ns}/{name}/start", post(start_app_handler))
             .route("/v1/apps/{ns}/{name}/restart", post(restart_app_handler))
             .route("/v1/apps/{ns}/{name}/expose", post(expose_app_handler))
+            .route("/v1/apps/{ns}/{name}/undo", post(undo_app_handler))
+            .route("/v1/apps/{ns}/{name}/expiry", post(app_expiry_handler))
             // Kryton Windows control plane (server-side token; Zorvia auth at edge)
             .route("/v1/kryton/status", get(kryton_status))
             .route("/v1/kryton/capabilities", get(kryton_capabilities))
@@ -2229,6 +2232,7 @@ pub mod web {
         spawn_warm_pool_loop(state.clone());
         spawn_dr_replication_loop(state.clone());
         spawn_cert_expiry_loop(state.clone());
+        spawn_app_expiry_loop(state.clone());
         let app = build_router(state);
         let addr = format!("{}:{}", host, port);
 

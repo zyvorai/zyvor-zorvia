@@ -290,6 +290,112 @@ pub async fn edit_app_handler(
 }
 
 #[derive(Debug, Deserialize)]
+pub struct UndoBody {
+    /// The change shown to the user, so a newer one is never undone by mistake.
+    pub id: String,
+}
+
+pub async fn undo_app_handler(
+    State(state): State<SharedState>,
+    Path((ns, name)): Target,
+    auth: Auth,
+    Json(body): Json<UndoBody>,
+) -> Response {
+    let client = kube_client(&state).await;
+    let result = apps::undo::undo(&client, &ns, &name, &body.id).await;
+    let detail = match &result {
+        Ok(action) => format!("undo {action:?}").to_lowercase(),
+        Err(_) => "undo".into(),
+    };
+    let result = result.map(|action| serde_json::json!({ "undone": action }));
+    audited(
+        &state,
+        &auth,
+        AuditAction::ConfigChange,
+        (&ns, &name),
+        detail,
+        result,
+    )
+    .await
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExpiryBody {
+    /// `null` keeps the app forever. The field must be present.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub hours: Option<u32>,
+}
+
+pub async fn app_expiry_handler(
+    State(state): State<SharedState>,
+    Path((ns, name)): Target,
+    auth: Auth,
+    Json(body): Json<ExpiryBody>,
+) -> Response {
+    let client = kube_client(&state).await;
+    let result = apps::expiry::set_expiry(&client, &ns, &name, body.hours)
+        .await
+        .map(|at| serde_json::json!({ "expires_at": at }));
+    let detail = match body.hours {
+        Some(h) => format!("extend expiry by {h}h"),
+        None => "keep forever".into(),
+    };
+    audited(
+        &state,
+        &auth,
+        AuditAction::ConfigChange,
+        (&ns, &name),
+        detail,
+        result,
+    )
+    .await
+}
+
+const REAP_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Removes apps whose time is up (`crate::apps::expiry`), on the leader only.
+pub fn spawn_app_expiry_loop(state: SharedState) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(REAP_EVERY).await;
+            if crate::api::leader::skip_if_follower("app-expiry") {
+                continue;
+            }
+            let client = kube_client(&state).await;
+            match apps::expiry::reap(&client, chrono::Utc::now()).await {
+                Ok(reaped) => {
+                    for r in reaped {
+                        let message = match &r.outcome {
+                            Ok(d) => format!(
+                                "expired: deleted [{}], kept [{}]",
+                                d.deleted.join(", "),
+                                d.kept.join(", ")
+                            ),
+                            Err(e) => format!("expired: removal failed ({})", e.code),
+                        };
+                        record_audit_as(
+                            &state,
+                            "system".into(),
+                            r.namespace,
+                            AuditAction::Delete,
+                            "app",
+                            &r.name,
+                            r.outcome.is_ok(),
+                            Some(message),
+                        )
+                        .await;
+                    }
+                }
+                // The Apps permissions are opt-in; without them there is nothing to do.
+                Err(e) if e.status == 403 => log::debug!("apps: expiry check not permitted"),
+                Err(e) => log::warn!("apps: expiry check failed, nothing removed: {e}"),
+            }
+        }
+    });
+}
+
+#[derive(Debug, Deserialize)]
 pub struct ExposeBody {
     #[serde(rename = "type")]
     pub kind: ExposeType,
