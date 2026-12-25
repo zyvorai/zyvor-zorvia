@@ -1,0 +1,35 @@
+# Opt-in permissions for the Apps page (deploy and operate ready-made apps).
+# Not applied by deploy/k8s.yaml or deploy/k3s-zorvia-web.yaml. To enable:
+#
+#   kubectl apply -f deploy/apps-rbac.yaml
+#
+# To disable again:
+#
+#   kubectl delete -f deploy/apps-rbac.yaml
+#
+# Helm installs use `--set rbac.apps=true` instead.
+#
+# Services, volume claims, Secrets (create/delete/patch), pods and events are
+# already granted by the base `zorvia` ClusterRole.
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: zorvia-apps
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: zorvia-apps
+subjects:
+  - kind: ServiceAccount
+    name: zorvia
+    namespace: zorvia-system
+roleRef:
+  kind: ClusterRole
+  name: zorvia-apps
+  apiGroup: rbac.authorization.k8s.io

@@ -116,7 +116,7 @@ The server maps method and path to one permission (`required_permission` in `src
 | Request | Needs |
 |---|---|
 | Most `GET` requests | any signed-in role |
-| `GET` of the audit log, webhooks, `/operations`, `/vm-imports`, `/certificates`, `/volume-encryption`, off-cluster backups, `/v1/pods`, `/v1/namespaces`, `/v1/devices`, resource pools, the maintenance plan, VM rescue, and the enterprise fleet, DR and autoscaler routes | `cluster.admin` |
+| `GET` of the audit log, webhooks, `/operations`, `/vm-imports`, `/certificates`, `/volume-encryption`, off-cluster backups, `/v1/pods`, `/v1/namespaces`, `/v1/apps`, `/v1/devices`, resource pools, the maintenance plan, VM rescue, and the enterprise fleet, DR and autoscaler routes | `cluster.admin` |
 | `GET` of a VM's logs, guest-agent data (`/guest/`) and AI diagnosis | `vm.power` |
 | `/v1/users`, `/v1/api-tokens` and the `admin` sub-routes of commercial, support, services, managed and billing | `users.admin` |
 | Start, stop, restart, pause, resume | `vm.power` |

@@ -77,6 +77,14 @@ pub mod web {
         pod_events_handler, pod_yaml_handler, restart_pod_handler, ws_pod_exec, ws_pod_logs,
     };
 
+    #[path = "app_handlers.rs"]
+    mod app_handlers;
+    use app_handlers::{
+        app_capabilities_handler, app_events_handler, app_pods_handler, create_app_handler,
+        delete_app_handler, edit_app_handler, expose_app_handler, list_apps_handler,
+        restart_app_handler, scale_app_handler, start_app_handler, stop_app_handler,
+    };
+
     #[path = "hotplug_handlers.rs"]
     mod hotplug_handlers;
     use hotplug_handlers::*;
@@ -1495,6 +1503,19 @@ pub mod web {
             .route("/v1/pods/{ns}/{name}/events", get(pod_events_handler))
             .route("/v1/pods/{ns}/{name}/yaml", get(pod_yaml_handler))
             .route("/v1/namespaces", get(list_namespaces_handler))
+            .route("/v1/apps", get(list_apps_handler).post(create_app_handler))
+            .route("/v1/apps/capabilities", get(app_capabilities_handler))
+            .route(
+                "/v1/apps/{ns}/{name}",
+                put(edit_app_handler).delete(delete_app_handler),
+            )
+            .route("/v1/apps/{ns}/{name}/pods", get(app_pods_handler))
+            .route("/v1/apps/{ns}/{name}/events", get(app_events_handler))
+            .route("/v1/apps/{ns}/{name}/scale", post(scale_app_handler))
+            .route("/v1/apps/{ns}/{name}/stop", post(stop_app_handler))
+            .route("/v1/apps/{ns}/{name}/start", post(start_app_handler))
+            .route("/v1/apps/{ns}/{name}/restart", post(restart_app_handler))
+            .route("/v1/apps/{ns}/{name}/expose", post(expose_app_handler))
             // Kryton Windows control plane (server-side token; Zorvia auth at edge)
             .route("/v1/kryton/status", get(kryton_status))
             .route("/v1/kryton/capabilities", get(kryton_capabilities))

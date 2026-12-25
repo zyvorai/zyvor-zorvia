@@ -52,6 +52,14 @@ rules:
   - apiGroups: [""]
     resources: ["pods/exec"]
     verbs: ["create", "get"]
+  {{- if .Values.rbac.apps }}
+  # Apps page (cluster.admin only in the API): deploy and operate ready-made apps.
+  # Off by default (rbac.apps=true). Its Services, claims, Secrets, pods and events
+  # are covered by the rules above and below.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  {{- end }}
   # Rescue mode (cluster.admin only in the API): a privileged Job per
   # request that mounts a VM's own PVC and runs GuestKit against it.
   - apiGroups: ["batch"]
@@ -169,6 +177,14 @@ rules:
   - apiGroups: [""]
     resources: ["pods/exec"]
     verbs: ["create", "get"]
+  {{- if .Values.rbac.apps }}
+  # Apps page (cluster.admin only in the API): deploy and operate ready-made apps.
+  # Off by default (rbac.apps=true). Its Services, claims, Secrets, pods and events
+  # are covered by the rules above and below.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  {{- end }}
   # Rescue mode (cluster.admin only in the API): a privileged Job per
   # request that mounts a VM's own PVC and runs GuestKit against it.
   - apiGroups: ["batch"]
