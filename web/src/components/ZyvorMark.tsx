@@ -5,7 +5,7 @@
 // through currentColor so they work in light and dark. The orange is the single brand accent.
 const ORANGE = '#f97316'
 
-/** The in-app z: three strokes, the diagonal in the accent. No background tile. */
+/** The in-app z: the app icon's two interlocking halves, without a tile. The top half follows the page ink. */
 export default function ProductMark({
   className = 'w-6 h-6',
   title,
@@ -15,22 +15,17 @@ export default function ProductMark({
 }) {
   return (
     <svg
-      viewBox="0 0 512 512"
+      viewBox="24 24 464 464"
       className={className}
       role={title ? 'img' : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
       focusable="false"
-      fill="none"
-      strokeWidth="46"
-      strokeLinecap="round"
-      strokeLinejoin="round"
       style={{ color: 'var(--zf-ink, #1d1d1f)' }}
     >
       {title ? <title>{title}</title> : null}
-      <path d="M130 150H382" stroke="currentColor" />
-      <path d="M382 150L130 362" stroke={ORANGE} />
-      <path d="M130 362H382" stroke="currentColor" />
+      <path fill="currentColor" d="M40 159V116A76 76 0 0 1 116 40H396A76 76 0 0 1 472 116V299H241.65L441.65 159Z" />
+      <path fill={ORANGE} d="M472 353V396A76 76 0 0 1 396 472H116A76 76 0 0 1 40 396V213H270.35L70.35 353Z" />
     </svg>
   )
 }
