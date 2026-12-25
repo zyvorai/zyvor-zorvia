@@ -5,7 +5,7 @@ sidebar_position: 2
 
 # REST API reference
 
-All routes are served under `/api` on the same address as the console. This table is generated from the server's router (`build_router` in `src/api/http_server.rs`) for **439 route registrations** in 59 groups, so it lists what exists; it does not describe request or response bodies. Regenerate it with `scripts/gen-reference-docs.py rest`; CI fails when it is stale. Bodies are JSON. `GET /api/openapi.json` serves an OpenAPI document built by `src/api/openapi.rs`; it describes VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route in the table below.
+All routes are served under `/api` on the same address as the console. This table is generated from the server's router (`build_router` in `src/api/http_server.rs`) for **441 route registrations** in 59 groups, so it lists what exists; it does not describe request or response bodies. Regenerate it with `scripts/gen-reference-docs.py rest`; CI fails when it is stale. Bodies are JSON. `GET /api/openapi.json` serves an OpenAPI document built by `src/api/openapi.rs`; it describes VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route in the table below.
 
 ## Authentication
 
@@ -103,12 +103,14 @@ WebSocket routes (outside `/api`, same authentication): `/ws/console/{name}`, `/
 | GET | `/api/v1/apps/capabilities` |  |
 | DELETE, PUT | `/api/v1/apps/{ns}/{name}` |  |
 | GET | `/api/v1/apps/{ns}/{name}/events` |  |
+| POST | `/api/v1/apps/{ns}/{name}/expiry` |  |
 | POST | `/api/v1/apps/{ns}/{name}/expose` |  |
 | GET | `/api/v1/apps/{ns}/{name}/pods` |  |
 | POST | `/api/v1/apps/{ns}/{name}/restart` |  |
 | POST | `/api/v1/apps/{ns}/{name}/scale` |  |
 | POST | `/api/v1/apps/{ns}/{name}/start` |  |
 | POST | `/api/v1/apps/{ns}/{name}/stop` |  |
+| POST | `/api/v1/apps/{ns}/{name}/undo` |  |
 
 ### assistant
 
