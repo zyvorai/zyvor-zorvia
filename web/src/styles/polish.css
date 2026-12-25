@@ -39,3 +39,13 @@
   font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--zf-muted); border-bottom: 1px solid var(--zf-hairline);
 }
+
+/* VM page: one centred header — status, large name, specs, pill actions. */
+.vm-head.vm-hero { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; padding-top: 1.5rem; text-align: center; }
+.vm-hero-title { margin: 0.5rem 0 0; font-size: clamp(2.25rem, 1.4rem + 3vw, 4rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; overflow-wrap: anywhere; color: var(--zf-ink); }
+.vm-hero-specs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0; margin-top: 0.75rem; font-size: 1.0625rem; color: var(--zf-muted); }
+.vm-hero-specs > span + span::before { content: '·'; padding: 0 0.6rem; }
+.vm-hero .vm-head-actions { justify-content: center; width: auto; max-width: 100%; padding: 0; border: 0; background: transparent; }
+.vm-hero .vm-head-actions .zf-btn { min-height: 44px; padding-inline: 1.25rem; border-radius: 999px; }
+.vm-tabs .vm-tab-icon { display: none; }
+.vm-tabs button { min-height: 44px; padding-inline: 0.75rem; font-size: 0.875rem; }
