@@ -25,6 +25,9 @@ serviceAccount:
 rbac:
   create: true
   scope: cluster
+  # Apps page: lets Zorvia create, change and delete Deployments and StatefulSets
+  # (in every namespace with scope=cluster). Off by default.
+  apps: false
   # Optional near-cluster-admin SA for Rook operator bootstrap only.
   rookBootstrap: false
 

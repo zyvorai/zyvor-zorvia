@@ -32,6 +32,7 @@ import {
   type PodCapabilities,
   type PodSummary,
 } from '../api/pods'
+import { isVmLauncherPod } from '../utils/apps'
 
 const PodLogs = lazy(() => import('../components/PodLogs'))
 const PodExec = lazy(() => import('../components/PodExec'))
@@ -137,8 +138,13 @@ export default function Pods() {
 
   useEffect(() => {
     listNamespaces().then(setNamespaces).catch(() => setNamespaces([]))
-    podCapabilities().then(setCaps).catch(() => setCaps(ALL_POD_CAPABILITIES))
   }, [])
+
+  useEffect(() => {
+    podCapabilities(namespace || undefined)
+      .then(setCaps)
+      .catch(() => setCaps(ALL_POD_CAPABILITIES))
+  }, [namespace])
 
   const missing = (Object.keys(MISSING_RULE) as (keyof PodCapabilities)[]).filter((k) => !caps[k])
   const restartBlock = (p: PodSummary) =>
@@ -187,12 +193,15 @@ export default function Pods() {
 
   const removePod = async (pod: PodSummary) => {
     const managed = canRestart(pod)
+    const vm = isVmLauncherPod(pod)
     const ok = await confirm(
-      `Delete pod ${pod.name}?`,
-      managed
-        ? `${pod.namespace}/${pod.name} will be deleted. Its ${pod.owner_kind} will create a replacement.`
-        : `${pod.namespace}/${pod.name} is not managed by a controller — it will be gone for good.`,
-      { confirmLabel: 'Delete pod', variant: 'danger' },
+      vm ? `Stop the VM behind ${pod.name}?` : `Delete pod ${pod.name}?`,
+      vm
+        ? `${pod.namespace}/${pod.name} runs a virtual machine. Deleting it powers the VM off immediately, without a clean guest shutdown, and unsaved data can be lost. Whether it boots again depends on the VM's run strategy. To stop or restart a VM, use Virtual Machines.`
+        : managed
+          ? `${pod.namespace}/${pod.name} will be deleted. Its ${pod.owner_kind} will create a replacement.`
+          : `${pod.namespace}/${pod.name} is not managed by a controller — it will be gone for good.`,
+      { confirmLabel: 'Delete pod', variant: 'danger', requireText: vm ? pod.name : undefined },
     )
     if (!ok) return
     setBusy(podKey(pod))

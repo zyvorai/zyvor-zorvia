@@ -47,8 +47,9 @@ export interface PodCapabilities {
 
 export const ALL_POD_CAPABILITIES: PodCapabilities = { logs: true, exec: true, delete: true }
 
-export function podCapabilities(): Promise<PodCapabilities> {
-  return apiGet<PodCapabilities>('/api/v1/pods/capabilities')
+export function podCapabilities(namespace?: string): Promise<PodCapabilities> {
+  const qs = namespace ? `?namespace=${encodeURIComponent(namespace)}` : ''
+  return apiGet<PodCapabilities>(`/api/v1/pods/capabilities${qs}`)
 }
 
 export interface PodEvent {

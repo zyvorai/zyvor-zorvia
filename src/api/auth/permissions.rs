@@ -282,8 +282,11 @@ pub fn required_permission(method: &str, path: &str) -> Option<ApiPermission> {
         return Some(ApiPermission::ClusterAdmin);
     }
 
-    // Cluster-wide pod inventory, logs and exec are admin-only even on GET
-    if path.starts_with("/v1/pods") || path.starts_with("/v1/namespaces") {
+    // Cluster-wide pod inventory, logs, exec and apps are admin-only even on GET
+    if path.starts_with("/v1/pods")
+        || path.starts_with("/v1/namespaces")
+        || path.starts_with("/v1/apps")
+    {
         return Some(ApiPermission::ClusterAdmin);
     }
 
@@ -821,6 +824,12 @@ mod tests {
             ("GET", "/v1/pods/default/web/yaml"),
             ("GET", "/v1/pods/capabilities"),
             ("GET", "/v1/namespaces"),
+            ("GET", "/v1/apps"),
+            ("POST", "/v1/apps"),
+            ("GET", "/v1/apps/capabilities"),
+            ("PUT", "/v1/apps/default/web"),
+            ("DELETE", "/v1/apps/default/web"),
+            ("POST", "/v1/apps/default/web/scale"),
         ] {
             assert_eq!(
                 required_permission(method, path),

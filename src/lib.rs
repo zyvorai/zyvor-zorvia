@@ -35,6 +35,7 @@
 #[cfg(feature = "web")]
 pub mod ai;
 #[cfg(feature = "web")]
+pub mod apps;
 pub mod atlas;
 #[cfg(feature = "web")]
 pub mod certs;

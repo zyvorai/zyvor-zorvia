@@ -107,3 +107,23 @@ fn helm_chart_rbac_mentions_the_same_resources() {
         );
     }
 }
+
+/// Workload writes (the Apps page) are opt-in: no default install grants them.
+#[test]
+fn app_workload_rules_are_opt_in() {
+    for path in ["deploy/k8s.yaml", "deploy/k3s-zorvia-web.yaml"] {
+        for resource in ["deployments", "statefulsets"] {
+            for verb in ["create", "update", "patch", "delete"] {
+                assert!(
+                    !cluster_role_allows(path, "apps", resource, verb),
+                    "{path}: the default role must not grant {verb} on {resource}"
+                );
+            }
+        }
+    }
+    let extra = read("deploy/apps-rbac.yaml");
+    assert!(extra.contains(r#"resources: ["deployments", "statefulsets"]"#));
+    assert!(read("charts/zorvia/values.yaml").contains("\n  apps: false\n"));
+    let chart = read("charts/zorvia/templates/rbac.yaml");
+    assert_eq!(chart.matches("{{- if .Values.rbac.apps }}").count(), 2);
+}

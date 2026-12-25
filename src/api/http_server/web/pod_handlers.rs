@@ -79,7 +79,7 @@ fn container_state(cs: &ContainerStatus) -> String {
     "Unknown".into()
 }
 
-fn summarize(pod: Pod) -> PodSummary {
+pub(super) fn summarize(pod: Pod) -> PodSummary {
     let meta = pod.metadata;
     let spec = pod.spec.unwrap_or_default();
     let status = pod.status.unwrap_or_default();
@@ -165,10 +165,18 @@ pub async fn list_pods_handler(
         }
     }
     let api: Api<Pod> = match ns.as_deref() {
-        Some(ns) => Api::namespaced(client, ns),
-        None => Api::all(client),
+        Some(ns) => Api::namespaced(client.clone(), ns),
+        None => Api::all(client.clone()),
     };
-    match api.list(&ListParams::default()).await {
+    let listed = match api.list(&ListParams::default()).await {
+        Err(kube::Error::Api(s)) if s.code == 403 && ns.is_none() => {
+            Api::<Pod>::default_namespaced(client)
+                .list(&ListParams::default())
+                .await
+        }
+        other => other,
+    };
+    match listed {
         Ok(list) => {
             let mut pods: Vec<PodSummary> = list.items.into_iter().map(summarize).collect();
             pods.sort_by(|a, b| (&a.namespace, &a.name).cmp(&(&b.namespace, &b.name)));
@@ -184,8 +192,12 @@ pub async fn list_pods_handler(
 
 pub async fn list_namespaces_handler(State(state): State<SharedState>) -> impl IntoResponse {
     let client = state.read().await.kube_client.client();
-    let api: Api<Namespace> = Api::all(client);
+    let api: Api<Namespace> = Api::all(client.clone());
     match api.list(&ListParams::default()).await {
+        // A namespace-scoped install may only work in its own namespace.
+        Err(kube::Error::Api(s)) if s.code == 403 => {
+            Json(serde_json::json!({ "namespaces": [client.default_namespace()] })).into_response()
+        }
         Ok(list) => {
             let mut names: Vec<String> = list
                 .items
@@ -212,39 +224,64 @@ pub struct PodCapabilities {
     pub delete: bool,
 }
 
-async fn can_i(client: &kube::Client, verb: &str, subresource: Option<&str>) -> bool {
+/// SelfSubjectAccessReview for the service account. `namespace: None` asks
+/// cluster-wide; a namespace-scoped RoleBinding only answers for its own
+/// namespace, so a cluster-wide "no" is retried there.
+pub(super) async fn can_i_in(
+    client: &kube::Client,
+    namespace: Option<&str>,
+    group: &str,
+    verb: &str,
+    resource: &str,
+    subresource: Option<&str>,
+) -> bool {
     use k8s_openapi::api::authorization::v1::{
         ResourceAttributes, SelfSubjectAccessReview, SelfSubjectAccessReviewSpec,
     };
-    let review = SelfSubjectAccessReview {
-        spec: SelfSubjectAccessReviewSpec {
-            resource_attributes: Some(ResourceAttributes {
-                verb: Some(verb.into()),
-                resource: Some("pods".into()),
-                subresource: subresource.map(Into::into),
-                ..Default::default()
-            }),
-            ..Default::default()
-        },
-        ..Default::default()
-    };
     let api: Api<SelfSubjectAccessReview> = Api::all(client.clone());
-    match api.create(&Default::default(), &review).await {
-        Ok(r) => r.status.is_some_and(|s| s.allowed),
-        // Unknown ≠ denied: keep the action enabled; the kube call itself still enforces RBAC.
-        Err(e) => {
-            log::warn!("pods capability check ({verb} {subresource:?}) failed: {e}");
-            true
+    let scopes = match namespace {
+        Some(ns) => vec![Some(ns)],
+        None => vec![None, Some(client.default_namespace())],
+    };
+    for ns in scopes {
+        let review = SelfSubjectAccessReview {
+            spec: SelfSubjectAccessReviewSpec {
+                resource_attributes: Some(ResourceAttributes {
+                    group: Some(group.into()),
+                    namespace: ns.map(Into::into),
+                    verb: Some(verb.into()),
+                    resource: Some(resource.into()),
+                    subresource: subresource.map(Into::into),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        match api.create(&Default::default(), &review).await {
+            Ok(r) if r.status.as_ref().is_some_and(|s| s.allowed) => return true,
+            Ok(_) => {}
+            // Unknown ≠ denied: keep the action enabled; the kube call itself still enforces RBAC.
+            Err(e) => {
+                log::warn!("capability check ({verb} {resource} {subresource:?}) failed: {e}");
+                return true;
+            }
         }
     }
+    false
 }
 
-pub async fn pod_capabilities_handler(State(state): State<SharedState>) -> impl IntoResponse {
+pub async fn pod_capabilities_handler(
+    State(state): State<SharedState>,
+    Query(q): Query<PodListQuery>,
+) -> impl IntoResponse {
     let client = state.read().await.kube_client.client();
+    let ns = q.namespace.filter(|n| n != "all" && valid_k8s_name(n));
+    let ns = ns.as_deref();
     let (logs, exec, delete) = tokio::join!(
-        can_i(&client, "get", Some("log")),
-        can_i(&client, "create", Some("exec")),
-        can_i(&client, "delete", None),
+        can_i_in(&client, ns, "", "get", "pods", Some("log")),
+        can_i_in(&client, ns, "", "create", "pods", Some("exec")),
+        can_i_in(&client, ns, "", "delete", "pods", None),
     );
     Json(PodCapabilities { logs, exec, delete })
 }
@@ -303,7 +340,7 @@ fn kube_err(e: &kube::Error) -> axum::response::Response {
     (st, j).into_response()
 }
 
-fn caller(auth: &Option<axum::Extension<crate::api::auth::AuthIdentity>>) -> String {
+pub(super) fn caller(auth: &Option<axum::Extension<crate::api::auth::AuthIdentity>>) -> String {
     auth.as_ref()
         .and_then(|a| a.0.username.clone())
         .unwrap_or_else(|| "api-token".into())
