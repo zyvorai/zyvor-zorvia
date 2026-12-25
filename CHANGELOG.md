@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Apps: **Undo** for the last scale, stop, start or edit of an app. The previous values are kept in an annotation on the workload, the dialog lists what will be restored, and undo is refused if the replicas or pod template changed since. Values that look like secrets are never saved, so those are not restored. Delete and restart cannot be undone.
+- Apps: **Keep for** 1, 2 or 24 hours when deploying (the default is forever). The server removes an expired app and its Service, and its generated password Secret when there is no volume; volumes, and the Secret needed to reuse them, are kept. The page shows the time left with **Keep** and **Extend**. New routes (`cluster.admin`): `POST /api/v1/apps/{ns}/{name}/undo` and `/expiry`. No new Kubernetes permissions.
+
 ### Fixed
 - Web console: experimental pages that are switched off (Fleet, Disaster Recovery, Certificates, Volume Encryption, Autoscaler) are left out of the menus and command palette; their URLs still explain how to enable them. `GET /api/v1/features` reports this as `console_pages`.
 - Web console: Snapshots lists every VM's snapshots on open and offers a VM picker instead of asking for a typed VM name.

@@ -30,6 +30,17 @@ export interface AppSummary {
   node_port: number | null
   volume_size: string | null
   created: string | null
+  /** When the app removes itself; null means never. */
+  expires_at: string | null
+  removing: boolean
+  undo: UndoInfo | null
+}
+
+export interface UndoInfo {
+  id: string
+  action: 'scale' | 'stop' | 'start' | 'edit'
+  restores: string[]
+  keeps: string[]
 }
 
 export interface CreateApp {
@@ -42,6 +53,7 @@ export interface CreateApp {
   replicas: number
   volume_gb: number
   mount_path?: string
+  keep_hours?: number
 }
 
 export interface AppEvent {
@@ -94,6 +106,15 @@ export function editApp(namespace: string, name: string, change: { image?: strin
 
 export function exposeApp(namespace: string, name: string, type: ExposeType): Promise<{ node_port: number | null }> {
   return apiPost(`${appPath(namespace, name)}/expose`, { type })
+}
+
+export function undoApp(namespace: string, name: string, id: string): Promise<unknown> {
+  return apiPost(`${appPath(namespace, name)}/undo`, { id })
+}
+
+/** `null` keeps the app forever; a number adds that many hours. */
+export function setAppExpiry(namespace: string, name: string, hours: number | null): Promise<unknown> {
+  return apiPost(`${appPath(namespace, name)}/expiry`, { hours })
 }
 
 export function deleteApp(namespace: string, name: string, volumes: VolumeChoice): Promise<void> {

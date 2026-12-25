@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { describe, expect, it } from 'vitest'
-import { formatEnv, hasMultilineEnv, isVmLauncherPod, parseEnv } from './apps'
+import { formatEnv, hasMultilineEnv, isVmLauncherPod, parseEnv, timeLeft } from './apps'
 
 describe('parseEnv', () => {
   it('reads KEY=value lines, keeping "=" in values and skipping comments', () => {
@@ -29,5 +29,16 @@ describe('isVmLauncherPod', () => {
     expect(isVmLauncherPod({ name: 'x', owner_kind: 'VirtualMachineInstance' })).toBe(true)
     expect(isVmLauncherPod({ name: 'virt-launcher-web-abc', owner_kind: null })).toBe(true)
     expect(isVmLauncherPod({ name: 'web-1', owner_kind: 'ReplicaSet' })).toBe(false)
+  })
+})
+
+describe('timeLeft', () => {
+  const now = Date.parse('2026-12-25T10:00:00Z')
+  it('shows the largest two units and never goes negative', () => {
+    expect(timeLeft('2026-12-25T10:12:30Z', now)).toBe('12m')
+    expect(timeLeft('2026-12-25T11:05:00Z', now)).toBe('1h 05m')
+    expect(timeLeft('2026-12-26T12:00:00Z', now)).toBe('1d 2h')
+    expect(timeLeft('2026-12-25T10:00:30Z', now)).toBe('under 1m')
+    expect(timeLeft('2026-12-25T09:00:00Z', now)).toBe('under 1m')
   })
 })

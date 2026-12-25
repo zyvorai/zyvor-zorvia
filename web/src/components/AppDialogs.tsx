@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useState } from 'react'
-import { deleteApp, editApp, scaleApp, type AppSummary, type VolumeChoice } from '../api/apps'
+import { deleteApp, editApp, scaleApp, undoApp, type AppSummary, type VolumeChoice } from '../api/apps'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
 import { formatEnv, hasMultilineEnv, parseEnv } from '../utils/apps'
@@ -110,6 +110,51 @@ export function EditDialog({ app, onClose, onDone }: Props) {
           </button>
           <button type="submit" className="zf-btn zf-btn-primary zf-btn-sm" disabled={busy || !!parsed.error}>
             Save
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export function UndoDialog({ app, onClose, onDone }: Props) {
+  const { busy, run } = useRun(onDone)
+  // Held from opening, so a refresh cannot swap what is being confirmed.
+  const [undo] = useState(app.undo)
+  if (!undo) return null
+  return (
+    <Modal open onClose={onClose}>
+      <form
+        className="p-5 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void run(`Undid the last ${undo.action} of ${app.name}`, `Could not undo on ${app.name}`, () =>
+            undoApp(app.namespace, app.name, undo.id),
+          )
+        }}
+      >
+        <h2 className="text-lg font-semibold text-[var(--zf-ink)]">
+          Undo the last {undo.action} of {app.name}?
+        </h2>
+        <p className="text-sm text-[var(--zf-secondary)]">This restores:</p>
+        <ul className="list-disc pl-5 text-sm break-all">
+          {undo.restores.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        {undo.keeps.length > 0 && (
+          <ul className="list-disc pl-5 text-sm text-[var(--zf-warning-text)]">
+            {undo.keeps.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="zf-btn zf-btn-secondary zf-btn-sm" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="zf-btn zf-btn-primary zf-btn-sm" disabled={busy}>
+            Undo
           </button>
         </div>
       </form>
