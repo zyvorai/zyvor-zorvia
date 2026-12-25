@@ -176,7 +176,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
         }}
       />
 
-      <header className="console-topbar" ref={navRef}>
+      <header className={`console-topbar${mobileNav ? ' menu-open' : ''}`} ref={navRef}>
         <button
           type="button"
           className="console-icon-btn console-menu-toggle"
@@ -287,24 +287,27 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
           </button>
           <ConnectionStatus />
           <AssistantLauncher />
-          <WhatsNew />
-          <ThemePicker />
-          <ThemeToggle />
-          <span className="console-user" title={user?.username}>
-            <span className="console-avatar" aria-hidden>
-              {(user?.username?.[0] ?? '?').toUpperCase()}
+          {/* On phones these move to a row at the top of the open menu (topbar.css). */}
+          <div className="console-nav-secondary">
+            <WhatsNew />
+            <ThemePicker />
+            <ThemeToggle />
+            <span className="console-user" title={user?.username}>
+              <span className="console-avatar" aria-hidden>
+                {(user?.username?.[0] ?? '?').toUpperCase()}
+              </span>
+              <span className="console-user-name">{user?.username}</span>
             </span>
-            <span className="console-user-name">{user?.username}</span>
-          </span>
-          <button
-            type="button"
-            className="console-icon-btn"
-            onClick={onLogout}
-            title="Sign out"
-            aria-label="Log out"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-          </button>
+            <button
+              type="button"
+              className="console-icon-btn"
+              onClick={onLogout}
+              title="Sign out"
+              aria-label="Log out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </header>
 
