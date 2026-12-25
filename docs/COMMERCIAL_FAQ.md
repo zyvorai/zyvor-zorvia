@@ -3,7 +3,7 @@
 Prices referenced here are the launch prices in [PRICING.md](PRICING.md).
 
 **Do I need a license?**
-Yes. Production Use requires a commercial license from Zyvor AI Labs Private Limited (sales@zyvor.dev); a 30-day trial is available on request (a paid evaluation Order at no charge). See [LICENSE](https://github.com/zyvorai/zyvor-zorvia/blob/main/LICENSE) and [NOTICE](https://github.com/zyvorai/zyvor-zorvia/blob/main/NOTICE).
+Yes. Production Use beyond 3 nodes (see the [Free Use Addendum](https://github.com/zyvorai/zyvor-zorvia/blob/main/FREE-USE-ADDENDUM.md)) requires a commercial license from Zyvor AI Labs Private Limited (sales@zyvor.dev); Evaluation is free for 60 days, and up to 3 nodes are free, under the [Free Use Addendum](https://github.com/zyvorai/zyvor-zorvia/blob/main/FREE-USE-ADDENDUM.md). See [LICENSE](https://github.com/zyvorai/zyvor-zorvia/blob/main/LICENSE) and [NOTICE](https://github.com/zyvorai/zyvor-zorvia/blob/main/NOTICE).
 
 **What do I pay for, then?**
 The commercial license for Production Use, and services around the software: production support, deployment, migration, training and managed operations. Support is a paid service contract.

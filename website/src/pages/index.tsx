@@ -193,7 +193,7 @@ function EnterpriseCTA() {
           Want to talk it through?
         </Heading>
         <p className={styles.enterpriseCopy}>
-          A 30-day trial is available on request from sales@zyvor.dev; production and any other use needs a paid Order. Reach out if
+          Under the Free Use Addendum, evaluation is free for 60 days on any number of nodes (no production use), and use on up to 3 nodes for your own internal operations, production included, is free; beyond that a paid Order is needed. Reach out if
           you want to talk through a KubeVirt rollout or what Zorvia looks
           like at fleet scale.
         </p>
