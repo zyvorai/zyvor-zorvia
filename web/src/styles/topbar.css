@@ -35,10 +35,10 @@
   border: 1px solid var(--zf-hairline);
   border-radius: 6px;
 }
-@media (min-width: 1440px) { .console-search-btn { min-width: 12.5rem; } .console-search-btn kbd { margin-left: auto; } }
+@media (min-width: 1680px) { .console-search-btn { min-width: 12.5rem; } .console-search-btn kbd { margin-left: auto; } }
 /* Laptop widths: ten nav items, the search box, status pill and account do not fit side by side, so
  * the wordmark, the search label and the account name drop out (each keeps its accessible name). */
-@media (min-width: 1180px) and (max-width: 1439px) {
+@media (min-width: 1180px) and (max-width: 1679px) {
   .console-brand-word { display: none; }
   .console-brand-mark { display: block; }
   .console-search-btn { width: 36px; padding: 0; justify-content: center; }

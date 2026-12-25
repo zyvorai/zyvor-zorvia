@@ -10,8 +10,7 @@ import { listSnapshots, createSnapshotWithRetry, deleteSnapshot, revertSnapshot,
 import { listAuditLogs, AuditLog } from '../api/audit'
 import {
   Play, Square, RotateCw, Trash2, Info, Activity, HardDrive,
-  Network, Camera, Terminal, Cpu, MemoryStick, Pause, Wifi,
-  AlertCircle, Loader2, RefreshCw, Plus, Plug, Usb, Cloud, Settings, Wrench, MonitorPlay, Copy, Bot, Sparkles,
+  Network, Camera, Terminal, Pause, AlertCircle, Loader2, RefreshCw, Plus, Plug, Usb, Cloud, Settings, Wrench, MonitorPlay, Copy, Bot, Sparkles,
 } from 'lucide-react'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { useToastContext } from '../contexts/ToastContext'
@@ -179,34 +178,23 @@ export default function VMDetails() {
     <div className="space-y-6 min-w-0 max-w-full">
       {!canWrite && <ReadOnlyNotice />}
 
-      {/* Header */}
-      <div className="vm-head flex items-start justify-between gap-4 min-w-0 flex-wrap">
-        <div className="min-w-0">
-          <div className="flex items-center gap-3 mb-1 flex-wrap">
-            <h1 className="text-2xl font-bold text-[var(--zf-ink)]">{vm.name}</h1>
-            <StatusBadge status={vm.state} />
+      {/* Header: status, name and specs, then the actions */}
+      <div className="vm-head vm-hero min-w-0">
+        <div className="min-w-0 max-w-full">
+          <StatusBadge status={vm.state} />
+          <h1 className="vm-hero-title">{vm.name}</h1>
+          <div className="vm-hero-specs">
+            <span>{vcpuLabel(vm)}</span>
+            <span>{memoryLabel(vm)}</span>
+            {vm.ip && <span className="font-mono">{vm.ip}</span>}
+          </div>
+          <div className="flex items-center justify-center gap-2 mt-2 flex-wrap">
             <CopyButton text={vm.name} label="Copy name" successMessage="VM name copied" />
             <CopyButton
               text={`/api/v1/vms/${vm.name}`}
               label="API path"
               successMessage="API path copied"
             />
-          </div>
-          <div className="flex items-center gap-3 text-sm text-[var(--zf-muted)]">
-            <span className="flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5" />
-              {vcpuLabel(vm)}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <MemoryStick className="w-3.5 h-3.5" />
-              {memoryLabel(vm)}
-            </span>
-            {vm.ip && (
-              <span className="flex items-center gap-1.5 font-mono text-xs">
-                <Wifi className="w-3.5 h-3.5" />
-                {vm.ip}
-              </span>
-            )}
           </div>
         </div>
 
@@ -262,8 +250,7 @@ export default function VMDetails() {
       {/* Tabs — auto-fill grid wraps into rows; never forces horizontal page scroll */}
       <div className="border-b border-[var(--zf-hairline)] min-w-0 max-w-full">
         <nav
-          className="vm-tabs grid w-full min-w-0 gap-x-0.5 gap-y-0 -mb-px"
-          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(7.25rem, 1fr))' }}
+          className="vm-tabs flex w-full min-w-0 flex-wrap justify-center gap-x-1 -mb-px"
           aria-label="VM sections"
         >
           {tabs.map((tab) => {
@@ -280,7 +267,7 @@ export default function VMDetails() {
                     : 'text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <Icon className="vm-tab-icon w-3.5 h-3.5 shrink-0" />
                 {tab.label}
                 {isActive && (
                   <div className="absolute bottom-0 left-1 right-1 h-0.5 bg-[var(--zf-link)] rounded-full" />
