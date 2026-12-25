@@ -49,3 +49,38 @@
 .vm-hero .vm-head-actions .zf-btn { min-height: 44px; padding-inline: 1.25rem; border-radius: 999px; }
 .vm-tabs .vm-tab-icon { display: none; }
 .vm-tabs button { min-height: 44px; padding-inline: 0.75rem; font-size: 0.875rem; }
+
+/* VM overview: display, one next step, three numbers, help and history, then a plain list. */
+.vm-overview { display: flex; flex-direction: column; gap: 1.25rem; max-width: 65rem; margin-inline: auto; }
+.vm-display { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 47.5rem; aspect-ratio: 16 / 9; margin: 0 auto 0.5rem; padding: 1rem; text-align: center; color: var(--zf-muted); background: var(--zf-well); border: 10px solid var(--zf-tile); border-radius: 20px; box-shadow: var(--zf-card-shadow-hover); }
+a.vm-display { color: var(--zf-link); font-weight: 600; }
+a.vm-display:focus-visible { outline: 2px solid var(--zf-cta); outline-offset: 2px; }
+.vm-overview .vm-card { padding: 2rem; border-radius: 28px; }
+.vm-overview h2 { margin: 0; font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; color: var(--zf-ink); }
+.vm-overview h3 { margin: 0; font-size: 1.125rem; font-weight: 600; color: var(--zf-ink); }
+.vm-card p { margin: 0.5rem 0 0; color: var(--zf-muted); overflow-wrap: anywhere; }
+.vm-overview .vm-pill { min-height: 44px; padding-inline: 1.5rem; margin-top: 1rem; border-radius: 999px; }
+.vm-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem; }
+.vm-next > div { flex: 1 1 26rem; }
+.vm-overview .vm-next .vm-pill { margin-top: 0; }
+.vm-kicker { margin-bottom: 0.25rem; font-size: 0.9375rem; font-weight: 600; }
+.vm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.25rem; }
+.vm-stat { display: flex; flex-direction: column; gap: 0.75rem; }
+.vm-stat-label { font-weight: 600; color: var(--zf-muted); }
+.vm-stat-value { font-size: 3.5rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--zf-ink); font-variant-numeric: tabular-nums; }
+.vm-stat-value small { font-size: 1.5rem; letter-spacing: 0; color: var(--zf-muted); }
+.vm-meter { height: 6px; border-radius: 3px; background: var(--zf-hairline); overflow: hidden; }
+.vm-meter > div { height: 100%; border-radius: 3px; background: var(--zf-cta); }
+.vm-stat-sub { font-size: 0.9375rem; color: var(--zf-muted); }
+.vm-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.25rem; }
+.vm-pair-single { grid-template-columns: 1fr; }
+.vm-note { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--zf-hairline); }
+.vm-card ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.vm-card li { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.875rem 0; border-bottom: 1px solid var(--zf-hairline); }
+.vm-card li span + span { font-size: 0.875rem; }
+.vm-details-list { padding: 2rem 0.25rem 0; }
+.vm-details-list dl { margin: 0.75rem 0 0; }
+.vm-details-list dl > div { display: flex; justify-content: space-between; gap: 1.5rem; padding: 1.125rem 0; border-bottom: 1px solid var(--zf-hairline); }
+.vm-details-list dt { color: var(--zf-muted); }
+.vm-details-list dd { margin: 0; text-align: right; color: var(--zf-ink); overflow-wrap: anywhere; min-width: 0; }
+.vm-hero .vm-head-actions .zf-btn-ghost { background: var(--zf-tile); }

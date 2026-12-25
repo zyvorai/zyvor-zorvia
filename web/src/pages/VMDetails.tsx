@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
-import { cpuCount, memoryLabel, vcpuLabel } from '../utils/vmSize'
+import { memoryLabel, vcpuLabel } from '../utils/vmSize'
 import { useParams, useNavigate, Link } from 'react-router'
 import { getVM, getMetrics, deleteVM, addPortForward, removePortForward, getVMLogs, VM, VMMetrics, VMLogEntry } from '../api/vm'
 import { listDisks, resizeDisk, listInterfaces, VmDisk, VmInterface } from '../api/diskNetwork'
@@ -38,6 +38,7 @@ import GuestAgentTab from './vm-details/GuestAgentTab'
 import CloudInitTab from './vm-details/CloudInitTab'
 import AdvancedTab from './vm-details/AdvancedTab'
 import RescueTab from './vm-details/RescueTab'
+import OverviewTab from './vm-details/OverviewTab'
 import AiTab from './vm-details/AiTab'
 import { AnsiText } from '../components/AnsiText'
 import { AppleTerminalFrame } from '../components/AppleTerminalFrame'
@@ -280,7 +281,7 @@ export default function VMDetails() {
 
       {/* Tab Content */}
       <div className="animate-fade-in">
-        {activeTab === 'overview' && <OverviewTab vm={vm} onRetryStart={handleStart} />}
+        {activeTab === 'overview' && <OverviewTab key={vm.name} vm={vm} canWrite={canWrite} onStart={handleStart} onResume={handleResume} onOpenTab={setActiveTab} />}
         {activeTab === 'metrics' && <MetricsTab vm={vm} />}
         {activeTab === 'disks' && <DisksTab vm={vm} />}
         {activeTab === 'network' && <NetworkTab vm={vm} onUpdated={loadVM} />}
@@ -329,64 +330,6 @@ function ActionBtn({ onClick, color, icon: Icon, label }: {
       <Icon className="w-3.5 h-3.5" />
       {label}
     </button>
-  )
-}
-
-function InfoRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="flex items-center justify-between py-2.5 border-b border-[var(--zf-hairline)]/50 last:border-b-0">
-      <dt className="text-sm text-[var(--zf-muted)]">{label}</dt>
-      <dd className={`text-sm text-[var(--zf-ink)] ${mono ? 'font-mono text-xs' : ''}`}>{value}</dd>
-    </div>
-  )
-}
-
-function OverviewTab({ vm, onRetryStart }: { vm: VM; onRetryStart: () => void }) {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {vm.state === 'failed' && vm.last_error && (
-        <div className="md:col-span-2">
-          <ErrorBanner
-            title="This VM failed to start"
-            headline={vm.last_error}
-            tone="red"
-            onRetry={onRetryStart}
-            retryLabel="Try starting again"
-          />
-        </div>
-      )}
-      <div className="zf-panel p-5">
-        <h3 className="text-sm font-medium text-[var(--zf-muted)] mb-3">Configuration</h3>
-        <dl>
-          <InfoRow label="Name" value={vm.name} />
-          <InfoRow label="State" value={vm.state} />
-          <InfoRow label="Image" value={vm.image} mono />
-          {vm.ip && <InfoRow label="IP Address" value={vm.ip} mono />}
-          {vm.pid && <InfoRow label="PID" value={String(vm.pid)} mono />}
-        </dl>
-      </div>
-
-      <div className="zf-panel p-5">
-        <h3 className="text-sm font-medium text-[var(--zf-muted)] mb-3">Resources</h3>
-        <dl>
-          <InfoRow label="vCPUs" value={cpuCount(vm)} />
-          <InfoRow label="Memory" value={memoryLabel(vm)} />
-        </dl>
-
-        {vm.tags && vm.tags.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-[var(--zf-hairline)]">
-            <span className="text-sm text-[var(--zf-muted)] block mb-2">Tags</span>
-            <div className="flex flex-wrap gap-1.5">
-              {vm.tags.map((tag) => (
-                <span key={tag} className="px-2 py-0.5 rounded text-xs font-medium bg-[var(--zf-canvas)] border border-[var(--zf-hairline)] text-[var(--zf-muted)]">
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
   )
 }
 
