@@ -507,8 +507,8 @@ Many items once listed as “next” here now ship elsewhere:
 | Web console & Fabric API | [WEB_CONSOLE.md](WEB_CONSOLE.md) |
 | Drift / plan / guest insight | [DRIFT_GUARD.md](DRIFT_GUARD.md), [CHANGE_PLANNER.md](CHANGE_PLANNER.md), [GUEST_INSIGHT.md](GUEST_INSIGHT.md) |
 
-Near-term product roadmap (registry Terraform provider, etc.) lives in the root [README.md](../README.md) and [CHANGELOG.md](../CHANGELOG.md).
+Near-term product roadmap (registry Terraform provider, etc.) lives in the root [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) and [CHANGELOG.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md).
 
 ---
 
-See the main [README.md](../README.md) for basic usage, [WEB_CONSOLE.md](WEB_CONSOLE.md) for the web API, and [DEVELOPMENT.md](../DEVELOPMENT.md) for development details.
+See the main [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) for basic usage, [WEB_CONSOLE.md](WEB_CONSOLE.md) for the web API, and [DEVELOPMENT.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/DEVELOPMENT.md) for development details.

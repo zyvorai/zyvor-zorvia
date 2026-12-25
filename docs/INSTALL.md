@@ -2,7 +2,7 @@
 
 Cluster install, the one-command deploy, signing in and a first VM.
 
-[Back to the README](../README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md)
 
 
 One binary, one Helm chart — bring your own KubeVirt cluster. Requires Rust **1.89+**, a kubeconfig, and a cluster with **KubeVirt** (CDI optional for golden images / CDI clone).
@@ -40,7 +40,7 @@ admin password once, and exits non-zero unless `/api/v1/health` returns 200. Ima
 The password the script prints is stored in the `zorvia-auth` Secret and handed to the server as `ZORVIA_ADMIN_PASSWORD`, so it is a password you
 provide and the console does not force a change; rotate it after first sign-in. Only when `ZORVIA_ADMIN_PASSWORD` is unset on a fresh database does the
 server generate one (written to `bootstrap-admin-password` next to the auth database); that account must change its password at first sign-in, and
-the console shows a change-password page until it does. Details: [SECURITY.md](../SECURITY.md).
+the console shows a change-password page until it does. Details: [SECURITY.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/SECURITY.md).
 
 **Signing in later.** The password is not shown again after the first deploy, but it is always in the Secret. Copy it straight to the clipboard, so it never
 lands in your terminal scrollback or shell history, then paste it into the sign-in page (user `admin`):

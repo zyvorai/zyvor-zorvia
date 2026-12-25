@@ -2,7 +2,7 @@
 
 What Zorvia does, AI assistants, the console, how it fits together, support services and every guide.
 
-[Back to the README](../README.md)
+[Back to the README](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md)
 
 ## What you can do
 
@@ -17,7 +17,7 @@ What Zorvia does, AI assistants, the console, how it fits together, support serv
 
 ## What's new
 
-**0.9.0 (2026-12-12), the console and agents release.** Images `ghcr.io/zyvorai/zorvia:0.9.0` and `:latest`, and a `zorvia-linux-amd64` binary, are on the [release page](https://github.com/zyvorai/zyvor-zorvia/releases). It is the first published image since 0.7.4, so it also carries everything from 0.8.0 and 0.8.1 ([changelog](../CHANGELOG.md), [upgrade notes](UPGRADE.md)).
+**0.9.0 (2026-12-12), the console and agents release.** Images `ghcr.io/zyvorai/zorvia:0.9.0` and `:latest`, and a `zorvia-linux-amd64` binary, are on the [release page](https://github.com/zyvorai/zyvor-zorvia/releases). It is the first published image since 0.7.4, so it also carries everything from 0.8.0 and 0.8.1 ([changelog](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md), [upgrade notes](UPGRADE.md)).
 
 - **A redesigned console**: new Zorvia mark, single-screen sign-in, a fleet-overview dashboard, a pill top bar with a command palette, a rebuilt VM list, one state palette across every page and a phone layout. Design rules: [docs/DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 - **A stronger MCP endpoint**: role-filtered tool lists, more read-only tools, `plan_change` previews, signed single-use approval tokens for destructive tools, resources and prompts, and an audit marker. [docs/MCP.md](MCP.md)
@@ -27,7 +27,7 @@ What Zorvia does, AI assistants, the console, how it fits together, support serv
 
 **0.8.0, the experimental-features release**: nine groups of opt-in Experimental features, each needing `ZORVIA_EXPERIMENTAL=1` and usually its own switch ([docs/FEATURE_MATURITY.md](FEATURE_MATURITY.md)): disk image upload, an autoscaler loop (recommendation-only by default), SAML SSO (needs the `saml` cargo feature, not in the published image), rescue-mode extras, golden-image scan and sign gates, volume envelope encryption, DR replication pairs, resource pools and certificate lifecycle. They are verified by unit tests, mock servers and fake stores only; none has run against a live cluster, a real IdP or a real cloud KMS.
 
-Older releases (0.4 to 0.7: backups and tenancy, HA, MCP, easy deploy): see the [changelog](../CHANGELOG.md).
+Older releases (0.4 to 0.7: backups and tenancy, HA, MCP, easy deploy): see the [changelog](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md).
 
 ## Built for AI assistants
 
@@ -130,11 +130,11 @@ Delivery is phased. Catalog, quote requests, contracts and coverage are implemen
 | Adopting an existing KubeVirt cluster | [docs/adopt-existing-kubevirt-cluster.md](adopt-existing-kubevirt-cluster.md) |
 | Feature maturity and roadmap | [docs/roadmap.md](roadmap.md) · [docs/FEATURE_MATURITY.md](FEATURE_MATURITY.md) |
 | Lab deploy, pods, OIDC | [docs/LAB.md](LAB.md) · [docs/PODS.md](PODS.md) · [docs/OIDC_LAB.md](OIDC_LAB.md) |
-| Development | [docs/develop.md](develop.md) · [DEVELOPMENT.md](../DEVELOPMENT.md) · [QUICK_REFERENCE.md](../QUICK_REFERENCE.md) |
+| Development | [docs/develop.md](develop.md) · [DEVELOPMENT.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/DEVELOPMENT.md) · [QUICK_REFERENCE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/QUICK_REFERENCE.md) |
 
 ## Project security
 
-No `unsafe` on the product path. CORS off unless configured. TLS verification enforced. Console, VNC and SSH sockets are permission-checked, origin-checked and audited; users can be confined to namespaces; sign-in is throttled, MFA re-enrolment needs proof, and sessions can be revoked (`POST /api/v1/auth/logout`). Lab mode is off by default. Profile/blueprint storage blocks path traversal. API errors are sanitized; auth inputs bounded. Report privately via [GitHub Security Advisories](https://github.com/zyvorai/zyvor-zorvia/security/advisories) or `info@zyvor.dev` — [SECURITY.md](../SECURITY.md).
+No `unsafe` on the product path. CORS off unless configured. TLS verification enforced. Console, VNC and SSH sockets are permission-checked, origin-checked and audited; users can be confined to namespaces; sign-in is throttled, MFA re-enrolment needs proof, and sessions can be revoked (`POST /api/v1/auth/logout`). Lab mode is off by default. Profile/blueprint storage blocks path traversal. API errors are sanitized; auth inputs bounded. Report privately via [GitHub Security Advisories](https://github.com/zyvorai/zyvor-zorvia/security/advisories) or `info@zyvor.dev` — [SECURITY.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/SECURITY.md).
 
 ## Part of the Zyvor stack
 

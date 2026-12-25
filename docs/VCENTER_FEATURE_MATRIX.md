@@ -46,4 +46,4 @@ The maintenance `--force` switch is intentionally explicit. It can stop a worklo
 
 ## Related
 
-- [GOLDEN_IMAGES.md](GOLDEN_IMAGES.md) · [SNAPSHOTS.md](SNAPSHOTS.md) · [GUEST_INSIGHT.md](GUEST_INSIGHT.md) · root [README.md](../README.md)
+- [GOLDEN_IMAGES.md](GOLDEN_IMAGES.md) · [SNAPSHOTS.md](SNAPSHOTS.md) · [GUEST_INSIGHT.md](GUEST_INSIGHT.md) · root [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md)

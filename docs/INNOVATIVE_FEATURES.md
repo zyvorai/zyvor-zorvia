@@ -451,7 +451,7 @@ Custom profile/blueprint CRUD and cost tooling already ship in the CLI (`zorvia 
 - [DRIFT_GUARD.md](DRIFT_GUARD.md) / [CHANGE_PLANNER.md](CHANGE_PLANNER.md) / [GUEST_INSIGHT.md](GUEST_INSIGHT.md)
 - [THEME.md](THEME.md) — theme system
 - [WEB_CONSOLE.md](WEB_CONSOLE.md) — web UI and HTTP/WS API
-- [README.md](../README.md) — project overview
+- [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/README.md) — project overview
 
 ---
 
