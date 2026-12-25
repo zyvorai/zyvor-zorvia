@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Zorvia">
-  <title>Zorvia</title>
-  <rect width="512" height="512" rx="112" fill="#0f0f12"/>
-  <g  fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="76"><path d="M132 156H380" stroke="#f5f5f7"/><path d="M380 156L132 356" stroke="#f97316"/><path d="M132 356H380" stroke="#f5f5f7"/></g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 24 464 464" role="img" aria-label="Zorvia"><title>Zorvia</title><style>.i{fill:#1d1d1f}@media(prefers-color-scheme:dark){.i{fill:#f5f5f7}}</style><path class="i" d="M40 159V116A76 76 0 0 1 116 40H396A76 76 0 0 1 472 116V299H241.65L441.65 159Z"/><path fill="#f97316" d="M472 353V396A76 76 0 0 1 396 472H116A76 76 0 0 1 40 396V213H270.35L70.35 353Z"/></svg>
