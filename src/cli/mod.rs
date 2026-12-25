@@ -2803,6 +2803,447 @@ fn parse_duration_arg(s: &str) -> Result<std::time::Duration, String> {
     }
 }
 
+/// Connection options for the commands that call a running Zorvia API (`dr`, `volume`, `rescue`).
+#[derive(Args, Debug, Clone)]
+pub struct RemoteArgs {
+    /// Base URL of the Zorvia API, e.g. https://zorvia.example.com:30152
+    #[arg(long, env = "ZORVIA_URL", global = true)]
+    pub url: Option<String>,
+
+    /// API token (prefer the environment variable)
+    #[arg(long, env = "ZORVIA_TOKEN", hide_env_values = true, global = true)]
+    pub token: Option<String>,
+
+    /// Accept an untrusted TLS certificate (lab clusters with a self-signed cert)
+    #[arg(long, global = true)]
+    pub insecure: bool,
+
+    /// PEM file with the CA certificate that signed the server's certificate
+    #[arg(long, global = true)]
+    pub ca_cert: Option<String>,
+
+    /// Output format (table, yaml, json)
+    #[arg(short, long, default_value = "table", global = true)]
+    pub output: String,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum PoolCommands {
+    /// List pools with usage and limit status
+    List,
+
+    /// Define a pool with optional limits (evaluated read-only; advisory at VM create)
+    Create {
+        /// Pool name (lowercase letters, digits, '-')
+        name: String,
+        /// Short description
+        #[arg(long)]
+        description: Option<String>,
+        /// Maximum number of VMs
+        #[arg(long)]
+        max_vms: Option<u64>,
+        /// Maximum total vCPUs
+        #[arg(long)]
+        max_vcpus: Option<u64>,
+        /// Maximum total memory in MiB
+        #[arg(long)]
+        max_memory_mib: Option<u64>,
+    },
+
+    /// Show one pool with its member VMs
+    Show {
+        /// Pool name
+        name: String,
+    },
+
+    /// Usage versus limits for one pool (read-only)
+    Report {
+        /// Pool name
+        name: String,
+    },
+
+    /// Datacenter > cluster > folder > pool view
+    Hierarchy,
+
+    /// Add a VM to a pool (sets the pool.zorvia.io/<pool> label)
+    Assign {
+        /// Pool name
+        pool: String,
+        /// VM name
+        vm: String,
+        /// VM namespace (default: the server's)
+        #[arg(long)]
+        namespace: Option<String>,
+    },
+
+    /// Remove a VM from a pool
+    Unassign {
+        /// Pool name
+        pool: String,
+        /// VM name
+        vm: String,
+        /// VM namespace (default: the server's)
+        #[arg(long)]
+        namespace: Option<String>,
+    },
+
+    /// Delete a pool definition (refused while VMs are members unless --unassign)
+    Delete {
+        /// Pool name
+        name: String,
+        /// Also remove the pool label from every member VM
+        #[arg(long)]
+        unassign: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum DrCommands {
+    /// Disaster-recovery pairs (Experimental: needs ZORVIA_EXPERIMENTAL=1 on the server)
+    Pair {
+        #[command(subcommand)]
+        cmd: DrPairCommands,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum DrPairCommands {
+    /// List pairs with their RPO/RTO status
+    List,
+
+    /// Create a pair for a VM
+    Create {
+        /// Pair name
+        name: String,
+        /// Source VM
+        #[arg(long)]
+        vm: String,
+        /// Source namespace (default: the server's)
+        #[arg(long)]
+        namespace: Option<String>,
+        /// Namespace the VM is restored into on failover
+        #[arg(long)]
+        dr_namespace: Option<String>,
+        /// Recovery point objective in seconds (60..604800)
+        #[arg(long)]
+        rpo_seconds: u64,
+        /// Recovery time objective in seconds
+        #[arg(long)]
+        rto_seconds: Option<u64>,
+    },
+
+    /// Delete a pair (the VMs and backups are not touched; refused while a failover or
+    /// failback is active). Needs --yes
+    Delete {
+        /// Pair name
+        name: String,
+        /// Confirm the deletion
+        #[arg(long)]
+        yes: bool,
+    },
+
+    /// Show RPO/RTO health, lag and last success
+    Status {
+        /// Pair name
+        name: String,
+    },
+
+    /// Fail over to the DR copy. Dry run (plan only) unless --execute is given
+    Failover {
+        /// Pair name
+        name: String,
+        /// Really fail over (otherwise only the plan is shown)
+        #[arg(long)]
+        execute: bool,
+        /// With --execute: the exact phrase "failover <pair name>"
+        #[arg(long)]
+        confirm: Option<String>,
+        /// Restore the VM but do not start it
+        #[arg(long)]
+        no_start: bool,
+    },
+
+    /// Show the manual failback steps and blockers
+    FailbackPlan {
+        /// Pair name
+        name: String,
+    },
+
+    /// Resume replication after a manual failback
+    Resume {
+        /// Pair name
+        name: String,
+        /// The exact phrase "resume <pair name>"
+        #[arg(long)]
+        confirm: String,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum CertsCommands {
+    /// List certificates (subject, issuer, SANs, expiry, key, flags); never prints keys
+    List {
+        /// Only this namespace (also hides Zorvia's own certificate files)
+        #[arg(long)]
+        namespace: Option<String>,
+        /// Only certificates expiring within this many days (or already expired)
+        #[arg(long)]
+        expiring_within_days: Option<i64>,
+    },
+
+    /// Expiry-monitoring settings and the last check
+    Status,
+
+    /// Recent expiry alerts
+    Alerts,
+
+    /// cert-manager Certificates and their Ready state
+    CertManager {
+        #[command(subcommand)]
+        cmd: CertManagerCommands,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum CertManagerCommands {
+    /// List cert-manager Certificates with Ready state
+    List,
+
+    /// Ask cert-manager to re-issue a Certificate (marks it Issuing, like `cmctl renew`)
+    Renew {
+        /// Certificate namespace
+        namespace: String,
+        /// Certificate name
+        name: String,
+        /// The exact phrase "renew <namespace>/<name>"
+        #[arg(long)]
+        confirm: String,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum VolumeCommands {
+    /// Envelope encryption of volumes (Experimental: needs ZORVIA_EXPERIMENTAL=1 on the server)
+    Encryption {
+        #[command(subcommand)]
+        cmd: VolumeEncryptionCommands,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum VolumeEncryptionCommands {
+    /// Show the key provider and its readiness
+    Status,
+
+    /// Preflight an encrypted volume (changes nothing)
+    Plan {
+        /// VM name
+        vm: String,
+        /// Disk name (the DataVolume is <vm>-<volume>)
+        volume: String,
+        /// Requested size, e.g. 20Gi
+        #[arg(long)]
+        size: String,
+        /// StorageClass that encrypts
+        #[arg(long)]
+        storage_class: String,
+        /// Accept a StorageClass whose provisioner Zorvia cannot verify as encrypting
+        #[arg(long)]
+        acknowledge_unverified_encryption: bool,
+        /// LUKS inside the guest instead of a StorageClass that encrypts (Experimental, partial)
+        #[arg(long)]
+        guest_luks: bool,
+    },
+
+    /// Wrap a key, create its Secret and the DataVolume (needs --yes)
+    Apply {
+        /// VM name
+        vm: String,
+        /// Disk name
+        volume: String,
+        /// Requested size, e.g. 20Gi
+        #[arg(long)]
+        size: String,
+        /// StorageClass that encrypts
+        #[arg(long)]
+        storage_class: String,
+        /// Accept a StorageClass whose provisioner Zorvia cannot verify as encrypting
+        #[arg(long)]
+        acknowledge_unverified_encryption: bool,
+        /// LUKS inside the guest instead of a StorageClass that encrypts (Experimental, partial)
+        #[arg(long)]
+        guest_luks: bool,
+        /// Confirm the change
+        #[arg(long)]
+        yes: bool,
+    },
+
+    /// Issue a one-time guest-LUKS unlock token and the guest cloud-config (needs --yes).
+    /// The output contains a single-use bearer token; treat it as a secret
+    GuestToken {
+        /// VM name
+        vm: String,
+        /// Disk name
+        volume: String,
+        /// Token lifetime in seconds (30-900)
+        #[arg(long)]
+        ttl: Option<i64>,
+        /// Confirm
+        #[arg(long)]
+        yes: bool,
+    },
+
+    /// Re-wrap a volume's key under the current provider key (needs --yes)
+    Rotate {
+        /// VM name
+        vm: String,
+        /// Disk name
+        volume: String,
+        /// Confirm the change
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+/// `--wait` for rescue operations: poll the job status until it finishes.
+#[derive(Args, Debug, Clone, Default)]
+pub struct WaitArgs {
+    /// Wait for the job to finish and print its final status
+    #[arg(long)]
+    pub wait: bool,
+    /// With --wait: give up after this many seconds (1..86400)
+    #[arg(long, default_value_t = 600, requires = "wait")]
+    pub timeout: u64,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AutoscalerCommands {
+    /// Loop mode, leader state, targets and their hysteresis state
+    Status,
+
+    /// Recent decisions, newest first
+    Decisions {
+        /// Only this target id
+        #[arg(long)]
+        target: Option<String>,
+        /// Maximum number of decisions (1..=500)
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum RescueCommands {
+    /// Reset a guest user's password on a stopped VM. The password is read from a
+    /// no-echo prompt, or one line of stdin when piped; there is no password option
+    ResetPassword {
+        /// VM name (must be stopped)
+        vm: String,
+        /// Guest user
+        #[arg(long, default_value = "root")]
+        user: String,
+        #[command(flatten)]
+        wait: WaitArgs,
+    },
+
+    /// Install packages into a stopped VM's disk
+    InstallPackages {
+        /// VM name (must be stopped)
+        vm: String,
+        /// Package names
+        #[arg(required = true)]
+        packages: Vec<String>,
+        #[command(flatten)]
+        wait: WaitArgs,
+    },
+
+    /// Collect a bounded, redacted summary of a stopped VM's disk
+    Inspect {
+        /// VM name (must be stopped)
+        vm: String,
+        #[command(flatten)]
+        wait: WaitArgs,
+    },
+
+    /// Show the state and result of a rescue job
+    Status {
+        /// VM name
+        vm: String,
+        /// Job name returned when the operation was queued
+        job: String,
+    },
+}
+
+/// Build a cluster on a cloud and run Zorvia on it
+#[derive(Subcommand, Debug)]
+// The create variant carries every flag; it is built once per run, so its size does not matter.
+#[allow(clippy::large_enum_variant)]
+pub enum CloudCommands {
+    /// Create a cluster on AWS, Azure or Google Cloud, install KubeVirt, CDI and Zorvia, and print the console address
+    ///
+    /// Uses the credentials you already have for the cloud (aws configure, az login, gcloud auth) and
+    /// needs terraform (or tofu), kubectl and helm, plus the cloud's CLI. Creates billable resources.
+    Create {
+        /// Cluster name (3-24 characters: lowercase letters, digits, '-')
+        name: String,
+        /// Cloud: aws, azure or gcp
+        #[arg(long)]
+        provider: String,
+        /// Region (default: us-east-1, eastus or us-central1)
+        #[arg(long)]
+        region: Option<String>,
+        /// Google Cloud zone (default: <region>-a)
+        #[arg(long)]
+        zone: Option<String>,
+        /// Google Cloud project ID (required for gcp)
+        #[arg(long)]
+        project: Option<String>,
+        /// Azure subscription ID (required for azure; or set AZURE_SUBSCRIPTION_ID)
+        #[arg(long)]
+        subscription: Option<String>,
+        /// Worker type (default: c5.metal on aws, Standard_D8s_v5 on azure, n2-standard-8 on gcp)
+        #[arg(long)]
+        node_type: Option<String>,
+        /// Number of worker nodes
+        #[arg(long, default_value_t = 1)]
+        nodes: u32,
+        /// Kubernetes version (default: the cloud's default)
+        #[arg(long)]
+        kubernetes_version: Option<String>,
+        /// Helm chart: a directory or oci:// reference (default: charts/zorvia in the current directory)
+        #[arg(long)]
+        chart: Option<String>,
+        /// Zorvia image tag (default: this binary's version)
+        #[arg(long)]
+        image_tag: Option<String>,
+        /// Allow only this source range to reach the console (repeatable, for example 203.0.113.0/24)
+        #[arg(long = "allow-cidr")]
+        allow_cidr: Vec<String>,
+        /// Show the steps without running anything or creating files
+        #[arg(long)]
+        dry_run: bool,
+        /// Do not ask for confirmation
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Delete a cluster made by `cloud create`: every VM and volume in it, then the cluster and network
+    Delete {
+        name: String,
+        /// Show the steps without running anything
+        #[arg(long)]
+        dry_run: bool,
+        /// Do not ask for confirmation
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Show nodes, KubeVirt, CDI, Zorvia and VMs of a cluster
+    Status { name: String },
+    /// Print the path of a cluster's kubeconfig
+    Kubeconfig { name: String },
+    /// List the clusters made from this machine
+    List,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3293,445 +3734,4 @@ mod tests {
             _ => panic!("Expected Migrate command"),
         }
     }
-}
-
-/// Connection options for the commands that call a running Zorvia API (`dr`, `volume`, `rescue`).
-#[derive(Args, Debug, Clone)]
-pub struct RemoteArgs {
-    /// Base URL of the Zorvia API, e.g. https://zorvia.example.com:30152
-    #[arg(long, env = "ZORVIA_URL", global = true)]
-    pub url: Option<String>,
-
-    /// API token (prefer the environment variable)
-    #[arg(long, env = "ZORVIA_TOKEN", hide_env_values = true, global = true)]
-    pub token: Option<String>,
-
-    /// Accept an untrusted TLS certificate (lab clusters with a self-signed cert)
-    #[arg(long, global = true)]
-    pub insecure: bool,
-
-    /// PEM file with the CA certificate that signed the server's certificate
-    #[arg(long, global = true)]
-    pub ca_cert: Option<String>,
-
-    /// Output format (table, yaml, json)
-    #[arg(short, long, default_value = "table", global = true)]
-    pub output: String,
-}
-
-#[derive(Subcommand, Debug)]
-pub enum PoolCommands {
-    /// List pools with usage and limit status
-    List,
-
-    /// Define a pool with optional limits (evaluated read-only; advisory at VM create)
-    Create {
-        /// Pool name (lowercase letters, digits, '-')
-        name: String,
-        /// Short description
-        #[arg(long)]
-        description: Option<String>,
-        /// Maximum number of VMs
-        #[arg(long)]
-        max_vms: Option<u64>,
-        /// Maximum total vCPUs
-        #[arg(long)]
-        max_vcpus: Option<u64>,
-        /// Maximum total memory in MiB
-        #[arg(long)]
-        max_memory_mib: Option<u64>,
-    },
-
-    /// Show one pool with its member VMs
-    Show {
-        /// Pool name
-        name: String,
-    },
-
-    /// Usage versus limits for one pool (read-only)
-    Report {
-        /// Pool name
-        name: String,
-    },
-
-    /// Datacenter > cluster > folder > pool view
-    Hierarchy,
-
-    /// Add a VM to a pool (sets the pool.zorvia.io/<pool> label)
-    Assign {
-        /// Pool name
-        pool: String,
-        /// VM name
-        vm: String,
-        /// VM namespace (default: the server's)
-        #[arg(long)]
-        namespace: Option<String>,
-    },
-
-    /// Remove a VM from a pool
-    Unassign {
-        /// Pool name
-        pool: String,
-        /// VM name
-        vm: String,
-        /// VM namespace (default: the server's)
-        #[arg(long)]
-        namespace: Option<String>,
-    },
-
-    /// Delete a pool definition (refused while VMs are members unless --unassign)
-    Delete {
-        /// Pool name
-        name: String,
-        /// Also remove the pool label from every member VM
-        #[arg(long)]
-        unassign: bool,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-pub enum DrCommands {
-    /// Disaster-recovery pairs (Experimental: needs ZORVIA_EXPERIMENTAL=1 on the server)
-    Pair {
-        #[command(subcommand)]
-        cmd: DrPairCommands,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-pub enum DrPairCommands {
-    /// List pairs with their RPO/RTO status
-    List,
-
-    /// Create a pair for a VM
-    Create {
-        /// Pair name
-        name: String,
-        /// Source VM
-        #[arg(long)]
-        vm: String,
-        /// Source namespace (default: the server's)
-        #[arg(long)]
-        namespace: Option<String>,
-        /// Namespace the VM is restored into on failover
-        #[arg(long)]
-        dr_namespace: Option<String>,
-        /// Recovery point objective in seconds (60..604800)
-        #[arg(long)]
-        rpo_seconds: u64,
-        /// Recovery time objective in seconds
-        #[arg(long)]
-        rto_seconds: Option<u64>,
-    },
-
-    /// Delete a pair (the VMs and backups are not touched; refused while a failover or
-    /// failback is active). Needs --yes
-    Delete {
-        /// Pair name
-        name: String,
-        /// Confirm the deletion
-        #[arg(long)]
-        yes: bool,
-    },
-
-    /// Show RPO/RTO health, lag and last success
-    Status {
-        /// Pair name
-        name: String,
-    },
-
-    /// Fail over to the DR copy. Dry run (plan only) unless --execute is given
-    Failover {
-        /// Pair name
-        name: String,
-        /// Really fail over (otherwise only the plan is shown)
-        #[arg(long)]
-        execute: bool,
-        /// With --execute: the exact phrase "failover <pair name>"
-        #[arg(long)]
-        confirm: Option<String>,
-        /// Restore the VM but do not start it
-        #[arg(long)]
-        no_start: bool,
-    },
-
-    /// Show the manual failback steps and blockers
-    FailbackPlan {
-        /// Pair name
-        name: String,
-    },
-
-    /// Resume replication after a manual failback
-    Resume {
-        /// Pair name
-        name: String,
-        /// The exact phrase "resume <pair name>"
-        #[arg(long)]
-        confirm: String,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-pub enum CertsCommands {
-    /// List certificates (subject, issuer, SANs, expiry, key, flags); never prints keys
-    List {
-        /// Only this namespace (also hides Zorvia's own certificate files)
-        #[arg(long)]
-        namespace: Option<String>,
-        /// Only certificates expiring within this many days (or already expired)
-        #[arg(long)]
-        expiring_within_days: Option<i64>,
-    },
-
-    /// Expiry-monitoring settings and the last check
-    Status,
-
-    /// Recent expiry alerts
-    Alerts,
-
-    /// cert-manager Certificates and their Ready state
-    CertManager {
-        #[command(subcommand)]
-        cmd: CertManagerCommands,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-pub enum CertManagerCommands {
-    /// List cert-manager Certificates with Ready state
-    List,
-
-    /// Ask cert-manager to re-issue a Certificate (marks it Issuing, like `cmctl renew`)
-    Renew {
-        /// Certificate namespace
-        namespace: String,
-        /// Certificate name
-        name: String,
-        /// The exact phrase "renew <namespace>/<name>"
-        #[arg(long)]
-        confirm: String,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-pub enum VolumeCommands {
-    /// Envelope encryption of volumes (Experimental: needs ZORVIA_EXPERIMENTAL=1 on the server)
-    Encryption {
-        #[command(subcommand)]
-        cmd: VolumeEncryptionCommands,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-pub enum VolumeEncryptionCommands {
-    /// Show the key provider and its readiness
-    Status,
-
-    /// Preflight an encrypted volume (changes nothing)
-    Plan {
-        /// VM name
-        vm: String,
-        /// Disk name (the DataVolume is <vm>-<volume>)
-        volume: String,
-        /// Requested size, e.g. 20Gi
-        #[arg(long)]
-        size: String,
-        /// StorageClass that encrypts
-        #[arg(long)]
-        storage_class: String,
-        /// Accept a StorageClass whose provisioner Zorvia cannot verify as encrypting
-        #[arg(long)]
-        acknowledge_unverified_encryption: bool,
-        /// LUKS inside the guest instead of a StorageClass that encrypts (Experimental, partial)
-        #[arg(long)]
-        guest_luks: bool,
-    },
-
-    /// Wrap a key, create its Secret and the DataVolume (needs --yes)
-    Apply {
-        /// VM name
-        vm: String,
-        /// Disk name
-        volume: String,
-        /// Requested size, e.g. 20Gi
-        #[arg(long)]
-        size: String,
-        /// StorageClass that encrypts
-        #[arg(long)]
-        storage_class: String,
-        /// Accept a StorageClass whose provisioner Zorvia cannot verify as encrypting
-        #[arg(long)]
-        acknowledge_unverified_encryption: bool,
-        /// LUKS inside the guest instead of a StorageClass that encrypts (Experimental, partial)
-        #[arg(long)]
-        guest_luks: bool,
-        /// Confirm the change
-        #[arg(long)]
-        yes: bool,
-    },
-
-    /// Issue a one-time guest-LUKS unlock token and the guest cloud-config (needs --yes).
-    /// The output contains a single-use bearer token; treat it as a secret
-    GuestToken {
-        /// VM name
-        vm: String,
-        /// Disk name
-        volume: String,
-        /// Token lifetime in seconds (30-900)
-        #[arg(long)]
-        ttl: Option<i64>,
-        /// Confirm
-        #[arg(long)]
-        yes: bool,
-    },
-
-    /// Re-wrap a volume's key under the current provider key (needs --yes)
-    Rotate {
-        /// VM name
-        vm: String,
-        /// Disk name
-        volume: String,
-        /// Confirm the change
-        #[arg(long)]
-        yes: bool,
-    },
-}
-
-/// `--wait` for rescue operations: poll the job status until it finishes.
-#[derive(Args, Debug, Clone, Default)]
-pub struct WaitArgs {
-    /// Wait for the job to finish and print its final status
-    #[arg(long)]
-    pub wait: bool,
-    /// With --wait: give up after this many seconds (1..86400)
-    #[arg(long, default_value_t = 600, requires = "wait")]
-    pub timeout: u64,
-}
-
-#[derive(Subcommand, Debug)]
-pub enum AutoscalerCommands {
-    /// Loop mode, leader state, targets and their hysteresis state
-    Status,
-
-    /// Recent decisions, newest first
-    Decisions {
-        /// Only this target id
-        #[arg(long)]
-        target: Option<String>,
-        /// Maximum number of decisions (1..=500)
-        #[arg(long, default_value_t = 50)]
-        limit: usize,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-pub enum RescueCommands {
-    /// Reset a guest user's password on a stopped VM. The password is read from a
-    /// no-echo prompt, or one line of stdin when piped; there is no password option
-    ResetPassword {
-        /// VM name (must be stopped)
-        vm: String,
-        /// Guest user
-        #[arg(long, default_value = "root")]
-        user: String,
-        #[command(flatten)]
-        wait: WaitArgs,
-    },
-
-    /// Install packages into a stopped VM's disk
-    InstallPackages {
-        /// VM name (must be stopped)
-        vm: String,
-        /// Package names
-        #[arg(required = true)]
-        packages: Vec<String>,
-        #[command(flatten)]
-        wait: WaitArgs,
-    },
-
-    /// Collect a bounded, redacted summary of a stopped VM's disk
-    Inspect {
-        /// VM name (must be stopped)
-        vm: String,
-        #[command(flatten)]
-        wait: WaitArgs,
-    },
-
-    /// Show the state and result of a rescue job
-    Status {
-        /// VM name
-        vm: String,
-        /// Job name returned when the operation was queued
-        job: String,
-    },
-}
-
-/// Build a cluster on a cloud and run Zorvia on it
-#[derive(Subcommand, Debug)]
-// The create variant carries every flag; it is built once per run, so its size does not matter.
-#[allow(clippy::large_enum_variant)]
-pub enum CloudCommands {
-    /// Create a cluster on AWS, Azure or Google Cloud, install KubeVirt, CDI and Zorvia, and print the console address
-    ///
-    /// Uses the credentials you already have for the cloud (aws configure, az login, gcloud auth) and
-    /// needs terraform (or tofu), kubectl and helm, plus the cloud's CLI. Creates billable resources.
-    Create {
-        /// Cluster name (3-24 characters: lowercase letters, digits, '-')
-        name: String,
-        /// Cloud: aws, azure or gcp
-        #[arg(long)]
-        provider: String,
-        /// Region (default: us-east-1, eastus or us-central1)
-        #[arg(long)]
-        region: Option<String>,
-        /// Google Cloud zone (default: <region>-a)
-        #[arg(long)]
-        zone: Option<String>,
-        /// Google Cloud project ID (required for gcp)
-        #[arg(long)]
-        project: Option<String>,
-        /// Azure subscription ID (required for azure; or set AZURE_SUBSCRIPTION_ID)
-        #[arg(long)]
-        subscription: Option<String>,
-        /// Worker type (default: c5.metal on aws, Standard_D8s_v5 on azure, n2-standard-8 on gcp)
-        #[arg(long)]
-        node_type: Option<String>,
-        /// Number of worker nodes
-        #[arg(long, default_value_t = 1)]
-        nodes: u32,
-        /// Kubernetes version (default: the cloud's default)
-        #[arg(long)]
-        kubernetes_version: Option<String>,
-        /// Helm chart: a directory or oci:// reference (default: charts/zorvia in the current directory)
-        #[arg(long)]
-        chart: Option<String>,
-        /// Zorvia image tag (default: this binary's version)
-        #[arg(long)]
-        image_tag: Option<String>,
-        /// Allow only this source range to reach the console (repeatable, for example 203.0.113.0/24)
-        #[arg(long = "allow-cidr")]
-        allow_cidr: Vec<String>,
-        /// Show the steps without running anything or creating files
-        #[arg(long)]
-        dry_run: bool,
-        /// Do not ask for confirmation
-        #[arg(long)]
-        yes: bool,
-    },
-    /// Delete a cluster made by `cloud create`: every VM and volume in it, then the cluster and network
-    Delete {
-        name: String,
-        /// Show the steps without running anything
-        #[arg(long)]
-        dry_run: bool,
-        /// Do not ask for confirmation
-        #[arg(long)]
-        yes: bool,
-    },
-    /// Show nodes, KubeVirt, CDI, Zorvia and VMs of a cluster
-    Status { name: String },
-    /// Print the path of a cluster's kubeconfig
-    Kubeconfig { name: String },
-    /// List the clusters made from this machine
-    List,
 }
