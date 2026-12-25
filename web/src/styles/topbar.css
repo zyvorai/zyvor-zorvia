@@ -59,6 +59,32 @@
 .console-user-name { font-size: 0.8125rem; font-weight: 550; color: var(--zf-ink); }
 @media (max-width: 767px) { .console-user { padding: 0.2rem; } .console-user-name { display: none; } }
 
+/* Phones: the bar only has room for search, connection status and the assistant. */
+.console-nav-secondary { display: contents; }
+@media (max-width: 639px) {
+  .console-nav-secondary { display: none; }
+  .console-topbar.menu-open .console-nav-secondary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    position: fixed;
+    inset: var(--console-topbar-height) 0 auto 0;
+    height: var(--console-topbar-height);
+    padding: 0 10px;
+    background: var(--zf-surface);
+    border-bottom: 1px solid var(--zf-hairline);
+    z-index: 41;
+  }
+  /* Anchor the palette popover to the row, so it stays on screen. */
+  .console-nav-secondary .zp-wrap { position: static; }
+  .console-nav-secondary .zp-pop { right: 10px; }
+  .console-topbar.menu-open .console-navlinks.mobile-open {
+    top: calc(var(--console-topbar-height) * 2);
+    max-height: calc(100vh - var(--console-topbar-height) * 2);
+  }
+}
+
 @media (min-width: 1180px) {
   .console-navlinks { gap: 2px; }
   .console-nav-trigger {
