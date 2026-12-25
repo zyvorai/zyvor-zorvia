@@ -1,15 +1,18 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { Link } from 'react-router'
 import { Camera, Plus, Trash2, RotateCcw, AlertTriangle, List, GitBranch } from 'lucide-react'
 import {
   listSnapshots,
+  listAllSnapshots,
   createSnapshotWithRetry,
   deleteSnapshot,
   revertSnapshot,
   type VMSnapshot,
 } from '../api/snapshots'
+import { listVMs } from '../api/vm'
 import { useConfirm } from '../hooks/useConfirm'
 import { useToastContext } from '../contexts/ToastContext'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -23,38 +26,63 @@ import { buildSnapshotChain, type SnapshotNode } from '../utils/snapshotChain'
 export default function Snapshots() {
   const { confirmState, confirm, cancel } = useConfirm()
   const toast = useToastContext()
+  // Empty means every VM.
   const [vmName, setVmName] = useState('')
+  const [vmNames, setVmNames] = useState<string[]>([])
+  const [vmsError, setVmsError] = useState<string | null>(null)
   const [snapshots, setSnapshots] = useState<VMSnapshot[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [showCreateDialog, setShowCreateDialog] = useState(false)
   const [view, setView] = useState<'table' | 'chain'>('table')
+  const latestLoad = useRef(0)
 
+  const loadVMs = async () => {
+    setVmsError(null)
+    try {
+      const vms = await listVMs()
+      setVmNames(vms.map((vm) => vm.name).sort((a, b) => a.localeCompare(b)))
+    } catch (error) {
+      setVmsError(formatUserError(error))
+    }
+  }
+
+  // One request either way: the all-VMs list, or the selected VM's list.
   const loadSnapshots = async () => {
-    if (!vmName) return
+    const load = ++latestLoad.current
     setLoading(true)
     setLoadError(null)
     try {
-      const data = await listSnapshots(vmName)
-      setSnapshots(data)
+      const data = vmName ? await listSnapshots(vmName) : await listAllSnapshots()
+      if (load === latestLoad.current) setSnapshots(data)
     } catch (error) {
-      const msg = formatUserError(error)
-      setLoadError(msg)
+      if (load !== latestLoad.current) return
+      setSnapshots([])
+      setLoadError(formatUserError(error))
       toastFailure(toast, 'Failed to load snapshots', error)
     } finally {
-      setLoading(false)
+      if (load === latestLoad.current) setLoading(false)
     }
   }
 
   useEffect(() => {
-    if (vmName) void loadSnapshots()
+    void loadVMs()
+  }, [])
+
+  useEffect(() => {
+    void loadSnapshots()
   }, [vmName])
 
-  const handleDelete = async (id: string) => {
-    const snap = snapshots.find((s) => s.id === id)
-    if (!await confirm('Delete Snapshot', `Delete snapshot "${snap?.name ?? id}" of ${vmName}? Reverting to it will no longer be possible.`, { variant: 'danger', confirmLabel: 'Delete' })) return
+  const selectVM = (name: string) => {
+    setSnapshots([])
+    setShowCreateDialog(false)
+    setVmName(name)
+  }
+
+  const handleDelete = async (snap: VMSnapshot) => {
+    if (!await confirm('Delete Snapshot', `Delete snapshot "${snap.name}" of ${snap.vm_name}? Reverting to it will no longer be possible.`, { variant: 'danger', confirmLabel: 'Delete' })) return
     try {
-      await deleteSnapshot(vmName, id)
+      await deleteSnapshot(snap.vm_name, snap.id)
       toast.success('Snapshot deleted')
       await loadSnapshots()
     } catch (error) {
@@ -62,14 +90,30 @@ export default function Snapshots() {
     }
   }
 
-  const handleRevert = async (id: string) => {
-    if (!await confirm('Revert Snapshot', 'Revert VM to this snapshot? The VM must be stopped.', { confirmLabel: 'Revert', variant: 'warning' })) return
+  const handleRevert = async (snap: VMSnapshot) => {
+    if (!await confirm('Revert Snapshot', `Revert ${snap.vm_name} to snapshot "${snap.name}"? The VM must be stopped.`, { confirmLabel: 'Revert', variant: 'warning' })) return
     try {
-      await revertSnapshot(vmName, id)
+      await revertSnapshot(snap.vm_name, snap.id)
       toast.success('Successfully reverted to snapshot')
     } catch (error) {
       toastFailure(toast, 'Failed to revert snapshot', error)
     }
+  }
+
+  const byId = (id: string) => snapshots.find((s) => s.id === id)
+  // A chain only makes sense within one VM.
+  const shownView = vmName ? view : 'table'
+
+  const vmColumn: DataTableColumn<VMSnapshot> = {
+    key: 'vm',
+    header: 'VM',
+    sortable: true,
+    sortValue: (snap) => snap.vm_name,
+    render: (snap) => (
+      <Link to={`/app/vms/${encodeURIComponent(snap.vm_name)}`} className="text-sm text-[var(--zf-link)] hover:underline">
+        {snap.vm_name}
+      </Link>
+    ),
   }
 
   const snapshotColumns: DataTableColumn<VMSnapshot>[] = [
@@ -108,10 +152,10 @@ export default function Snapshots() {
       header: 'Actions',
       render: (snap) => (
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void handleRevert(snap.id)} className="p-2 hover:bg-[var(--zf-hover-tint)] rounded transition" title="Revert to snapshot" aria-label={`Revert to snapshot ${snap.name}`}>
+          <button type="button" onClick={() => void handleRevert(snap)} className="p-2 hover:bg-[var(--zf-hover-tint)] rounded transition" title="Revert to snapshot" aria-label={`Revert to snapshot ${snap.name}`}>
             <RotateCcw className="w-4 h-4 text-[var(--zf-warning)]" />
           </button>
-          <button type="button" onClick={() => void handleDelete(snap.id)} className="p-2 hover:bg-[var(--zf-hover-tint)] rounded transition" title="Delete snapshot" aria-label={`Delete snapshot ${snap.name}`}>
+          <button type="button" onClick={() => void handleDelete(snap)} className="p-2 hover:bg-[var(--zf-hover-tint)] rounded transition" title="Delete snapshot" aria-label={`Delete snapshot ${snap.name}`}>
             <Trash2 className="w-4 h-4 text-[var(--zf-danger)]" />
           </button>
         </div>
@@ -119,13 +163,26 @@ export default function Snapshots() {
     },
   ]
 
+  const createButton = (
+    <button type="button" className="zf-btn zf-btn-primary zf-btn-sm" onClick={() => setShowCreateDialog(true)}>
+      Create snapshot
+    </button>
+  )
+
   return (
     <div>
-      {loadError && vmName && (
+      {loadError && (
         <ErrorBanner
           title="Could not load snapshots"
           headline={loadError}
           onRetry={loadSnapshots}
+        />
+      )}
+      {vmsError && (
+        <ErrorBanner
+          title="Could not load the VM list"
+          headline={vmsError}
+          onRetry={loadVMs}
         />
       )}
       <PageHeader title="VM Snapshots" description="Create and manage VM snapshots" />
@@ -133,27 +190,31 @@ export default function Snapshots() {
       <div className="zf-panel p-6 mb-8">
         <div className="flex items-center gap-4">
           <div className="flex-1">
-            <label htmlFor="snapshot-vm-name" className="block text-sm font-medium mb-2">VM Name</label>
-            <input
+            <label htmlFor="snapshot-vm-name" className="block text-sm font-medium mb-2">Virtual machine</label>
+            <select
               id="snapshot-vm-name"
-              type="text"
               value={vmName}
-              onChange={(e) => setVmName(e.target.value)}
+              onChange={(e) => selectVM(e.target.value)}
               className="w-full bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded px-4 py-2"
-              placeholder="Enter VM name"
-            />
+            >
+              <option value="">All VMs</option>
+              {vmNames.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
           </div>
-          <button type="button" onClick={() => void loadSnapshots()} disabled={!vmName} className="zf-btn zf-btn-ghost mt-7">
-            Load Snapshots
+          <button type="button" onClick={() => void loadSnapshots()} disabled={loading} className="zf-btn zf-btn-ghost mt-7">
+            Refresh
           </button>
-          <button type="button" onClick={() => setShowCreateDialog(true)} disabled={!vmName} className="zf-btn zf-btn-primary mt-7">
+          <button type="button" onClick={() => setShowCreateDialog(true)} disabled={!vmName} title={vmName ? undefined : 'Choose a VM first'} className="zf-btn zf-btn-primary mt-7">
             <Plus className="w-4 h-4" />
             Create
           </button>
         </div>
+        {!vmName && <p className="text-xs text-[var(--zf-muted)] mt-2">Choose a VM to create a snapshot or see its chain.</p>}
       </div>
 
-      {showCreateDialog && (
+      {showCreateDialog && vmName && (
         <div className="mb-8">
           <CreateSnapshotDialog
             vmName={vmName}
@@ -184,40 +245,38 @@ export default function Snapshots() {
         </div>
       )}
 
-      {vmName && view === 'chain' && (
+      {shownView === 'chain' && !loadError && (
         <div className="zf-panel p-6">
           {snapshots.length === 0 ? (
-            <div className="text-center text-[var(--zf-muted)]">No snapshots found for this VM.</div>
+            <div className="text-center text-[var(--zf-muted)]">
+              {loading ? 'Loading snapshots…' : 'No snapshots found for this VM.'}
+            </div>
           ) : (
             <SnapshotChainView
               nodes={buildSnapshotChain(snapshots)}
-              onRevert={(id) => void handleRevert(id)}
-              onDelete={(id) => void handleDelete(id)}
+              onRevert={(id) => { const snap = byId(id); if (snap) void handleRevert(snap) }}
+              onDelete={(id) => { const snap = byId(id); if (snap) void handleDelete(snap) }}
             />
           )}
         </div>
       )}
 
-      {vmName && view === 'table' && (
+      {shownView === 'table' && !loadError && (
         <div className="zf-panel overflow-hidden">
           <DataTable
-            columns={snapshotColumns}
+            columns={vmName ? snapshotColumns : [vmColumn, ...snapshotColumns]}
             rows={snapshots}
-            getRowKey={(snap) => snap.id}
-            filterText={(snap) => [snap.name, snap.description, snap.snapshot_type]}
+            getRowKey={(snap) => `${snap.vm_name}/${snap.id}`}
+            filterText={(snap) => [snap.vm_name, snap.name, snap.description, snap.snapshot_type]}
             filterPlaceholder="Filter snapshots…"
             loading={loading}
             bordered={false}
             emptyState={
               <EmptyState
                 icon={<Camera className="w-8 h-8" />}
-                title={`No snapshots for ${vmName} yet`}
+                title={vmName ? `No snapshots for ${vmName} yet` : 'No snapshots yet'}
                 description="A snapshot captures the VM's disk state so you can revert to it later."
-                action={
-                  <button type="button" className="zf-btn zf-btn-primary zf-btn-sm" onClick={() => setShowCreateDialog(true)}>
-                    Create snapshot
-                  </button>
-                }
+                action={vmName ? createButton : undefined}
               />
             }
           />

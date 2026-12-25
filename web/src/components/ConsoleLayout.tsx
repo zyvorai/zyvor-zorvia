@@ -6,7 +6,8 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { LogOut, Menu, Search, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { usePermissions } from '../hooks/usePermissions'
-import { TOP_NAV, type NavItem } from '../navigation/navConfig'
+import { usePlatformInfo } from '../contexts/PlatformInfoContext'
+import { TOP_NAV, isFeatureOn, type ConsolePages, type NavItem } from '../navigation/navConfig'
 import { navItemActive } from '../utils/routes'
 import ConnectionStatus from './ConnectionStatus'
 import CommandPalette from './CommandPalette'
@@ -74,13 +75,14 @@ function ConsoleShortcuts({
   )
 }
 
-function filterItems(items: NavItem[], canAdmin: boolean): NavItem[] {
-  return items.filter((item) => !item.adminOnly || canAdmin)
+function filterItems(items: NavItem[], canAdmin: boolean, pages: ConsolePages): NavItem[] {
+  return items.filter((item) => (!item.adminOnly || canAdmin) && isFeatureOn(item, pages))
 }
 
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
   const { canAdmin } = usePermissions()
+  const { consolePages } = usePlatformInfo()
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileNav, setMobileNav] = useState(false)
@@ -209,7 +211,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
                 </NavLink>
               )
             }
-            const items = filterItems(entry.items, canAdmin)
+            const items = filterItems(entry.items, canAdmin, consolePages)
             if (items.length === 0) return null
             const groupActive = items.some((item) =>
               navItemActive(item, location.pathname, location.search),

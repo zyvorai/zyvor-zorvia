@@ -54,6 +54,9 @@ export interface NavItem {
   blurb?: string
   /** Hidden unless usePermissions().canAdmin is true. */
   adminOnly?: boolean
+  /** Key in `console_pages` of GET /api/v1/features. The item is left out of menus
+      and search unless the server reports that key as true. */
+  feature?: string
 }
 
 export interface NavSection {
@@ -73,6 +76,15 @@ export interface NavGroup {
 export type TopNavEntry =
   | { kind: 'link'; item: NavItem }
   | { kind: 'mega'; label: string; items: NavItem[] }
+
+/** Which gated pages the server has switched on; null until it has answered. */
+export type ConsolePages = Readonly<Record<string, boolean>> | null
+
+/** False for a gated item unless the server has said its page is on. Treating
+    "not known yet" as off means items can only appear, never flash away. */
+export function isFeatureOn(item: Pick<NavItem, 'feature'>, pages: ConsolePages): boolean {
+  return !item.feature || pages?.[item.feature] === true
+}
 
 export function flattenNavGroup(g: NavGroup): NavItem[] {
   if (g.items?.length) return g.items
@@ -123,7 +135,7 @@ export const TOP_MEGA_GROUPS: { label: string; items: NavItem[] }[] = [
       { label: 'Storage', path: '/app/storage', icon: Database, blurb: 'Rook-Ceph pools and status.' },
       { label: 'Disk Images', path: '/app/disk-images', icon: Disc, blurb: 'Cloud images and ISOs.' },
       { label: 'Golden Images', path: '/app/golden-images', icon: Layers, blurb: 'Windows builds via Kryton, Linux imports and captures.' },
-      { label: 'Volume Encryption', path: '/app/volume-encryption', icon: KeyRound, blurb: 'Envelope-encrypted volumes (experimental).', adminOnly: true },
+      { label: 'Volume Encryption', path: '/app/volume-encryption', icon: KeyRound, blurb: 'Envelope-encrypted volumes (experimental).', adminOnly: true, feature: 'volume-encryption' },
       { label: 'Snapshots', path: '/app/snapshots', icon: Camera, blurb: 'Point-in-time VM snapshots.' },
       { label: 'Backups', path: '/app/backups', icon: Save, blurb: 'Backup jobs and restores.' },
       { label: 'Backup Scheduler', path: '/app/backup-scheduler', icon: Clock, blurb: 'Recurring backup policies.' },
@@ -141,7 +153,7 @@ export const TOP_MEGA_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Ops',
     items: [
-      { label: 'Fleet', path: '/app/fleet', icon: Network, blurb: 'Multi-cluster inventory and node readiness.', adminOnly: true },
+      { label: 'Fleet', path: '/app/fleet', icon: Network, blurb: 'Multi-cluster inventory and node readiness.', adminOnly: true, feature: 'fleet' },
       { label: 'Migrations', path: '/app/migrations', icon: ArrowRightLeft, blurb: 'Live and cold migrations.' },
       { label: 'VMware Imports', path: '/app/vmware-imports', icon: UploadCloud, blurb: 'Readiness, network mapping, and import waves.', adminOnly: true },
       {
@@ -153,8 +165,8 @@ export const TOP_MEGA_GROUPS: { label: string; items: NavItem[] }[] = [
       { label: 'Health Check', path: '/app/health-check', icon: HeartPulse, blurb: 'Guest and agent health.' },
       { label: 'HA Policy', path: '/app/ha-policy', icon: ShieldAlert, blurb: 'High-availability policies.' },
       { label: 'Placement Advisor', path: '/app/placement', icon: Scale, blurb: 'Where to schedule next.' },
-      { label: 'Disaster Recovery', path: '/app/dr-pairs', icon: LifeBuoy, blurb: 'Replication pairs, RPO/RTO and failover (experimental).', adminOnly: true },
-      { label: 'Autoscaler', path: '/app/autoscaler', icon: Gauge, blurb: 'Loop targets and recent decisions (experimental).', adminOnly: true },
+      { label: 'Disaster Recovery', path: '/app/dr-pairs', icon: LifeBuoy, blurb: 'Replication pairs, RPO/RTO and failover (experimental).', adminOnly: true, feature: 'dr-pairs' },
+      { label: 'Autoscaler', path: '/app/autoscaler', icon: Gauge, blurb: 'Loop targets and recent decisions (experimental).', adminOnly: true, feature: 'autoscaler' },
       { label: 'Warm Pools', path: '/app/warm-pools', icon: Layers3, blurb: 'Pre-warmed capacity pools.' },
     ],
   },
@@ -177,7 +189,7 @@ export const TOP_MEGA_GROUPS: { label: string; items: NavItem[] }[] = [
         blurb: 'Users, roles, and MFA.',
         adminOnly: true,
       },
-      { label: 'Certificates', path: '/app/certificates', icon: BadgeCheck, blurb: 'TLS inventory, expiry alerts, cert-manager renew (experimental).', adminOnly: true },
+      { label: 'Certificates', path: '/app/certificates', icon: BadgeCheck, blurb: 'TLS inventory, expiry alerts, cert-manager renew (experimental).', adminOnly: true, feature: 'certificates' },
       { label: 'Compliance', path: '/app/compliance', icon: ClipboardList, blurb: 'Compliance posture board.' },
       { label: 'Security', path: '/app/security', icon: ShieldQuestion, blurb: 'Security findings and risk.' },
     ],
@@ -228,6 +240,13 @@ export const ALL_NAV_ITEMS: NavItem[] = dedupeNavPaths([
 export const PAGE_TITLE_BY_PATH: Record<string, string> = Object.fromEntries(
   ALL_NAV_ITEMS.map((item) => [item.path, item.label]),
 )
+
+/** isFeatureOn for a stored path (pinned and recent pages). */
+export function isPathOn(path: string, pages: ConsolePages): boolean {
+  const base = path.split('?')[0]
+  const item = ALL_NAV_ITEMS.find((i) => i.path === base)
+  return !item || isFeatureOn(item, pages)
+}
 
 export const routeLabels: Record<string, string> = {
   ...PAGE_TITLE_BY_PATH,

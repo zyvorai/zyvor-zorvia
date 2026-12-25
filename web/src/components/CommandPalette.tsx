@@ -8,6 +8,8 @@ import { listVMs, startVM, stopVM, VM } from '../api/vm'
 import { useToastContext } from '../contexts/ToastContext'
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
 import { navGroups, flattenNavGroup } from '../utils/routes'
+import { isFeatureOn, isPathOn } from '../navigation/navConfig'
+import { usePlatformInfo } from '../contexts/PlatformInfoContext'
 import { toastFailure } from '../utils/toastError'
 import { getPageLabel } from '../utils/pageLabels'
 import { getPinnedPages, isPagePinned, togglePinnedPage } from '../utils/pinnedPages'
@@ -41,6 +43,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [vms, setVMs] = useState<VM[]>([])
   const { theme, toggleTheme } = useTheme()
+  const { consolePages } = usePlatformInfo()
   const inputRef = useRef<HTMLInputElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -109,6 +112,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
   const staticCommands: Command[] = []
 
   for (const path of pinnedPages) {
+    if (!isPathOn(path, consolePages)) continue
     staticCommands.push({
       id: `pin-page-${path}`,
       label: getPageLabel(path),
@@ -119,7 +123,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
   }
 
   for (const path of getRecentPages()) {
-    if (pinnedPages.includes(path)) continue
+    if (pinnedPages.includes(path) || !isPathOn(path, consolePages)) continue
     staticCommands.push({
       id: `recent-page-${path}`,
       label: getPageLabel(path),
@@ -161,6 +165,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
 
   for (const group of navGroups) {
     for (const item of flattenNavGroup(group)) {
+      if (!isFeatureOn(item, consolePages)) continue
       const Icon = item.icon
       staticCommands.push({
         id: `nav-${item.path}`,
