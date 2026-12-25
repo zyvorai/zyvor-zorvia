@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/social/zorvia-banner-dark.png">
-  <img src="docs/social/zorvia-banner-light.png" width="840" alt="Zorvia: the control plane for KubeVirt VMs. CLI, terminal UI, web console and AI assistants.">
-</picture>
+<img src="docs/assets/hero.svg" width="100%" alt="Zorvia: the control plane for KubeVirt VMs. CLI, terminal UI, web console and AI assistants.">
 
 [![CI](https://github.com/zyvorai/zyvor-zorvia/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/zyvor-zorvia/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zyvorai/zyvor-zorvia?label=release&color=0071e3)](https://github.com/zyvorai/zyvor-zorvia/releases)
