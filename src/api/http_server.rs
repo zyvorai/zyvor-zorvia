@@ -77,6 +77,10 @@ pub mod web {
         pod_events_handler, pod_yaml_handler, restart_pod_handler, ws_pod_exec, ws_pod_logs,
     };
 
+    #[path = "addon_handlers.rs"]
+    mod addon_handlers;
+    use addon_handlers::{install_addon_handler, list_addons_handler, uninstall_addon_handler};
+
     #[path = "app_handlers.rs"]
     mod app_handlers;
     use app_handlers::{
@@ -1504,6 +1508,9 @@ pub mod web {
             .route("/v1/pods/{ns}/{name}/events", get(pod_events_handler))
             .route("/v1/pods/{ns}/{name}/yaml", get(pod_yaml_handler))
             .route("/v1/namespaces", get(list_namespaces_handler))
+            .route("/v1/addons", get(list_addons_handler))
+            .route("/v1/addons/{id}", delete(uninstall_addon_handler))
+            .route("/v1/addons/{id}/install", post(install_addon_handler))
             .route("/v1/apps", get(list_apps_handler).post(create_app_handler))
             .route("/v1/apps/capabilities", get(app_capabilities_handler))
             .route(

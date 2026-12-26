@@ -127,6 +127,10 @@ spec:
             {{- end }}
             - name: ZORVIA_WEB_DIR
               value: /usr/share/zorvia/web
+            {{- if .Values.addons.enabled }}
+            - name: ZORVIA_ADDONS_ENABLED
+              value: "1"
+            {{- end }}
             - name: ZORVIA_AUTH_DB
               value: /data/auth.db
             {{- if or .Values.database.url .Values.database.existingSecret }}

@@ -31,6 +31,13 @@ rbac:
   # Optional near-cluster-admin SA for Rook operator bootstrap only.
   rookBootstrap: false
 
+# Zyvor add-ons on the Apps page: admins can install Netra and Setura Gateway.
+# Off by default. Turning it on creates the namespaces netra-system and
+# setura-system and grants Zorvia what amounts to cluster administrator
+# (charts/zorvia/README.md, "Zyvor add-ons").
+addons:
+  enabled: false
+
 auth:
   # Existing Secret name (must provide admin-user, admin-password, jwt-secret).
   # Leave empty to rely on an externally managed Secret named <fullname>-auth.

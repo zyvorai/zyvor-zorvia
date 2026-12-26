@@ -51,6 +51,39 @@ HTTPS listener using the `zorvia-tls` Secret (cert-manager `gateway-shim` via th
 `httpRoute.gateway.create=false` and `httpRoute.parentRefs`. When `networkPolicy.enabled=true`, set
 `networkPolicy.ingressFrom` to allow the `setura-system` namespace.
 
+## Zyvor add-ons
+
+`--set addons.enabled=true` lets admins install other Zyvor products from the Apps page, one click each.
+It is off by default.
+
+| Add-on | Version | Namespace | Needs |
+|--------|---------|-----------|-------|
+| [Netra](https://github.com/zyvorai/zyvor-netra) | 0.35.0 | `netra-system` | a default StorageClass (1 GiB claim), Linux nodes for the eBPF agent |
+| [Setura Gateway](https://github.com/zyvorai/zyvor-setura-gateway) | 0.9.1 | `setura-system` | the Gateway API CRDs (see above; the add-on does not install them) |
+
+Images come from `ghcr.io/zyvorai` (Netra also uses `alpine/openssl` from Docker Hub). The manifests are
+embedded in Zorvia (`scripts/render-addons.sh` regenerates them); nothing is downloaded at install time.
+
+Install refuses, without changing anything, if an object it would create exists and was not created by it
+(for example Netra or Setura already installed by Helm or `setura gateway install`). Uninstall removes only
+the objects Zorvia labelled, including Netra's state volume, and keeps CRDs and the two namespaces.
+
+### What this grants
+
+**Turning this on makes Zorvia's service account effectively a cluster administrator.** It can:
+
+- create, change and delete Deployments and DaemonSets in `netra-system` and `setura-system`, so it can run
+  privileged pods with host access on every node;
+- create, change and delete Secrets and ServiceAccounts (and Netra's claim and Services) in those namespaces;
+- read every Secret and ConfigMap in the cluster (Setura needs it, and Zorvia must hold what it hands on);
+- patch the status of Gateway API objects, and list DaemonSets cluster-wide;
+- create, change and delete the ClusterRoles and ClusterRoleBindings `netra-netra-workload-metadata` and
+  `setura-gateway`, and the GatewayClass `setura`, by name. It has no `escalate` or `bind`, so it cannot put
+  rules it does not already hold into them.
+
+Anyone who can sign in to Zorvia as admin, or take over its pod, has that reach. Turning the value off again
+removes the permissions; installed add-ons keep running.
+
 ## Features
 
 | Value | Lab | Production |

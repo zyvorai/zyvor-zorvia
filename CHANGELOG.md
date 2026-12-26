@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Apps: **Zyvor add-ons**. Admins can install Netra 0.35.0 and Setura Gateway 0.9.1 in one click, from manifests embedded in Zorvia (`scripts/render-addons.sh`). Off by default (`addons.enabled=true`; without Helm, `deploy/addons-rbac.yaml`), and turning it on gives Zorvia what amounts to cluster administrator (see the chart README). Objects that exist and were not created by Zorvia are never touched; uninstall keeps CRDs and namespaces. New routes (`cluster.admin`): `GET /api/v1/addons`, `POST /api/v1/addons/{id}/install`, `DELETE /api/v1/addons/{id}`.
 - Apps: **Undo** for the last scale, stop, start or edit of an app. The previous values are kept in an annotation on the workload, the dialog lists what will be restored, and undo is refused if the replicas or pod template changed since. Values that look like secrets are never saved, so those are not restored. Delete and restart cannot be undone.
 - Apps: **Keep for** 1, 2 or 24 hours when deploying (the default is forever). The server removes an expired app and its Service, and its generated password Secret when there is no volume; volumes, and the Secret needed to reuse them, are kept. The page shows the time left with **Keep** and **Extend**. New routes (`cluster.admin`): `POST /api/v1/apps/{ns}/{name}/undo` and `/expiry`. No new Kubernetes permissions.
 
