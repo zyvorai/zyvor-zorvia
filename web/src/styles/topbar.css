@@ -121,3 +121,20 @@
   .console-mega-link-blurb { font-size: 0.78125rem; }
   .console-mega-link.active { background: color-mix(in srgb, var(--zf-cta) 10%, transparent); }
 }
+
+/* Narrow laptops: eleven links, search, status and account only fit with smaller, tighter links. */
+@media (min-width: 1180px) and (max-width: 1279px) {
+  .console-navlinks { gap: 0; }
+  .console-nav-trigger { padding: 0 0.4rem; font-size: 0.75rem; }
+}
+@media (min-width: 1280px) and (max-width: 1365px) {
+  .console-nav-trigger { padding: 0 0.55rem; font-size: 0.8rem; }
+}
+
+/* Phones: show the logo mark instead of the wordmark, keep the bar tight and the search round. */
+@media (max-width: 639px) {
+  .console-topbar { gap: 6px; }
+  .console-brand-mark { display: block; }
+  .console-brand-word { display: none; }
+  .console-search-btn { width: var(--zf-hit-min); height: var(--zf-hit-min); padding: 0; justify-content: center; }
+}

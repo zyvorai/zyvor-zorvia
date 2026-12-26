@@ -84,3 +84,11 @@
 
 /* Stopping a healthy VM is not the main action: stay quiet until hovered. */
 .zv-stop:hover, .zv-stop:focus-visible { color: #fff; background: var(--zs-bad); border-color: var(--zs-bad); }
+
+/* Small phones: keep the two actions and the menu on one row. */
+@media (max-width: 360px) {
+  .zv-card { padding: 1.25rem; }
+  .zv-actions { gap: 0.375rem; }
+  .zv-actions .zv-pill { padding-inline: 0.75rem; }
+  .zv-actions .zv-pill svg { display: none; }
+}

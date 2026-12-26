@@ -22,7 +22,6 @@ import AssistantLauncher from './AssistantPanel'
 import { GO_SHORTCUTS, focusPageFilter } from './navShortcuts'
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
 import { useRecordRecentPage } from '../hooks/useRecordRecentPage'
-import '../styles/topbar.css'
 import '../styles/polish.css'
 import '../styles/phone.css'
 
