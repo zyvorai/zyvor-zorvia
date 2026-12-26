@@ -17,7 +17,13 @@ const AGENT_TIMEOUT_SECS: u64 = 20;
 /// Zyvor methods, so say that instead of an opaque server error.
 fn agent_error(e: &dyn std::fmt::Display) -> (StatusCode, Json<serde_json::Value>) {
     let msg = e.to_string();
-    if msg.contains("guestkit.") && msg.contains("has not been found") {
+    if msg.contains("failed to switch protocol: 403") {
+        err_json(
+            409,
+            "GUEST_EXEC_FORBIDDEN",
+            "Zorvia is not allowed to run commands in VM pods, so it cannot reach the guest agent. Its Kubernetes role needs create on pods/exec",
+        )
+    } else if msg.contains("guestkit.") && msg.contains("has not been found") {
         err_json(
             409,
             "GUEST_AGENT_UNSUPPORTED",
@@ -161,6 +167,9 @@ mod tests {
         let (st, j) = agent_error(&"unable to execute QEMU agent command 'guestkit.getVersion': The command guestkit.getVersion has not been found");
         assert_eq!(st.as_u16(), 409);
         assert!(j.0.to_string().contains("qemu-guest-agent"));
+        let (st, j) = agent_error(&"failed to upgrade to a WebSocket connection: failed to switch protocol: 403 Forbidden");
+        assert_eq!(st.as_u16(), 409);
+        assert!(j.0.to_string().contains("pods/exec"));
         let (st, _) = agent_error(&"guest agent did not answer within 20s");
         assert_eq!(st.as_u16(), 502);
     }
