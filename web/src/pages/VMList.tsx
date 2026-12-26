@@ -17,6 +17,7 @@ import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { SkeletonCard } from '../components/Skeleton'
 import { useVMActions } from '../hooks/useVMActions'
+import { useStopConfirm } from '../hooks/useStopConfirm'
 import { useToastContext } from '../contexts/ToastContext'
 import ReadOnlyNotice from '../components/ReadOnlyNotice'
 import { usePermissions } from '../hooks/usePermissions'
@@ -40,7 +41,7 @@ const STATE_CHIPS: { state: VM['state']; label: string }[] = [
 ]
 
 function VMRowActions({ vm, onUpdate, canWrite }: { vm: VM; onUpdate: () => void; canWrite: boolean }) {
-  const { handleStart, handleStop } = useVMActions(vm.name, onUpdate)
+  const { handleStart, handleStop, stopDialog } = useVMActions(vm.name, onUpdate)
 
   if (!canWrite) {
     return (
@@ -64,6 +65,7 @@ function VMRowActions({ vm, onUpdate, canWrite }: { vm: VM; onUpdate: () => void
       <Link to={`/app/vms/${vm.name}`} className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors" title="Details" aria-label={`Details for ${vm.name}`}>
         <MoreVertical className="w-3.5 h-3.5" />
       </Link>
+      {stopDialog}
     </div>
   )
 }
@@ -82,6 +84,7 @@ export default function VMList() {
   const [bulkLoading, setBulkLoading] = useState(false)
   const [tagEditorVM, setTagEditorVM] = useState<VM | null>(null)
   const toast = useToastContext()
+  const { confirmStop, stopDialog } = useStopConfirm()
   const { canWrite, canAdmin } = usePermissions()
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     return (localStorage.getItem('vm-view-mode') as ViewMode) || 'grid'
@@ -188,8 +191,9 @@ export default function VMList() {
   }
 
   const bulkStop = async () => {
-    setBulkLoading(true)
     const running = vms.filter((vm) => selectedVMs.has(vm.name) && vm.state === 'running')
+    if (running.length && !(await confirmStop(running.map((vm) => vm.name)))) return
+    setBulkLoading(true)
     const results = await Promise.allSettled(running.map((vm) => stopVM(vm.name)))
     const ok = results.filter((r) => r.status === 'fulfilled').length
     toast.success(`Stopped ${ok} VM${ok !== 1 ? 's' : ''}`)
@@ -527,6 +531,8 @@ export default function VMList() {
           </div>
         </div>
       )}
+
+      {stopDialog}
 
       {bulkAction === 'delete' && (
         <ConfirmDialog

@@ -7,10 +7,12 @@ import { createBackup } from '../api/backup'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
 import { usePermissions } from './usePermissions'
+import { useStopConfirm } from './useStopConfirm'
 
 export function useVMActions(vmName: string, onSuccess?: () => void) {
   const toast = useToastContext()
   const { canWrite } = usePermissions()
+  const { confirmStop, stopDialog } = useStopConfirm()
 
   const performAction = useCallback(async (
     action: (name: string) => Promise<unknown>,
@@ -45,7 +47,11 @@ export function useVMActions(vmName: string, onSuccess?: () => void) {
 
   return {
     handleStart: useCallback(() => performAction(startVM, 'started'), [performAction]),
-    handleStop: useCallback(() => performAction(stopVM, 'stopped'), [performAction]),
+    handleStop: useCallback(async () => {
+      if (canWrite && !(await confirmStop([vmName]))) return
+      await performAction(stopVM, 'stopped')
+    }, [canWrite, confirmStop, vmName, performAction]),
+    stopDialog,
     handleRestart: useCallback(() => performAction(restartVM, 'restarted'), [performAction]),
     handlePause: useCallback(() => performAction(pauseVM, 'paused'), [performAction]),
     handleResume: useCallback(() => performAction(resumeVM, 'resumed'), [performAction]),

@@ -87,7 +87,7 @@ export default function VMDetails() {
     }
   }
 
-  const { handleStart, handleStop, handleRestart, handlePause, handleResume } = useVMActions(name ?? '', loadVM)
+  const { handleStart, handleStop, handleRestart, handlePause, handleResume, stopDialog } = useVMActions(name ?? '', loadVM)
   const { pending: pendingDelete, run: runDelete, undo: undoDelete } = useUndoableAction(8)
 
   // A delete committed by leaving the page must not pull the user back to the VM list.
@@ -306,6 +306,7 @@ export default function VMDetails() {
           onCancel={() => setShowDeleteConfirm(false)}
         />
       )}
+      {stopDialog}
       <UndoBar pending={pendingDelete} onUndo={undoDelete} />
     </div>
   )
