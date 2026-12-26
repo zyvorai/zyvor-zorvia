@@ -25,7 +25,7 @@ fn agent_error(e: &dyn std::fmt::Display) -> (StatusCode, Json<serde_json::Value
             "GUEST_EXEC_FORBIDDEN",
             "Zorvia is not allowed to run commands in VM pods, so it cannot reach the guest agent. Its Kubernetes role needs create on pods/exec",
         )
-    } else if msg.contains("guestkit.") && msg.contains("has not been found") {
+    } else if msg.contains("guestkit") && msg.contains("has not been found") {
         err_json(
             409,
             "GUEST_AGENT_UNSUPPORTED",
@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn stock_agent_is_named_not_hidden() {
-        let (st, j) = agent_error(&"unable to execute QEMU agent command 'guestkit.getVersion': The command guestkit.getVersion has not been found");
+        let (st, j) = agent_error(&"no reply from the guest agent: error: guest agent command failed: unable to execute QEMU agent command 'guestkit-rpc': The command guestkit-rpc has not been found");
         assert_eq!(st.as_u16(), 409);
         assert!(j.0.to_string().contains("qemu-guest-agent"));
         let (st, j) = agent_error(&"failed to upgrade to a WebSocket connection: failed to switch protocol: 403 Forbidden");
