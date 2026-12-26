@@ -169,7 +169,7 @@ export default function PassthroughDevices() {
         <Loader2 className="w-5 h-5 animate-spin text-[var(--zf-muted)]" />
       ) : inv ? (
         <>
-          <section className="space-y-2">
+          <section className="zf-panel p-6 space-y-2">
             <h2 className="text-sm font-semibold text-[var(--zf-ink)]">Permitted by KubeVirt</h2>
             {!inv.kubevirt ? (
               <p className="text-sm text-[var(--zf-muted)]">The KubeVirt CR could not be read.</p>
@@ -203,7 +203,7 @@ export default function PassthroughDevices() {
             )}
           </section>
 
-          <section className="space-y-2">
+          <section className="zf-panel p-6 space-y-2">
             <h2 className="text-sm font-semibold text-[var(--zf-ink)]">Advertised by nodes</h2>
             {inv.nodes.map((n) => {
               const entries = Object.entries(n.devices)
@@ -232,7 +232,7 @@ export default function PassthroughDevices() {
             })}
           </section>
 
-          <section className="space-y-2">
+          <section className="zf-panel p-6 space-y-2">
             <h2 className="text-sm font-semibold text-[var(--zf-ink)]">SR-IOV networks</h2>
             {!inv.multus_installed ? (
               <p className="text-sm text-[var(--zf-muted)]">Multus is not installed, so SR-IOV interfaces are unavailable.</p>
