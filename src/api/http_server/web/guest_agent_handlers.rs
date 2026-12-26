@@ -17,6 +17,8 @@ const AGENT_TIMEOUT_SECS: u64 = 20;
 /// Zyvor methods, so say that instead of an opaque server error.
 fn agent_error(e: &dyn std::fmt::Display) -> (StatusCode, Json<serde_json::Value>) {
     let msg = e.to_string();
+    // The client may only see "Internal server error"; keep the reason in the server log.
+    log::warn!("guest agent call failed: {msg}");
     if msg.contains("failed to switch protocol: 403") {
         err_json(
             409,
