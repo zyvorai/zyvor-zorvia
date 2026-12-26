@@ -13,6 +13,21 @@ use super::*;
 
 const AGENT_TIMEOUT_SECS: u64 = 20;
 
+/// A failed agent call. The stock qemu-guest-agent counts as connected but rejects the
+/// Zyvor methods, so say that instead of an opaque server error.
+fn agent_error(e: &dyn std::fmt::Display) -> (StatusCode, Json<serde_json::Value>) {
+    let msg = e.to_string();
+    if msg.contains("guestkit.") && msg.contains("has not been found") {
+        err_json(
+            409,
+            "GUEST_AGENT_UNSUPPORTED",
+            "The agent in this VM does not provide these views. It is the stock qemu-guest-agent or an older Zyvor agent",
+        )
+    } else {
+        err_json(502, "GUEST_AGENT_ERROR", &sanitize_error(e))
+    }
+}
+
 /// Same name rule the other VM sub-resource handlers apply before using a VM name in a
 /// Kubernetes label selector.
 fn valid_vm_name(s: &str) -> bool {
@@ -81,7 +96,7 @@ pub async fn guest_agent_info(
     let version = match version {
         Ok(v) => v,
         Err(e) => {
-            let (st, j) = err_json(502, "GUEST_AGENT_ERROR", &sanitize_error(&e));
+            let (st, j) = agent_error(&e);
             return (st, j).into_response();
         }
     };
@@ -131,8 +146,22 @@ pub async fn guest_inventory(
         Ok(v) => Json(serde_json::json!({ "vm_name": name, "kind": kind, "inventory": v }))
             .into_response(),
         Err(e) => {
-            let (st, j) = err_json(502, "GUEST_AGENT_ERROR", &sanitize_error(&e));
+            let (st, j) = agent_error(&e);
             (st, j).into_response()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stock_agent_is_named_not_hidden() {
+        let (st, j) = agent_error(&"unable to execute QEMU agent command 'guestkit.getVersion': The command guestkit.getVersion has not been found");
+        assert_eq!(st.as_u16(), 409);
+        assert!(j.0.to_string().contains("qemu-guest-agent"));
+        let (st, _) = agent_error(&"guest agent did not answer within 20s");
+        assert_eq!(st.as_u16(), 502);
     }
 }

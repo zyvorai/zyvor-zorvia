@@ -85,12 +85,12 @@ export default function Analytics() {
               <span className="text-sm text-[var(--zf-ink)] w-32 shrink-0 truncate">{row.vm_name}</span>
               <div className="flex-1 bg-[var(--zf-canvas)] rounded-full h-6 overflow-hidden">
                 <div
-                  className="bg-[var(--zf-link)] h-full rounded-full flex items-center justify-end pr-2 transition-all"
+                  className="bg-[var(--zf-link)] h-full rounded-full transition-all"
                   style={{ width: `${Math.max(5, (row[metric] / maxValue) * 100)}%` }}
-                >
-                  <span className="text-xs text-[var(--zf-canvas)] font-medium whitespace-nowrap">{formatValue(metric, row[metric])}</span>
-                </div>
+                />
               </div>
+              {/* Beside the bar, not in it: a short bar cannot hold its own number. */}
+              <span className="text-xs text-[var(--zf-ink)] font-medium whitespace-nowrap tabular-nums w-16 shrink-0 text-right">{formatValue(metric, row[metric])}</span>
               <span className="text-[10px] text-[var(--zf-muted)] w-20 shrink-0">{row.source}</span>
             </div>
           ))}
