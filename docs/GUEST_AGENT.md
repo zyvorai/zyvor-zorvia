@@ -77,7 +77,7 @@ Only a fixed **read-only** method set is reachable; guest exec, file and configu
 
 The VM page has a **Guest agent** tab showing the same data (agent version, snapshot readiness with each hook, and the five inventories).
 
-Both answer `409 GUEST_AGENT_NOT_CONNECTED` for guests without a connected agent, `409 GUEST_AGENT_UNSUPPORTED` when the connected agent lacks the method (the stock qemu-guest-agent), and `502` for other agent errors.
+Both answer `409 GUEST_AGENT_NOT_CONNECTED` for guests without a connected agent, `409 GUEST_AGENT_UNSUPPORTED` when the connected agent lacks the method (the stock qemu-guest-agent), `409 GUEST_EXEC_FORBIDDEN` when Zorvia's role lacks `create` on `pods/exec`, and `502` for other agent errors.
 The inventories expose accounts, certificates and installed software, so they are not available to read-only roles.
 
 ### Application hooks around snapshots and backups
