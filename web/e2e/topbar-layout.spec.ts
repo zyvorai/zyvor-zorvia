@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test'
 
 // The top bar must not overlap itself at common laptop and desktop widths.
-for (const width of [320, 375, 390, 430, 1024, 1180, 1280, 1366, 1440, 1920]) {
+for (const width of [320, 375, 390, 430, 1024, 1180, 1240, 1279, 1280, 1366, 1440, 1920]) {
   test(`top bar items do not overlap at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.addInitScript(() => localStorage.setItem('zorvia_token', 'test'))

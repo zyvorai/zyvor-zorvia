@@ -62,7 +62,9 @@ export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab
     }
   }, [vm.name, vm.state])
 
-  const usage = running && metrics && hasUsageData(metrics) ? metrics : null
+  // A reply without the numbers counts as "not measured", never as a crash.
+  const measured = typeof metrics?.cpu_usage === 'number' && typeof metrics.memory_usage === 'number'
+  const usage = running && metrics && measured && hasUsageData(metrics) ? metrics : null
   const noUsage = !running ? 'Shown while the VM is running' : metrics ? 'Needs the guest agent or Prometheus' : 'Loading'
   const usedMiB = usage ? usage.memory_usage / (1024 * 1024) : null
   const latestSnapshot = snapshots?.length ? snapshots.map((s) => s.created).sort().at(-1) : undefined
