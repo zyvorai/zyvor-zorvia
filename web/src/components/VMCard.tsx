@@ -22,7 +22,7 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const { canWrite } = usePermissions()
-  const { handleStart, handleStop, handleDelete } = useVMActions(vm.name, onUpdate)
+  const { handleStart, handleStop, handleDelete, stopDialog } = useVMActions(vm.name, onUpdate)
   const navigate = useNavigate()
 
   const handleCardDoubleClick = (e: ReactMouseEvent) => {
@@ -156,6 +156,8 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
               </div>
         </div>
       </div>
+
+      {stopDialog}
 
       {showDeleteConfirm && (
         <ConfirmDialog

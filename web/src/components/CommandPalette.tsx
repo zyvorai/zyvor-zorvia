@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Search, ArrowRight, Server, Plus, Home, Terminal, RotateCw, Play, Square, Star, Clock, Pin, Keyboard, Info, Sun, Moon } from 'lucide-react'
 import { listVMs, startVM, stopVM, VM } from '../api/vm'
+import { useStopConfirm } from '../hooks/useStopConfirm'
 import { useToastContext } from '../contexts/ToastContext'
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut'
 import { navGroups, flattenNavGroup } from '../utils/routes'
@@ -38,6 +39,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
   const location = useLocation()
   const toast = useToastContext()
   const [isOpen, setIsOpen] = useState(false)
+  const { confirmStop, stopDialog } = useStopConfirm()
   const [pinnedPages, setPinnedPages] = useState<string[]>(() => getPinnedPages())
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -224,7 +226,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
         id: `vm-stop-${vm.name}`,
         label: `Stop ${vm.name}`,
         icon: <Square className="w-4 h-4" />,
-        action: () => { void vmAction(vm.name, stopVM, 'Stop') },
+        action: () => { close(); void confirmStop([vm.name]).then((ok) => { if (ok) void vmAction(vm.name, stopVM, 'Stop') }) },
         category: 'VM Actions',
         keywords: [vm.name, 'shutdown', 'power off'],
       })
@@ -280,7 +282,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
     selected?.scrollIntoView({ block: 'nearest' })
   }, [selectedIndex])
 
-  if (!isOpen) return null
+  if (!isOpen) return stopDialog
 
   let cmdIndex = 0
 
