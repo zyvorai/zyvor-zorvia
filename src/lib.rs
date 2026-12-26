@@ -33,8 +33,9 @@
 //! ```
 
 #[cfg(feature = "web")]
-pub mod ai;
+pub mod addons;
 #[cfg(feature = "web")]
+pub mod ai;
 pub mod apps;
 #[cfg(feature = "web")]
 pub mod atlas;

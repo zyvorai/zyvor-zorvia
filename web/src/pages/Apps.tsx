@@ -8,6 +8,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import ConfirmDialog from '../components/ConfirmDialog'
 import AppCreateForm from '../components/AppCreateForm'
 import AppPanel, { type PanelMode } from '../components/AppPanel'
+import ZyvorAddons from '../components/ZyvorAddons'
 import { DeleteDialog, EditDialog, ScaleDialog, UndoDialog } from '../components/AppDialogs'
 import { useConfirm } from '../hooks/useConfirm'
 import { useToastContext } from '../contexts/ToastContext'
@@ -297,6 +298,8 @@ export default function Apps() {
         onRowClick={(a) => setPanel({ key: appKey(a), mode: 'logs' })}
         emptyState={<EmptyState title="No apps" description="Apps deployed from this page appear here." />}
       />
+
+      <ZyvorAddons />
 
       {panel && panelApp && (
         <AppPanel

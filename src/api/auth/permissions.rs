@@ -282,10 +282,11 @@ pub fn required_permission(method: &str, path: &str) -> Option<ApiPermission> {
         return Some(ApiPermission::ClusterAdmin);
     }
 
-    // Cluster-wide pod inventory, logs, exec and apps are admin-only even on GET
+    // Cluster-wide pod inventory, logs, exec, apps and add-ons are admin-only even on GET
     if path.starts_with("/v1/pods")
         || path.starts_with("/v1/namespaces")
         || path.starts_with("/v1/apps")
+        || path.starts_with("/v1/addons")
     {
         return Some(ApiPermission::ClusterAdmin);
     }
@@ -550,6 +551,17 @@ mod tests {
             ("GET", "/operations"),
             ("GET", "/operations/op-1"),
             ("POST", "/operations/op-1/cancel"),
+        ] {
+            assert_eq!(required_permission(m, p), Some(ApiPermission::ClusterAdmin));
+        }
+    }
+
+    #[test]
+    fn addon_routes_are_cluster_admin_for_every_method() {
+        for (m, p) in [
+            ("GET", "/v1/addons"),
+            ("POST", "/v1/addons/netra/install"),
+            ("DELETE", "/v1/addons/netra"),
         ] {
             assert_eq!(required_permission(m, p), Some(ApiPermission::ClusterAdmin));
         }

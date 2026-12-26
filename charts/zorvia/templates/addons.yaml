@@ -1,0 +1,169 @@
+# Zyvor add-ons (Netra, Setura Gateway), installed from the Apps page by admins.
+# Off by default. Read "What this grants" in charts/zorvia/README.md before
+# turning it on: it amounts to cluster administrator.
+{{- if .Values.addons.enabled }}
+{{- range $ns := list "netra-system" "setura-system" }}
+{{- $live := lookup "v1" "Namespace" "" $ns }}
+{{- /* A namespace someone else made is left as it is. */}}
+{{- if or (not $live) (eq (dig "metadata" "labels" "zorvia.io/addon-namespace" "" $live) "true") }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    zorvia.io/addon-namespace: "true"
+    {{- if eq $ns "netra-system" }}
+    # The node agent is a privileged DaemonSet.
+    pod-security.kubernetes.io/enforce: privileged
+    {{- end }}
+  annotations:
+    # Turning add-ons off or removing Zorvia must not delete what was installed.
+    helm.sh/resource-policy: keep
+{{- end }}
+{{- end }}
+{{- if .Values.rbac.create }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "zorvia.fullname" . }}-addons
+  labels:
+    {{- include "zorvia.labels" . | nindent 4 }}
+rules:
+  # The add-ons' own cluster-scoped objects, by name.
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles", "clusterrolebindings"]
+    resourceNames: ["netra-netra-workload-metadata", "setura-gateway"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gatewayclasses"]
+    resourceNames: ["setura"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["netra-system", "setura-system"]
+    verbs: ["get"]
+  # To refuse a second Netra node agent installed elsewhere.
+  - apiGroups: ["apps"]
+    resources: ["daemonsets"]
+    verbs: ["list"]
+  # Everything below is what the add-ons' own ClusterRoles contain. Kubernetes
+  # only lets Zorvia create those roles if it holds the same rules (Zorvia is
+  # not given "escalate" or "bind").
+  - apiGroups: [""]
+    resources: ["pods", "services", "events"]
+    verbs: ["get", "list"]
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachines", "virtualmachineinstances"]
+    verbs: ["get", "list"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "list"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gatewayclasses", "gateways", "httproutes", "grpcroutes", "tlsroutes", "referencegrants"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gatewayclasses/status", "gateways/status", "httproutes/status", "grpcroutes/status", "tlsroutes/status"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["services", "namespaces"]
+    verbs: ["get", "list", "watch"]
+  # Setura reads listener certificates, so this is every Secret in the cluster.
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["get"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "zorvia.fullname" . }}-addons
+  labels:
+    {{- include "zorvia.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "zorvia.fullname" . }}-addons
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "zorvia.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "zorvia.fullname" . }}-addons
+  namespace: netra-system
+  labels:
+    {{- include "zorvia.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts", "services", "secrets", "persistentvolumeclaims"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "daemonsets"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    resourceNames: ["netra-netra-features"]
+    verbs: ["get", "create", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "zorvia.fullname" . }}-addons
+  namespace: netra-system
+  labels:
+    {{- include "zorvia.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "zorvia.fullname" . }}-addons
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "zorvia.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "zorvia.fullname" . }}-addons
+  namespace: setura-system
+  labels:
+    {{- include "zorvia.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts", "services", "secrets"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    resourceNames: ["setura-gateway"]
+    verbs: ["get", "create", "patch", "delete"]
+  # Contained in Setura's own Role (leader election).
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "zorvia.fullname" . }}-addons
+  namespace: setura-system
+  labels:
+    {{- include "zorvia.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "zorvia.fullname" . }}-addons
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "zorvia.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- end }}
