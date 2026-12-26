@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { useConfirm } from './useConfirm'
 
-/** Asks before shutting machines down. Render `stopDialog` wherever the hook is used. */
+/** Asks before shutting machines down or restarting one. Render `stopDialog` wherever the hook is used. */
 export function useStopConfirm() {
   const { confirmState, confirm, cancel } = useConfirm()
 
@@ -23,6 +23,16 @@ export function useStopConfirm() {
     [confirm],
   )
 
+  const confirmRestart = useCallback(
+    (name: string) =>
+      confirm(
+        'Restart Virtual Machine',
+        `Restart VM '${name}'? Anything running inside it is interrupted while it shuts down and boots again.`,
+        { confirmLabel: 'Restart', variant: 'warning' },
+      ),
+    [confirm],
+  )
+
   // In a portal, and keeping clicks to itself, so a table row or card around the button does not react.
   const stopDialog = confirmState
     ? createPortal(
@@ -33,5 +43,5 @@ export function useStopConfirm() {
       )
     : null
 
-  return { confirmStop, stopDialog }
+  return { confirmStop, confirmRestart, stopDialog }
 }

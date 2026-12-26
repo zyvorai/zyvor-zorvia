@@ -12,7 +12,7 @@ import { useStopConfirm } from './useStopConfirm'
 export function useVMActions(vmName: string, onSuccess?: () => void) {
   const toast = useToastContext()
   const { canWrite } = usePermissions()
-  const { confirmStop, stopDialog } = useStopConfirm()
+  const { confirmStop, confirmRestart, stopDialog } = useStopConfirm()
 
   const performAction = useCallback(async (
     action: (name: string) => Promise<unknown>,
@@ -52,7 +52,10 @@ export function useVMActions(vmName: string, onSuccess?: () => void) {
       await performAction(stopVM, 'stopped')
     }, [canWrite, confirmStop, vmName, performAction]),
     stopDialog,
-    handleRestart: useCallback(() => performAction(restartVM, 'restarted'), [performAction]),
+    handleRestart: useCallback(async () => {
+      if (canWrite && !(await confirmRestart(vmName))) return
+      await performAction(restartVM, 'restarted')
+    }, [canWrite, confirmRestart, vmName, performAction]),
     handlePause: useCallback(() => performAction(pauseVM, 'paused'), [performAction]),
     handleResume: useCallback(() => performAction(resumeVM, 'resumed'), [performAction]),
     handleDelete: useCallback(() => performAction(deleteVM, 'deleted'), [performAction]),

@@ -3,7 +3,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 
-// Stopping a VM asks first, from every place it can be done. The API is mocked.
+// Stopping or restarting a VM asks first, from every place it can be done. The API is mocked.
 async function mock(page: Page) {
   const stopped: string[] = []
   const vm = (name: string) => ({ name, namespace: 'default', state: 'running', status: 'Running', ready: true, cpus: 1, memory: 1024, tags: [] })
@@ -69,6 +69,24 @@ test('VM list, bulk stop', async ({ page }) => {
     await page.getByRole('button', { name: 'Stop 2' }).click()
   }
   await cancelThenConfirm(page, open, stopped, ['web1', 'web2'])
+})
+
+test('VM page, restart', async ({ page }) => {
+  await mock(page)
+  const restarted: string[] = []
+  await page.route('**/vms/web1/restart', (route) => {
+    restarted.push('web1')
+    return route.fulfill({ status: 204, body: '' })
+  })
+  await page.goto('/app/vms/web1')
+  const open = () => page.locator('main').getByRole('button', { name: 'Restart', exact: true }).click()
+  await open()
+  await dialog(page).getByRole('button', { name: /cancel/i }).click()
+  await expect(dialog(page)).toHaveCount(0)
+  expect(restarted).toEqual([])
+  await open()
+  await dialog(page).getByRole('button', { name: 'Restart', exact: true }).click()
+  await expect.poll(() => restarted).toEqual(['web1'])
 })
 
 test('command palette', async ({ page }) => {
