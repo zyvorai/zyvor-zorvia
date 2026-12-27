@@ -60,8 +60,8 @@ export default function AgentSection(): ReactNode {
               </code>
             </pre>
             <p className={styles.tools}>
-              12 tools: list and inspect VMs, power them, create, snapshot, revert and delete,
-              and check cluster health.
+              19 tools: list and inspect VMs, power them, create, snapshot, revert and delete,
+              preview changes, and read events, metrics and the audit log.
             </p>
           </Reveal>
         </div>

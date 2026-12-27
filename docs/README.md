@@ -8,7 +8,7 @@ Start here: root [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/R
 |-----|--------|
 | [guides/cloud-install.md](guides/cloud-install.md) | `zorvia cloud create`: a cluster with VMs and Zorvia on AWS, Azure or Google Cloud |
 | [guides/how-zorvia-works.md](guides/how-zorvia-works.md) | Diagrams: what runs where, what a click does, VM states |
-| [guides/dashboard.md](guides/dashboard.md) | The Dashboard donut, node capacity chart and VM list CPU trend |
+| [guides/dashboard.md](guides/dashboard.md) | The Dashboard tiles, capacity by node and VM list CPU trend |
 | [getting-started.md](getting-started.md) | Install, Helm, first VM, ports, health/login/audit examples |
 | [whats-inside.md](whats-inside.md) | Why Zorvia and every capability, grouped by job |
 | [console-and-api.md](console-and-api.md) | Web console routes, WebSocket endpoints, Fabric HTTP API |
@@ -106,14 +106,11 @@ Start here: root [README.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/R
 | Doc | Topic |
 |-----|--------|
 | [INTERACTIVE_TUI.md](INTERACTIVE_TUI.md) | Canonical interactive TUI guide |
-| [INTERACTIVE_TUI_README.md](INTERACTIVE_TUI_README.md) | Pointer → interactive TUI |
-| [TUI_FEATURES_DEMO.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/TUI_FEATURES_DEMO.md) | Demo walkthrough notes |
 
-## Presentations & social
+## Social
 
 | Doc | Topic |
 |-----|--------|
-| [client-presentations/](https://github.com/zyvorai/zyvor-zorvia/tree/main/docs/client-presentations) | HTML decks for client demos |
 | [social/](https://github.com/zyvorai/zyvor-zorvia/blob/main/docs/social/README.md) | Share / OG card (1200×630) and LinkedIn/X card (1600×900) |
 
 Also: [QUICK_REFERENCE.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/QUICK_REFERENCE.md), [DEVELOPMENT.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/DEVELOPMENT.md), [CHANGELOG.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md), [CONTRIBUTING.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/zyvorai/zyvor-zorvia/blob/main/SECURITY.md).

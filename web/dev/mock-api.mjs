@@ -3,6 +3,7 @@
 //
 // A tiny fake Zorvia API for designing the console without a cluster:
 //   node dev/mock-api.mjs        (then `npm run dev`; Vite proxies /api to :9095)
+// dev/screenshots.mjs retakes the docs screenshots against it.
 // Sign in as demo / zorvia-demo. Data is invented. Unknown GET routes answer with an empty list.
 import { createServer } from 'node:http'
 
@@ -20,7 +21,7 @@ const names = [
 ]
 const vms = names.map(([name, state, cpus, memory], i) => ({
   name, state, cpus, memory, image: images[i % images.length],
-  ip: state === 'running' || state === 'paused' ? `10.42.${Math.floor(i / 4)}.${20 + i}` : undefined,
+  ip: state === 'running' || state === 'paused' ? `192.0.2.${20 + i}` : undefined,
   tags: i % 3 === 0 ? ['production'] : [],
   last_error: state === 'failed' ? 'Guest did not reach the agent within 300 s' : undefined,
 }))
@@ -45,7 +46,7 @@ createServer((req, res) => {
       return send(res, 401, { error: { message: 'Invalid username or password' } })
     }
     if (path === '/api/instance') {
-      return send(res, 200, { product: 'Zorvia', product_id: 'zorvia', version: '0.8.1', hostname: 'lab-01', deploy_mode: 'kubernetes', deploy_label: 'Kubernetes · NodePort 30152', kubernetes: true, kubernetes_namespace: 'zorvia-system' })
+      return send(res, 200, { product: 'Zorvia', product_id: 'zorvia', version: '0.9.0', hostname: 'lab-01', deploy_mode: 'kubernetes', deploy_label: 'Kubernetes · NodePort 30152', kubernetes: true, kubernetes_namespace: 'zorvia-system' })
     }
     if (path === '/api/auth/me') return send(res, 200, USER)
     if (path === '/api/assistant/status') return send(res, 200, { enabled: true, model: 'claude-sonnet-5-5' })
@@ -74,7 +75,7 @@ createServer((req, res) => {
       const b = JSON.parse(body || '{}')
       return send(res, 200, { status: 'done', ok: true, tool: b.tool, result: 'OK (204)', step: { tool: b.tool, arguments: b.arguments || {}, ok: true, result: 'OK (204)' } })
     }
-    // ---- Demo data for the showcase pages (deterministic; 10.0.0.x only) ----
+    // ---- Demo data for the showcase pages (deterministic; documentation addresses only) ----
     if (path === '/api/events/stream') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
       const base = Date.parse('2026-12-12T14:02:00Z')
@@ -137,18 +138,18 @@ createServer((req, res) => {
         containers: [{ name: ctr, image: `registry.example.com/${ctr}:1.4.2`, init: false, ready: phase === 'Running', restarts, state: phase.toLowerCase() }],
       })
       const pods = [
-        mk('zorvia-api-6d9f7c5b84-k2x8m', 'zorvia-system', 'ReplicaSet', 0, 86400, 'node-01', '10.0.0.31', 'Running', '1/1', 'zorvia-api'),
-        mk('zorvia-console-5c8b6d7f9-q4w7t', 'zorvia-system', 'ReplicaSet', 0, 86400, 'node-02', '10.0.0.32', 'Running', '1/1', 'zorvia-console'),
-        mk('zorvia-controller-7b9c4d6f58-zp2lv', 'zorvia-system', 'ReplicaSet', 1, 172800, 'node-01', '10.0.0.33', 'Running', '1/1', 'zorvia-controller'),
-        mk('zorvia-db-migrate-29841000-8hn5d', 'zorvia-system', 'Job', 0, 14400, 'node-03', '10.0.0.34', 'Succeeded', '0/1', 'migrate'),
-        mk('prometheus-server-0', 'monitoring', 'StatefulSet', 0, 432000, 'node-02', '10.0.0.41', 'Running', '2/2', 'prometheus'),
-        mk('grafana-7d4f8c9b65-mn6rk', 'monitoring', 'ReplicaSet', 2, 432000, 'node-03', '10.0.0.42', 'Running', '1/1', 'grafana'),
-        mk('node-exporter-4gjxh', 'monitoring', 'DaemonSet', 0, 432000, 'node-01', '10.0.0.43', 'Running', '1/1', 'node-exporter'),
-        mk('node-exporter-9tq2c', 'monitoring', 'DaemonSet', 0, 432000, 'node-02', '10.0.0.44', 'Running', '1/1', 'node-exporter'),
-        mk('node-exporter-w7d5p', 'monitoring', 'DaemonSet', 0, 432000, 'node-03', '10.0.0.45', 'Running', '1/1', 'node-exporter'),
-        mk('demo-web-8c7d5b6f4-r9j2s', 'default', 'ReplicaSet', 0, 7200, 'node-02', '10.0.0.51', 'Running', '1/1', 'demo-web'),
-        mk('demo-worker-5f6b7c8d9-hk3vb', 'default', 'ReplicaSet', 3, 7200, 'node-03', '10.0.0.52', 'Running', '1/1', 'demo-worker'),
-        mk('demo-batch-29841300-t6c8x', 'default', 'Job', 0, 1800, 'node-01', '10.0.0.53', 'Succeeded', '0/1', 'demo-batch'),
+        mk('zorvia-api-6d9f7c5b84-k2x8m', 'zorvia-system', 'ReplicaSet', 0, 86400, 'node-01', '192.0.2.31', 'Running', '1/1', 'zorvia-api'),
+        mk('zorvia-console-5c8b6d7f9-q4w7t', 'zorvia-system', 'ReplicaSet', 0, 86400, 'node-02', '192.0.2.32', 'Running', '1/1', 'zorvia-console'),
+        mk('zorvia-controller-7b9c4d6f58-zp2lv', 'zorvia-system', 'ReplicaSet', 1, 172800, 'node-01', '192.0.2.33', 'Running', '1/1', 'zorvia-controller'),
+        mk('zorvia-db-migrate-29841000-8hn5d', 'zorvia-system', 'Job', 0, 14400, 'node-03', '192.0.2.34', 'Succeeded', '0/1', 'migrate'),
+        mk('prometheus-server-0', 'monitoring', 'StatefulSet', 0, 432000, 'node-02', '192.0.2.41', 'Running', '2/2', 'prometheus'),
+        mk('grafana-7d4f8c9b65-mn6rk', 'monitoring', 'ReplicaSet', 2, 432000, 'node-03', '192.0.2.42', 'Running', '1/1', 'grafana'),
+        mk('node-exporter-4gjxh', 'monitoring', 'DaemonSet', 0, 432000, 'node-01', '192.0.2.43', 'Running', '1/1', 'node-exporter'),
+        mk('node-exporter-9tq2c', 'monitoring', 'DaemonSet', 0, 432000, 'node-02', '192.0.2.44', 'Running', '1/1', 'node-exporter'),
+        mk('node-exporter-w7d5p', 'monitoring', 'DaemonSet', 0, 432000, 'node-03', '192.0.2.45', 'Running', '1/1', 'node-exporter'),
+        mk('demo-web-8c7d5b6f4-r9j2s', 'default', 'ReplicaSet', 0, 7200, 'node-02', '192.0.2.51', 'Running', '1/1', 'demo-web'),
+        mk('demo-worker-5f6b7c8d9-hk3vb', 'default', 'ReplicaSet', 3, 7200, 'node-03', '192.0.2.52', 'Running', '1/1', 'demo-worker'),
+        mk('demo-batch-29841300-t6c8x', 'default', 'Job', 0, 1800, 'node-01', '192.0.2.53', 'Succeeded', '0/1', 'demo-batch'),
       ]
       return send(res, 200, { pods: ns ? pods.filter((p) => p.namespace === ns) : pods })
     }
@@ -166,7 +167,7 @@ createServer((req, res) => {
         `  generateName: ${podSub[2].replace(/-[a-z0-9]{5}$/, '-')}`, '  labels:', '    app.kubernetes.io/component: api', '    app.kubernetes.io/name: zorvia', '    pod-template-hash: 6d9f7c5b84',
         `  name: ${podSub[2]}`, `  namespace: ${podSub[1]}`, '  ownerReferences:', '    - apiVersion: apps/v1', '      blockOwnerDeletion: true', '      controller: true', '      kind: ReplicaSet',
         '      name: zorvia-api-6d9f7c5b84', 'spec:', '  containers:', '    - name: zorvia', '      image: registry.example.com/zorvia-api:1.4.2', '      ports:', '        - containerPort: 9090',
-        '          protocol: TCP', '      resources:', '        requests:', '          cpu: 250m', '          memory: 256Mi', '  nodeName: node-01', 'status:', '  phase: Running', '  podIP: 10.0.0.31',
+        '          protocol: TCP', '      resources:', '        requests:', '          cpu: 250m', '          memory: 256Mi', '  nodeName: node-01', 'status:', '  phase: Running', '  podIP: 192.0.2.31',
       ].join('\n') + '\n' })
     }
     const vmMetrics = path.match(/^\/api\/vms\/([^/]+)\/metrics$/)

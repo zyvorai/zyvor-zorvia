@@ -9,18 +9,18 @@
 #
 # Usage:
 #   ./deploy/remote-deploy.sh <host> [user] [password]
-#   ./deploy/remote-deploy.sh 185.165.240.5 sus
-#   ./deploy/remote-deploy.sh 185.165.240.5 sus mypassword
-#   ./deploy/remote-deploy.sh 185.165.240.5 sus --quick    # skip deps
+#   ./deploy/remote-deploy.sh 192.0.2.10 sus
+#   ./deploy/remote-deploy.sh 192.0.2.10 sus mypassword
+#   ./deploy/remote-deploy.sh 192.0.2.10 sus --quick    # skip deps
 #   ATLAS_URL=http://atlas-gateway.atlas.svc.cluster.local:5110 ./deploy/remote-deploy.sh ...   # set Atlas (unset: keep the host's)
-#   ./deploy/remote-deploy.sh 185.165.240.5 sus --uninstall
-#   ./deploy/remote-deploy.sh 185.165.240.5 sus --image      # no build: pull the public GHCR image
-#   ./deploy/remote-deploy.sh 185.165.240.5 sus --bootstrap --image   # brand-new host, zero to running
-#   ./deploy/remote-deploy.sh 185.165.240.5 sus --image=ghcr.io/zyvorai/zorvia:0.6.0
-#   ./deploy/remote-deploy.sh 185.165.240.5 sus --bootstrap  # also install k3s+Cilium+KubeVirt+CDI+Setura
+#   ./deploy/remote-deploy.sh 192.0.2.10 sus --uninstall
+#   ./deploy/remote-deploy.sh 192.0.2.10 sus --image      # no build: pull the public GHCR image
+#   ./deploy/remote-deploy.sh 192.0.2.10 sus --bootstrap --image   # brand-new host, zero to running
+#   ./deploy/remote-deploy.sh 192.0.2.10 sus --image=ghcr.io/zyvorai/zorvia:0.6.0
+#   ./deploy/remote-deploy.sh 192.0.2.10 sus --bootstrap  # also install k3s+Cilium+KubeVirt+CDI+Setura
 #
 # Environment variables:
-#   DEPLOY_HOST=185.165.240.5
+#   DEPLOY_HOST=192.0.2.10
 #   DEPLOY_USER=sus
 #   DEPLOY_PASS=mypassword
 #   DEPLOY_DIR=/home/sus/zorvia  (auto-detected from login user)

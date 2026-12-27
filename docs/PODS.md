@@ -195,8 +195,8 @@ curl -sk -H "Authorization: Bearer $TOKEN" \
   "restarts": 0,
   "created": "2026-09-27T01:52:10Z",
   "age_seconds": 1830,
-  "node": "nldw4-4-04-32",
-  "pod_ip": "10.42.0.117",
+  "node": "node-01",
+  "pod_ip": "192.0.2.31",
   "owner_kind": "ReplicaSet",
   "containers": [
     { "name": "zorvia", "image": "zorvia:local", "init": false, "ready": true, "restarts": 0, "state": "Running" }

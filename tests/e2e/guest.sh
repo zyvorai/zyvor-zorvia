@@ -10,7 +10,7 @@
 # markdown row (PASS / FAIL / SKIP + seconds) so a run can be pasted into
 # docs/SUPPORT_MATRIX.md. Exit status is non-zero if any scenario FAILed.
 #
-#   ZORVIA_LAB_HOST=80.79.5.173 ZORVIA_E2E_PASSWORD=... tests/e2e/guest.sh
+#   ZORVIA_LAB_HOST=lab.example.com ZORVIA_E2E_PASSWORD=... tests/e2e/guest.sh
 #
 # Env: ZORVIA_LAB_HOST/PORT, ZORVIA_E2E_USER (admin) + ZORVIA_E2E_PASSWORD or
 #      ZORVIA_E2E_TOKEN; E2E_IMAGE (containerdisk), E2E_VM (name prefix);

@@ -7,8 +7,8 @@ meant for `docs/SUPPORT_MATRIX.md`; a scenario that cannot run reports SKIP with
 a silent pass.
 
 ```bash
-ZORVIA_LAB_HOST=80.79.5.173 ZORVIA_E2E_PASSWORD=... \
-KUBECTL="ssh root@80.79.5.173 KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl" \
+ZORVIA_LAB_HOST=<lab-host> ZORVIA_E2E_PASSWORD=... \
+KUBECTL="ssh root@<lab-host> KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl" \
 tests/e2e/guest.sh
 ```
 
