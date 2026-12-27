@@ -277,7 +277,7 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
             className="zf-btn zf-btn-ghost zf-btn-sm console-search-btn"
             aria-label="Search"
             onClick={() =>
-              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))
             }
           >
             <Search className="w-3.5 h-3.5" />

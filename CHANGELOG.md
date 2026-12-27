@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apps: **Keep for** 1, 2 or 24 hours when deploying (the default is forever). The server removes an expired app and its Service, and its generated password Secret when there is no volume; volumes, and the Secret needed to reuse them, are kept. The page shows the time left with **Keep** and **Extend**. New routes (`cluster.admin`): `POST /api/v1/apps/{ns}/{name}/undo` and `/expiry`. No new Kubernetes permissions.
 
 ### Fixed
+- Web console: the header **Search** button did nothing when clicked (⌘K worked). It now opens the command palette.
 - Web console: experimental pages that are switched off (Fleet, Disaster Recovery, Certificates, Volume Encryption, Autoscaler) are left out of the menus and command palette; their URLs still explain how to enable them. `GET /api/v1/features` reports this as `console_pages`.
 - Web console: Snapshots lists every VM's snapshots on open and offers a VM picker instead of asking for a typed VM name.
 - Guest agent: `guest_agent: zyvor` downloaded a GuestKit release that no longer exists. It now installs the pinned v1.3.3 tarball (checksum verified), works on any x86-64 systemd guest, and falls back to `qemu-guest-agent` if the install fails. The Cloud-init tab's template uses the same commands.
