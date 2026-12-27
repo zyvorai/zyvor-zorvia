@@ -58,8 +58,8 @@ const config: Config = {
           routeBasePath: 'docs',
           exclude: [
             '**/RESEARCH-VM-PLATFORM-2026.md', '**/PHASE5_ENTERPRISE.md', '**/VCENTER_FEATURE_MATRIX.md',
-            '**/INNOVATIVE_FEATURES.md', '**/ADVANCED_FEATURES.md', '**/TUI_FEATURES_DEMO.md',
-            '**/client-presentations/**', '**/social/**', '**/ux/**',
+            '**/INNOVATIVE_FEATURES.md', '**/ADVANCED_FEATURES.md',
+            '**/social/**', '**/ux/**',
           ],
           sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/zyvorai/zyvor-zorvia/tree/main/docs/',

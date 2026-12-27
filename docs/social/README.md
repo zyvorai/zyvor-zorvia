@@ -1,11 +1,11 @@
 # Social assets
 
-Rebuildable cards for README, docs Open Graph, and LinkedIn/X. Story matches the README “What you get” five-step strip (Create → Day-2 → Access → Guard → Audit).
+Rebuildable cards for docs Open Graph, and LinkedIn/X. Story follows the five-step strip (Create → Day-2 → Access → Guard → Audit).
 
 | File | Size | Use |
 |------|------|-----|
-| `zorvia-share-card.png` | 1200×630 | README hero (light), docs site `themeConfig.image`, Twitter/OG |
-| `zorvia-share-card-dark.png` | 1200×630 | README hero for dark themes (`<picture>` `prefers-color-scheme: dark`) |
+| `zorvia-share-card.png` | 1200×630 | Docs site `themeConfig.image`, Twitter/OG |
+| `zorvia-share-card-dark.png` | 1200×630 | Dark variant of the share card |
 | `zorvia-social-card.jpg` | 1600×900 | LinkedIn / X posts |
 | `zorvia-share-card.html` · `zorvia-share-card-dark.html` · `zorvia-social-card.html` | sources | Edit HTML, then rebuild |
 
@@ -24,13 +24,12 @@ retyped or recoloured. System font stack only (SF on a Mac), no external fonts.
 ```
 
 macOS only: needs Google Chrome (default `/Applications/Google Chrome.app`, override with `CHROME=/path/to/chrome`) and
-`sips`; the scripts exit on other systems. `build-social-cards.sh` renders the three cards above;
-`build-hero-dark.sh` renders `zorvia-hero-dark.jpg` (2400x1260).
+`sips`; the scripts exit on other systems. `build-social-cards.sh` renders the three cards above.
 
 ## GitHub social preview
 
 The repository's **Social preview** image (Settings → Social preview) cannot be set through the API or `gh`;
 upload `zorvia-share-card.png` there by hand after it changes.
 
-Licence wording follows `LICENSE` (Zyvor Production Licence v2.0). The version chip tracks `Cargo.toml` (currently 0.8.1) and the
+Licence wording follows `LICENSE` (Zyvor Production Licence v2.0). The version chip tracks `Cargo.toml` (currently 0.9.0) and the
 CHANGELOG.

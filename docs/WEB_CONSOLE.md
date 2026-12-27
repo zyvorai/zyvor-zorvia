@@ -79,9 +79,9 @@ Useful env on the API pod:
 | `/app/autoscaler` | Experimental autoscaler: loop mode, targets and recent decisions, read-only (admin-only; see [AUTOSCALER_LOOP.md](AUTOSCALER_LOOP.md)) |
 | `/app/events` | Live VM event stream in a black Terminal.app window |
 
-Top nav: **Dashboard · Virtual Machines · Pods** (admin) as direct links, then the
+Top nav: **Dashboard · Virtual Machines · Apps · Pods** (Apps and Pods are admin-only) as direct links, then the
 **Compute · Storage · Networking · Ops · Automation · Secure · Insights** mega-menus.
-Items marked admin-only (Pods, Access Control) are hidden for `user` / `viewer`
+Items marked admin-only (Apps, Pods, Access Control) are hidden for `user` / `viewer`
 roles in both the direct links and the menus.
 
 Auth is JWT (login) or API key. WebSockets pass `?token=` because browsers cannot set `Authorization` on upgrades.

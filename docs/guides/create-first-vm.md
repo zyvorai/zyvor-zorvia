@@ -34,7 +34,7 @@ The console wizard has three steps: **Basics**, **Resources**, **Review**.
 The VM is created in the `default` namespace and starts booting. In testing, Ubuntu 22.04 reached Running in about 3 minutes on a loaded single node.
 
 
-![The VM list showing web-server Running](../screenshots/guide-vms-list.jpg)
+![The VM list, shown as cards, with web-server Running](../screenshots/guide-vms-list.jpg)
 
 
 ![The VM page: power buttons, Clone, Console and the tabs](../screenshots/guide-vm-detail.jpg)

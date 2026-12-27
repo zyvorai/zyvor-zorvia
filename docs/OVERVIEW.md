@@ -17,6 +17,8 @@ What Zorvia does, AI assistants, the console, how it fits together, support serv
 
 ## What's new
 
+**On `main`, not yet released** (not in the 0.9.0 image; see the [changelog](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md) for the full list): an admin **Apps** page with undo, an expiry option and one-click Netra and Setura Gateway add-ons (add-ons are off by default and grant what amounts to cluster administrator, see the [chart README](https://github.com/zyvorai/zyvor-zorvia/blob/main/charts/zorvia/README.md)), `zorvia cloud` to build a cluster on AWS, Azure or Google Cloud ([guide](guides/cloud-install.md)), and Azure Blob off-cluster backups.
+
 **0.9.0 (2026-12-12), the console and agents release.** Images `ghcr.io/zyvorai/zorvia:0.9.0` and `:latest`, and a `zorvia-linux-amd64` binary, are on the [release page](https://github.com/zyvorai/zyvor-zorvia/releases). It is the first published image since 0.7.4, so it also carries everything from 0.8.0 and 0.8.1 ([changelog](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md), [upgrade notes](UPGRADE.md)).
 
 - **A redesigned console**: new Zorvia mark, single-screen sign-in, a fleet-overview dashboard, a pill top bar with a command palette, a rebuilt VM list, one state palette across every page and a phone layout. Design rules: [docs/DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
@@ -76,7 +78,7 @@ The web console is served by the same API on HTTPS NodePort **30152** (self-sign
 |---|---|---|
 | ![VM metrics](screenshots/readme-vm-metrics.png) | ![Templates](screenshots/readme-templates.png) | ![Pods exec](screenshots/readme-pods-exec.png) |
 
-*Screenshots use demo data (made-up VM and pod names), captured from the console running against its mock API.*
+*Screenshots use demo data (made-up names, documentation IP addresses), captured with `web/dev/screenshots.mjs` from the console running against its mock API. They show `main`, which can be ahead of the latest release.*
 
 ## How it fits together
 
@@ -114,7 +116,7 @@ Delivery is phased. Catalog, quote requests, contracts and coverage are implemen
 | Every guide, by area | [docs/README.md](README.md) |
 | Install, Helm, first VM, ports and API examples | [docs/getting-started.md](getting-started.md) |
 | Diagrams: what runs where, what a click does, VM states | [docs/guides/how-zorvia-works.md](guides/how-zorvia-works.md) |
-| The Dashboard: fleet donut, node capacity, CPU trend | [docs/guides/dashboard.md](guides/dashboard.md) |
+| The Dashboard: tiles, capacity by node, CPU trend | [docs/guides/dashboard.md](guides/dashboard.md) |
 | Why Zorvia, and every capability | [docs/whats-inside.md](whats-inside.md) |
 | Web console routes and the Fabric HTTP API | [docs/console-and-api.md](console-and-api.md) · [docs/WEB_CONSOLE.md](WEB_CONSOLE.md) |
 | Profiles, blueprints, templates | [docs/profiles-blueprints-templates.md](profiles-blueprints-templates.md) · [docs/OS_TEMPLATES.md](OS_TEMPLATES.md) |

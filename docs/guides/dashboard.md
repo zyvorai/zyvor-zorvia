@@ -5,34 +5,34 @@ sidebar_position: 8
 
 # The Dashboard and its charts
 
-The Dashboard (`/app`) answers one question: is the fleet healthy, and is there room for more? This page explains each piece. Screenshots are from a real install with two VMs, one running and one stopped.
+The Dashboard (`/app`) answers one question: is the fleet healthy, and is there room for more? This page explains each piece. Screenshots use made-up demo data against the console's mock API.
 
-## Fleet health
+The headline at the top is the status in words: how many VMs are running, and how many need you (Failed, Unknown or Paused). With an empty fleet the page shows a **Get started** panel instead of the tiles.
 
-![The Fleet health card: a donut with 2 VMs, a bar split into 1 running and 1 stopped, and the Not running list showing db-01](../screenshots/guide-dashboard-fleet.jpg)
+## The tiles
 
-- The donut and the bar below it show the same counts: one slice per VM state. The number in the middle is the total.
-- Hover a slice to see its state and count.
-- **Not running** (right) lists every VM that is not in the Running state, with its state. If all VMs run, it says so.
-- The four tiles above the card count all VMs, running VMs, VMs that need attention (Failed, Paused or Unknown) and the memory given to VMs.
+![Dashboard tiles: a Virtual machines tile listing web-server as running and db-01 as stopped, tiles for memory and vCPU allocated, nodes and needs attention, and capacity bars for three nodes](../screenshots/guide-dashboard-fleet.jpg)
 
-## Node capacity
+- **Virtual machines** shows up to six VMs with their size and state. Follow the link under them for the full list.
+- **Memory allocated** and **vCPU allocated** show how much of the cluster's allocatable capacity is held. If the cluster returns no capacity data, they add up the VMs instead.
+- **Nodes** counts nodes and says how many are not accepting VMs.
+- **Needs attention** counts Failed, Unknown and Paused VMs and links to the worst one, with its last error when there is one.
 
-The **Node capacity** card shows, for each node, how much of its allocatable CPU and memory the VMs on it hold, as a percentage. A line of text under the title names the busiest node and resource. Hover a bar for the exact figures, for example cores used of cores available.
+## Capacity by node
 
-The card appears only when the cluster returns capacity data. It uses the same data as the Capacity page. With several nodes you get one pair of bars per node, so an uneven spread is easy to see.
+The **Capacity** tile has one bar per node; switch between **Memory** and **CPU**. A bar at 90% or more is highlighted. The tile appears only when the cluster returns capacity data, which is the same data the Capacity page uses.
 
-## Where the capacity goes
+## Recent activity
 
-Two lists at the foot of the page show the five VMs holding the most memory and the most vCPUs. Click a name to open the VM.
+When the audit log can be read and has entries, **What changed** lists the latest five, with a link to the event page. Below the tiles are shortcuts to disk images, snapshots, templates and capacity.
 
 ## CPU trend in the VM list
 
-![The Virtual Machines list: the running VM has a small CPU trend line next to its vCPU count](../screenshots/guide-vms-sparkline.jpg)
+![The Virtual Machines list in table view: the running VM has a small CPU trend line next to its vCPU count](../screenshots/guide-vms-sparkline.jpg)
 
-In the VM list, each running VM shows a small line beside its vCPU count. It is that VM's recent CPU usage, so a busy VM stands out without opening it.
+The VM list opens as cards. In the table view (the toggle at the right of the filter bar), each running VM shows a small line beside its vCPU count. It is that VM's recent CPU usage, so a busy VM stands out without opening it.
 
 - Only running VMs get a line, and only the first 24 running VMs are fetched, to keep the page light on large fleets.
-- A flat line means the VM is idle, or it reports no CPU figures. Without the [guest agent](../GUEST_AGENT.md) the platform can report only what Kubernetes sees, so an idle line is common on a new VM.
+- CPU figures need the [guest agent](../GUEST_AGENT.md) or Prometheus. Without either there may be no line or a flat one.
 - A VM that has just started has no line until it has some history. Refresh the page after a minute or two.
 - If the metrics cannot be read, the line is left out and the rest of the row is unchanged.
