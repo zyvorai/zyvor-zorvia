@@ -87,10 +87,11 @@ describe('volume encryption api', () => {
 })
 
 describe('image upload api', () => {
-  it('probe returns the server message when the feature is disabled and null otherwise', async () => {
-    fetchMock.mockResolvedValueOnce(disabled('EXPERIMENTAL_DISABLED'))
-    expect(await probeImageUploadDisabled()).toBe('turn it on')
-    fetchMock.mockResolvedValueOnce(res(200, { valid: false, error: 'empty' }))
+  it('probe reads the features list and returns a message only when upload is unavailable', async () => {
+    fetchMock.mockResolvedValueOnce(res(200, { features: [{ id: 'image-upload', available: false }] }))
+    expect(await probeImageUploadDisabled()).toContain('ZORVIA_EXPERIMENTAL=1')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/features')
+    fetchMock.mockResolvedValueOnce(res(200, { features: [{ id: 'image-upload', available: true }] }))
     expect(await probeImageUploadDisabled()).toBeNull()
     fetchMock.mockRejectedValueOnce(new Error('offline'))
     expect(await probeImageUploadDisabled()).toBeNull()

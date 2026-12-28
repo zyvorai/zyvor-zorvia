@@ -47,18 +47,16 @@ export async function validateImage(file: Blob, format?: string): Promise<Valida
   return parseJsonResponse<ValidateResult>(res)
 }
 
-/** Probe for the experimental gate without sending any image: an empty
-    validate request is answered 403 when the feature is off. Returns the
-    server message when disabled, otherwise null. Other failures are ignored
-    (the page still works; the real request will surface them). */
+/** Why upload is switched off, read from the features list so that a server
+    with it off is not sent requests it will refuse. Returns null when the
+    feature is available or the list cannot be read (the real request will
+    surface any problem). */
 export async function probeImageUploadDisabled(): Promise<string | null> {
-  const res = await apiFetch(`${API_BASE}/images/validate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream' },
-    body: new Blob([]),
-  }).catch(() => null)
-  if (!res || res.ok) return null
-  return experimentalDisabledMessage(res.status, await res.text().catch(() => ''))
+  const res = await apiFetch('/api/v1/features').catch(() => null)
+  if (!res || !res.ok) return null
+  const j = await parseJsonResponse<{ features?: { id: string; available?: boolean }[] }>(res).catch(() => null)
+  const upload = j?.features?.find((f) => f.id === 'image-upload')
+  return upload?.available === false ? 'image-upload is Experimental; set ZORVIA_EXPERIMENTAL=1 to enable' : null
 }
 
 /** Streams the file to POST /api/images/uploads/{name}. XHR rather than fetch
