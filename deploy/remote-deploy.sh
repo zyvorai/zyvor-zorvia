@@ -188,7 +188,7 @@ if $BOOTSTRAP_MODE; then
     _ssh "SUDO='$SUDO' BOOTSTRAP_FORCE='${BOOTSTRAP_FORCE:-}' bash -s" <<'REMOTE' 2>&1
 set -euo pipefail
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
-k() { $SUDO -E kubectl "$@"; }
+k() { $SUDO env KUBECONFIG="$KUBECONFIG" kubectl "$@"; }
 # Release hosts fail now and then; retry instead of leaving a half-built cluster.
 dl() { curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "$@"; }
 latest_tag() {
@@ -322,7 +322,7 @@ if $IMAGE_MODE; then
     _ssh "SUDO='$SUDO' HOST='$HOST' IMAGE_REF='$IMAGE_REF' REMOTE_DIR='$REMOTE_DIR' $ATLAS_ENV bash -s" <<'REMOTE' 2>&1
 set -euo pipefail
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
-k() { $SUDO -E kubectl "$@"; }
+k() { $SUDO env KUBECONFIG="$KUBECONFIG" kubectl "$@"; }
 cd "$REMOTE_DIR"
 POLICY=IfNotPresent; case "$IMAGE_REF" in *:latest|*:*[!0-9a-zA-Z._-]*) POLICY=Always ;; esac
 case "$IMAGE_REF" in *:*) ;; *) POLICY=Always ;; esac
