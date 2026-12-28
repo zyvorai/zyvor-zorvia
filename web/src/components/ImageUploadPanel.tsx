@@ -37,8 +37,13 @@ export default function ImageUploadPanel({ onUploaded }: { onUploaded?: () => vo
   useEffect(() => {
     if (!canWrite) return
     let alive = true
-    probeImageUploadDisabled().then((m) => alive && setDisabled(m))
-    getUploadConfig().then((c) => alive && setMaxBytes(c ? c.max_bytes : null))
+    probeImageUploadDisabled().then(async (m) => {
+      if (!alive) return
+      setDisabled(m)
+      if (m !== null) return
+      const c = await getUploadConfig()
+      if (alive) setMaxBytes(c ? c.max_bytes : null)
+    })
     return () => {
       alive = false
     }
