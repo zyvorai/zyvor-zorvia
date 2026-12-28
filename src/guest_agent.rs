@@ -34,10 +34,10 @@ pub const FREEZE_DROPIN: &str =
     "[Service]\nCapabilityBoundingSet=CAP_SYS_ADMIN\nAmbientCapabilities=CAP_SYS_ADMIN\n";
 
 /// Pinned GuestKit release shipped by default.
-pub const DEFAULT_VERSION: &str = "1.3.6";
+pub const DEFAULT_VERSION: &str = "1.3.7";
 pub const DEFAULT_URL: &str =
-    "https://github.com/zyvorai/zyvor-guestkit/releases/download/v1.3.6/zyvor-vm-tools-linux-amd64.tar.gz";
-pub const DEFAULT_SHA256: &str = "37317f56d0f6c219cea6cd8fae1f513b651288e1e1307ddbd00e988392dff8ae";
+    "https://github.com/zyvorai/zyvor-guestkit/releases/download/v1.3.7/zyvor-vm-tools-linux-amd64.tar.gz";
+pub const DEFAULT_SHA256: &str = "0554c9f471fa948fda3ed6790624e6af06a0220b6103e5d5faa49e8f798052b4";
 
 /// Which agent to install.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
