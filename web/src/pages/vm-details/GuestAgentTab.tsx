@@ -13,6 +13,7 @@ import {
   type GuestInventoryKind,
 } from '../../api/guestAgent'
 import ErrorBanner from '../../components/ErrorBanner'
+import GuestInventoryView from './GuestInventoryView'
 import { formatUserError } from '../../utils/apiError'
 
 const CONSISTENCY_TEXT: Record<string, string> = {
@@ -144,11 +145,7 @@ export default function GuestAgentTab({ vm }: { vm: VM }) {
         </div>
         {invLoading && <Loader2 className="w-4 h-4 animate-spin text-[var(--zf-muted)]" />}
         {invError && <ErrorBanner title="Could not read the inventory" headline={invError} onRetry={() => void loadInventory(kind)} />}
-        {inv && !invLoading && (
-          <pre className="text-xs text-[var(--zf-ink)] overflow-auto max-h-[28rem] whitespace-pre-wrap break-words">
-            {JSON.stringify(inv.inventory, null, 2)}
-          </pre>
-        )}
+        {inv && !invLoading && <GuestInventoryView key={inv.kind} inv={inv} />}
         <p className="text-xs text-[var(--zf-muted)]">Read from inside the guest by its agent; needs the vm.power permission.</p>
       </div>
     </div>
