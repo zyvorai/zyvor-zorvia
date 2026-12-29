@@ -4,13 +4,13 @@
 
 Approximate counts from the current tree (regenerate when stats matter):
 
-- **Lines of Code**: ~198,000 (`src/**/*.rs`)
-- **Top-level modules**: 85 `pub mod` entries in `src/lib.rs` (plus nested modules under handlers/API)
+- **Lines of Code**: ~212,000 (`src/**/*.rs`)
+- **Top-level modules**: 88 `pub mod` entries in `src/lib.rs` (plus nested modules under handlers/API)
 - **Templates**: 38 named OS templates (including aliases)
-- **CLI Commands**: 35 top-level `Commands` variants (nested groups such as `vm`, `template`, `api`), about 213 subcommands under them
+- **CLI Commands**: 36 top-level `Commands` variants (nested groups such as `vm`, `template`, `api`), about 213 subcommands under them
 - **Resource Profiles**: 8 built-in
 - **Deployment Blueprints**: 5 built-in
-- **Tests**: ~3,275 `#[test]` / `#[tokio::test]` attributes
+- **Tests**: ~3,500 `#[test]` / `#[tokio::test]` attributes
 - **Compiler Warnings**: 0 on `make ci` when green
 - **Feature flags**: default `web` (Axum SPA/API); `pam` exists but is a placeholder reject
 
@@ -20,9 +20,9 @@ Honest scope: core VM craft, Fabric SPA, snapshots, drift/plan, golden images, a
 
 ```
 src/
-├── lib.rs              (575 lines - thin routing layer)
+├── lib.rs              (~2,000 lines - command routing)
 ├── main.rs             (binary entry point)
-├── handlers/           (11 modules - command implementations)
+├── handlers/           (19 modules - command implementations)
 │   ├── vm.rs           (core VM CRUD operations)
 │   ├── profiles.rs     (profiles, blueprints, deploy, health)
 │   ├── infra.rs        (snapshots, monitoring, disk, network)

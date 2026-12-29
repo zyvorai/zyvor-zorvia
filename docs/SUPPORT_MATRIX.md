@@ -61,7 +61,7 @@ across runs. 2026-10-02 findings and results:
   cloud-init wrote (ambient `CAP_SYS_ADMIN` only; with it `guest-fsfreeze-freeze`/`thaw` succeed, an online snapshot becomes
   ready and an off-cluster backup succeeds), then **fixed in GuestKit 1.2.5** (freeze through the privileged helper). The 1.2.5
   binaries were verified in a real guest with an empty capability set: freeze/thaw succeed and the helper socket survives an agent
-  restart. Zorvia now pins 1.2.5 and writes the drop-in only for a mirrored or older package.
+  restart. Zorvia then pinned 1.2.5 (it pins 1.4.1 today) and writes the drop-in only for a mirrored or older package.
 - Read-only guest views (`/guest/agent`, `/guest/inventory/*`) returned real data (665 packages, 122 certificates, users,
   security posture, container inventory).
 - Snapshots and backups recorded `guest_quiesce: application` (the guest's pre-snapshot hooks ran; the lab guest has only the
@@ -119,7 +119,7 @@ real PostgreSQL. See [POSTGRES.md](POSTGRES.md) and [HA.md](HA.md).
 | On the RBD class CDI chooses Block volume mode and the importer cannot open the device (`Permission denied`) | Workaround: create DataVolumes with `volumeMode: Filesystem`. Not fixed in Zorvia |
 | Backup agent rejected Block-mode source volumes | Fixed: raw-device read, restored as `disk.img`. The live run also found that the agent's own path check refused the device node, which unit tests had missed |
 | Restored VMs' PVCs outlive the VM | Expected Kubernetes behaviour; delete them yourself |
-| `guest_agent: zyvor` guests could not be snapshotted online with PVC disks: the agent's `fsfreeze` is not permitted | Fixed in Zorvia (cloud-init drop-in); existing VMs need the drop-in. Upstream: GuestKit's QGA freeze handlers do not use its privileged helper |
+| `guest_agent: zyvor` guests could not be snapshotted online with PVC disks: the agent's `fsfreeze` is not permitted | Fixed in GuestKit 1.2.5 (freeze through the privileged helper). VMs that installed an older agent still need the drop-in |
 | The recovery drill of a guest with an ephemeral root disk cannot see the agent | Known limit; the drill falls back to the serial console |
 | Deleting the PostgreSQL pod made the API answer 401 and hang | Fixed: 503 `AUTH_STORE_UNAVAILABLE`, request timeouts, connect timeout and keepalives |
 | The build host's disk filled up (incremental build cache) | Operational: build with `CARGO_INCREMENTAL=0` |

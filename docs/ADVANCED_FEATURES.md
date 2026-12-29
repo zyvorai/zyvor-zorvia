@@ -460,7 +460,7 @@ zorvia vm batch web-cluster.yaml
 zorvia vm batch examples/batch-web-cluster.yaml
 
 # Monitor resource usage
-zorvia vm resources --namespace production
+zorvia --namespace production vm resources
 
 # Check status of all servers
 for vm in web-server-{1..3}; do

@@ -388,8 +388,8 @@ zorvia snapshot snapshot-restore pre-update --in-place
 ### With Profiles
 
 ```bash
-# Create VM with profile
-zorvia vm create my-vm --template ubuntu-22.04 --profile database
+# Create VM sized like the database profile (vm create has no --profile flag)
+zorvia vm create my-vm --template ubuntu-22.04 --cpus 6 --memory 16Gi --disk-size 200Gi
 
 # Create snapshot
 zorvia snapshot snapshot-create my-vm --name initial-state

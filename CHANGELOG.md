@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web console: the header **Search** button did nothing when clicked (⌘K worked). It now opens the command palette.
 - Web console: experimental pages that are switched off (Fleet, Disaster Recovery, Certificates, Volume Encryption, Autoscaler) are left out of the menus and command palette; their URLs still explain how to enable them. `GET /api/v1/features` reports this as `console_pages`.
 - Web console: Snapshots lists every VM's snapshots on open and offers a VM picker instead of asking for a typed VM name.
-- Guest agent: `guest_agent: zyvor` downloaded a GuestKit release that no longer exists. It now installs the pinned v1.3.3 tarball (checksum verified), works on any x86-64 systemd guest, and falls back to `qemu-guest-agent` if the install fails. The Cloud-init tab's template uses the same commands.
+- Guest agent: `guest_agent: zyvor` downloaded a GuestKit release that no longer exists. It now installs the pinned v1.4.1 tarball (checksum verified), works on any x86-64 systemd guest, and falls back to `qemu-guest-agent` if the install fails. The Cloud-init tab's template uses the same commands.
 
 ### Added
 - Atlas: a volume Atlas still lists as pending now shows a "PVC bound" badge when the cluster reports its PVC as Bound (new read-only route `GET /api/v1/atlas/volumes/pvc-status`). Atlas does not re-check the claim after creating the volume.
@@ -1143,6 +1143,6 @@ Found while browser-testing VM creation and day-2 ops end-to-end against a real 
 - Library API for programmatic usage
 - CI/CD with GitHub Actions
 
-[Unreleased]: https://github.com/zyvorai/zorvia/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/zyvorai/zorvia/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/zyvorai/zorvia/releases/tag/v0.1.0
+[Unreleased]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/zyvorai/zyvor-zorvia/releases/tag/v0.8.0

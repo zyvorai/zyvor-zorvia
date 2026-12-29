@@ -60,8 +60,8 @@ Please include the following information:
 
 When deploying Zorvia:
 
-1. **Do not use lab defaults in production** — `ZORVIA_LAB_MODE` is no longer set by the
-   shipped manifests (leave it off), set unique
+1. **Do not use lab defaults in production** — `ZORVIA_LAB_MODE` is not set by the raw
+   manifests, but the Helm chart defaults to `labMode: true` (set `labMode=false`); set unique
    `ZORVIA_JWT_SECRET` and `ZORVIA_ADMIN_PASSWORD`, and create auth Secrets via
    `./scripts/create-auth-secret.sh` (never commit Secret manifests).
 2. Prefer **scoped API tokens** (`POST /api/v1/api-tokens`) over a shared

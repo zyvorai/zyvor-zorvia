@@ -44,8 +44,8 @@ zorvia profile profiles --details
 # View specific profile
 zorvia profile show database
 
-# Create VM with profile
-zorvia vm create mydb --template ubuntu --profile database
+# Create VM sized like the database profile (vm create has no --profile flag)
+zorvia vm create mydb --template ubuntu --cpus 6 --memory 16Gi --disk-size 200Gi
 ```
 
 ### Example Output
@@ -134,7 +134,7 @@ zorvia blueprint deploy lamp --prefix myapp
 zorvia blueprint deploy lamp --start
 
 # Deploy to specific namespace
-zorvia blueprint deploy k8s-cluster --prefix prod --namespace production
+zorvia --namespace production blueprint deploy k8s-cluster --prefix prod
 ```
 
 ### Example: Deploy LAMP Stack
@@ -284,8 +284,8 @@ $ zorvia advisor recommend database
 # Get recommendation
 zorvia advisor recommend development
 
-# Create with recommended profile
-zorvia vm create dev-vm --template ubuntu --profile dev
+# Create VM sized like the dev profile (vm create has no --profile flag)
+zorvia vm create dev-vm --template ubuntu --cpus 1 --memory 2Gi --disk-size 10Gi
 ```
 
 ### Example 2: Production Database
@@ -294,8 +294,8 @@ zorvia vm create dev-vm --template ubuntu --profile dev
 # Check what's recommended for database
 zorvia advisor recommend database
 
-# Create with database profile
-zorvia vm create prod-db --template almalinux --profile database
+# Create VM sized like the database profile (vm create has no --profile flag)
+zorvia vm create prod-db --template almalinux --cpus 6 --memory 16Gi --disk-size 200Gi
 
 # Verify health
 zorvia advisor health prod-db
@@ -321,7 +321,7 @@ zorvia vm list
 zorvia blueprint show cicd
 
 # Deploy with custom naming
-zorvia blueprint deploy cicd --prefix ci-prod --namespace devops
+zorvia --namespace devops blueprint deploy cicd --prefix ci-prod
 
 # VMs created:
 # - ci-prod-gitlab-server
@@ -346,7 +346,7 @@ zorvia template templates
 zorvia profile show web
 
 # 4. Create VM with profile
-zorvia vm create web-server --template ubuntu-24.04 --profile web
+zorvia vm create web-server --template ubuntu-24.04 --cpus 4 --memory 8Gi --disk-size 40Gi
 
 # 5. Run health check
 zorvia advisor health web-server

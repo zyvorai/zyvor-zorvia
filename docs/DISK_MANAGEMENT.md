@@ -192,7 +192,7 @@ View disk usage statistics across VMs.
 zorvia disk disk-usage
 
 # Show usage for specific VM
-zorvia disk disk-usage --vm my-vm
+zorvia disk disk-usage my-vm
 
 # Sort by usage percentage
 zorvia disk disk-usage --sort-by usage

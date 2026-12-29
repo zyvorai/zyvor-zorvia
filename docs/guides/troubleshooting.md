@@ -19,5 +19,5 @@ Each entry was met during real install and VM testing.
 | `helm uninstall` leaves a volume and Secret | By design | `kubectl delete namespace <ns>` to remove them. |
 | Second install fails or interferes with the first | ClusterRole names and NodePort collide | Use a different release name, namespace and NodePort. |
 | VM stays `Failed`/`Scheduling` on an AppArmor host | Compute container blocked | Add `container.apparmor.security.beta.kubernetes.io/compute: unconfined` to the VM template annotations, then recreate the VM instance. Only do this on hosts where you accept the trade-off. |
-| `Pods` page or API says "Enterprise feature disabled" | Feature flag off | Informational; see [Feature maturity](../FEATURE_MATURITY.md). |
+| A Fleet or enterprise plan page or API says "Enterprise feature disabled" | Feature flag off | Informational; see [Feature maturity](../FEATURE_MATURITY.md). |
 | Health returns 200 but sign-in is slow | Password hashing on a loaded node | Wait 5 to 20 seconds; do not click repeatedly. |

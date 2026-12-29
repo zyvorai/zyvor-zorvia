@@ -7,7 +7,7 @@ Zorvia has three ways to make a golden image. All of them end as a CDI
 | Path | OS | Built by | Start it from |
 |------|----|----------|---------------|
 | **Import** an upstream cloud image | Linux | Zorvia (CDI import) | Create VM → "Download an OS image", or `zorvia guest image-bundle` |
-| **Capture** a VM you customized | Any | Zorvia (CDI clone of the VM disk) | VM details → create image |
+| **Capture** a VM you customized | Any | Zorvia (CDI clone of the VM disk) | Create VM → Create golden image from a VM |
 | **Build** an unattended, sysprepped image | Windows | [Kryton](KRYTON_INTEGRATION.md) (dockur install, Sysprep, qcow2 capture) | Golden Images → Build |
 
 ## Windows golden images (via Kryton)

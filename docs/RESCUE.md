@@ -4,7 +4,7 @@
 **stopped** VM's own disk — set its hostname, inject an SSH public key, or
 enable the SSH service — without booting the guest or needing an in-guest
 agent. It works by creating a privileged Kubernetes Job that mounts the
-VM's PVC and calls [GuestKit](https://github.com/zyvorai/guestkit) directly
+VM's PVC and calls [GuestKit](https://github.com/zyvorai/zyvor-guestkit) directly
 against the disk image, the same way an operator would run `virt-customize`
 or `guestfish` by hand. It is **admin-only** end to end, the same as the
 Pods page (see [PODS.md](PODS.md) for the parallel pattern this mirrors).
@@ -211,7 +211,7 @@ everything else keeps working.
 ## The `guestkit` dependency
 
 The `rescue-agent` binary (the Job's entrypoint, `src/bin/rescue_agent.rs`)
-depends on [GuestKit](https://github.com/zyvorai/guestkit) — a real, mature
+depends on [GuestKit](https://github.com/zyvorai/zyvor-guestkit) — a real, mature
 sibling project, same author. It is **not** on the same dependency graph as
 the main `zorvia`/`zorvia-api` server: `guestkit` is an `optional`
 dependency gated behind the `rescue-agent` Cargo feature, and `cargo build`
@@ -220,7 +220,7 @@ dependency gated behind the `rescue-agent` Cargo feature, and `cargo build`
 **Pinned to a `git` revision, not a crates.io version**, deliberately: the
 `guestkit` crate published on crates.io (0.3.x) is stale, comes from a
 different (personal) repository, and is licensed **LGPL-3.0-or-later** —
-not the **Zyvor Production Licence v2.0** code in the current `zyvorai/guestkit` source this
+not the **Zyvor Production Licence v2.0** code in the current `zyvorai/zyvor-guestkit` source this
 is pinned to. Repin to a real crates.io release once one exists under the
 current license and org. See `Cargo.toml`'s comment on the `guestkit`
 dependency line for the exact pinned commit.

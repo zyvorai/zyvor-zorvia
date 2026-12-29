@@ -14,7 +14,7 @@ Zorvia provides a fully interactive Terminal User Interface (TUI) with dialogs, 
 zorvia api tui
 
 # With specific namespace
-zorvia api tui --namespace production
+zorvia --namespace production api tui
 ```
 
 ### Enhanced Interactive Mode
