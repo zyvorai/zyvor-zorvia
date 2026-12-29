@@ -13,7 +13,9 @@ zorvia change drift desired.yaml
 zorvia change drift desired.yaml --actual live.yaml --fail-on high -o json
 zorvia change plan desired.yaml --vm payments-01 --fail-on-downtime
 zorvia guest guest-insight payments-01 --strict
-zorvia guest image-bundle --distro ubuntu --version 22.04 --storage-class fast
+zorvia guest image-bundle ubuntu-golden --version 22.04-r1 \
+  --source https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img \
+  --size 20Gi --storage-class fast
 zorvia dev terraform-scaffold --output ./terraform/zorvia-vm --url https://HOST:30152
 zorvia inventory show
 zorvia inventory activity

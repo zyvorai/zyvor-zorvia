@@ -11,7 +11,7 @@ guest inventory can see inside the guest.
 
 | value | installs |
 |---|---|
-| `zyvor` | The **Zyvor guest agent** from [GuestKit](https://github.com/zyvorai/guestkit): a QEMU-guest-agent-compatible replacement that answers `guest-info`, `guest-get-osinfo`, `guest-fsfreeze-*`, `guest-fstrim`, `guest-exec` and more, plus GuestKit's own evidence/health methods. x86-64 systemd guests (a static tarball). Falls back to `qemu-guest-agent` if the install fails. |
+| `zyvor` | The **Zyvor guest agent** from [GuestKit](https://github.com/zyvorai/zyvor-guestkit): a QEMU-guest-agent-compatible replacement that answers `guest-info`, `guest-get-osinfo`, `guest-fsfreeze-*`, `guest-fstrim`, `guest-exec` and more, plus GuestKit's own evidence/health methods. x86-64 systemd guests (a static tarball). Falls back to `qemu-guest-agent` if the install fails. |
 | `qemu` | Stock `qemu-guest-agent` through the distro package manager (any family with that package). |
 | `none` | Nothing. |
 
@@ -52,8 +52,8 @@ installer puts in place.
 - KubeVirt freezes and thaws the guest filesystem around online snapshots when an agent is present. **GuestKit 1.2.4 and
   older could not do this**: the unit runs the agent unprivileged with no capabilities and its QGA freeze handlers ran
   `fsfreeze` themselves, so `fsfreeze` failed with "Operation not permitted" and every online snapshot of a VM with
-  PVC-backed disks failed at the freeze (measured on a fresh guest). GuestKit 1.2.5 ([fix](https://github.com/zyvorai/guestkit/pull/43))
-  freezes through its privileged helper (`guestkitd-exec`), which is the pinned release now, so no workaround is needed.
+  PVC-backed disks failed at the freeze (measured on a fresh guest). GuestKit 1.2.5 ([fix](https://github.com/zyvorai/zyvor-guestkit/pull/43))
+  freezes through its privileged helper (`guestkitd-exec`); the pinned release (1.4.1) includes this, so no workaround is needed.
   Verified in a real guest with the 1.2.5 binaries and an empty capability set: freeze and thaw succeed, and the helper
   socket is recreated when the agent restarts. For a mirrored or older package (`ZORVIA_GUEST_AGENT_URL` set) Zorvia's
   cloud-init still writes `/etc/systemd/system/guestkit-agent.service.d/10-zorvia-freeze.conf`, granting only

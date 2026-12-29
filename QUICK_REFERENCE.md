@@ -45,7 +45,7 @@ zorvia advisor health my-vm --detailed   # Detailed checks
 
 ### VM Operations
 ```bash
-zorvia vm create myvm --template ubuntu --profile prod
+zorvia vm create myvm --template ubuntu --cpus 4 --memory 8Gi --disk-size 40Gi
 zorvia vm list                      # List all VMs
 zorvia vm get myvm                  # Get VM details
 zorvia vm start myvm                # Start VM
@@ -274,14 +274,14 @@ zorvia api api-serve --tls --port 5151
 
 ### Create Development VM
 ```bash
-zorvia vm create dev-vm --template ubuntu --profile dev
+zorvia vm create dev-vm --template ubuntu --cpus 1 --memory 2Gi --disk-size 10Gi
 zorvia vm start dev-vm
 ```
 
 ### Create Production Database
 ```bash
 zorvia advisor recommend database
-zorvia vm create prod-db --template almalinux --profile database
+zorvia vm create prod-db --template almalinux --cpus 6 --memory 16Gi --disk-size 200Gi
 zorvia advisor health prod-db
 zorvia vm start prod-db
 ```

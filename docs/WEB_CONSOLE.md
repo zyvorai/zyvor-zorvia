@@ -199,7 +199,7 @@ Three roles: `admin`, `user`, `viewer`. `user` can read/write VMs; `viewer` is r
 
 All five are admin-only, enforced by a dedicated `route_layer` middleware (`require_admin_middleware` in `src/api/http_server.rs`) wrapping just this route group — a 401 if the bearer token is missing/invalid, 403 if it's valid but not an admin. A disabled account is rejected at `POST /v1/auth/login` (403 "This account has been disabled") even with the correct password. Deleting, demoting, or disabling the **last enabled admin** is rejected with `409` — there's always at least one way back in.
 
-Web UI: `/app/access-control`, admin-gated both in the sidebar (hidden entirely for non-admins) and in the route itself (a non-admin hitting the URL directly sees a plain "Admins only" message; the 403 from the API is the actual enforcement, this is just UX).
+Web UI: `/app/access-control`, admin-gated both in the top-bar navigation (hidden entirely for non-admins) and in the route itself (a non-admin hitting the URL directly sees a plain "Admins only" message; the 403 from the API is the actual enforcement, this is just UX).
 
 The user database is a local sqlite file (`ZORVIA_AUTH_DB`, see env table above), backed by a `PersistentVolumeClaim` so it survives pod restarts and redeploys — see [Lab access](#lab-access) above.
 

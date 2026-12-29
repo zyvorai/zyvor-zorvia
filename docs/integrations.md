@@ -11,7 +11,7 @@ Zorvia is one API with several front doors. This page says what you can connect 
 
 | What | How | Status and notes |
 |---|---|---|
-| **REST API** | Everything the console does is an HTTP call under `/api`. See [REST API reference](reference/rest-api.md). | Core. No served OpenAPI document yet. |
+| **REST API** | Everything the console does is an HTTP call under `/api`. See [REST API reference](reference/rest-api.md). | Core. `GET /api/openapi.json` (login required, on `main`, not in 0.9.0) covers part of the API, not every route. |
 | **CLI** | `zorvia` talks to your kubeconfig, or to a Zorvia server for the "via the REST API" groups. See [CLI reference](reference/cli/index.md). | Core. Several groups are marked Experimental. |
 | **Terraform** | `zorvia dev terraform-scaffold` generates a module that calls the same HTTP API. There is no published provider. See [Terraform](TERRAFORM.md). | Scaffold only. |
 | **Webhooks** | Register URLs with `POST /api/webhooks`, remove with `DELETE /api/webhooks/{id}`, test with `POST /api/webhooks/{id}/test`. CLI: `zorvia api webhook-list` and `webhook-create`. Alert rules live under `/api/alerts/rules`. | Core API routes. |

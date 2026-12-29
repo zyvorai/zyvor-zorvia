@@ -300,8 +300,8 @@ All templates are tested:
 cargo test --lib templates
 
 # Test specific template
-zorvia template almalinux --output json | jq
-zorvia template alpine --output yaml
+zorvia template show almalinux --output json | jq
+zorvia template show alpine --output yaml
 ```
 
 ## 📊 Statistics
@@ -325,7 +325,7 @@ All template commands support the Zorvia theme:
 zorvia template templates
 
 # Themed template details
-zorvia template ubuntu
+zorvia template show ubuntu
 ```
 
 ## Future Enhancements

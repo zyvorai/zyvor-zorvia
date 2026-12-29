@@ -14,9 +14,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Apps: **Zyvor add-ons**. Admins can install Netra 0.35.0 and Setura Gateway 0.9.1 in one click, from manifests embedded in Zorvia (`scripts/render-addons.sh`). Off by default (`addons.enabled=true`; without Helm, `deploy/addons-rbac.yaml`), and turning it on gives Zorvia what amounts to cluster administrator (see the chart README). Objects that exist and were not created by Zorvia are never touched; uninstall keeps CRDs and namespaces. New routes (`cluster.admin`): `GET /api/v1/addons`, `POST /api/v1/addons/{id}/install`, `DELETE /api/v1/addons/{id}`.
+- Apps: **Undo** for the last scale, stop, start or edit of an app. The previous values are kept in an annotation on the workload, the dialog lists what will be restored, and undo is refused if the replicas or pod template changed since. Values that look like secrets are never saved, so those are not restored. Delete and restart cannot be undone.
+- Apps: **Keep for** 1, 2 or 24 hours when deploying (the default is forever). The server removes an expired app and its Service, and its generated password Secret when there is no volume; volumes, and the Secret needed to reuse them, are kept. The page shows the time left with **Keep** and **Extend**. New routes (`cluster.admin`): `POST /api/v1/apps/{ns}/{name}/undo` and `/expiry`. No new Kubernetes permissions.
+
+### Fixed
+- Web console: with image upload switched off, Disk Images no longer sends the upload requests that the server refuses with 403; it reads `GET /api/v1/features` instead.
+- `remote-deploy.sh` no longer needs `sudo -E`, which some hosts refuse, so `--image` and `--bootstrap` keep their `KUBECONFIG` there.
+- Web console: the header **Search** button did nothing when clicked (⌘K worked). It now opens the command palette.
+- Web console: experimental pages that are switched off (Fleet, Disaster Recovery, Certificates, Volume Encryption, Autoscaler) are left out of the menus and command palette; their URLs still explain how to enable them. `GET /api/v1/features` reports this as `console_pages`.
+- Web console: Snapshots lists every VM's snapshots on open and offers a VM picker instead of asking for a typed VM name.
+- Guest agent: `guest_agent: zyvor` downloaded a GuestKit release that no longer exists. It now installs the pinned v1.4.1 tarball (checksum verified), works on any x86-64 systemd guest, and falls back to `qemu-guest-agent` if the install fails. The Cloud-init tab's template uses the same commands.
+
+### Added
+- Atlas: a volume Atlas still lists as pending now shows a "PVC bound" badge when the cluster reports its PVC as Bound (new read-only route `GET /api/v1/atlas/volumes/pvc-status`). Atlas does not re-check the claim after creating the volume.
+- Atlas: failed backend actions read "Failed to cordon" / "delete backend" / "create backend" / "start discovery" instead of "Failed to cordoned" and similar.
+- CI: the macOS build is its own job that runs on pushes to main only, not on pull requests, and does not fail the workflow. GitHub's macOS runners were often unavailable (cancelled after 15 minutes without a runner), which put a red mark on unrelated PRs.
+- Atlas: a failed job in Recent jobs shows a one-line summary of its error with a **Show details** toggle, instead of the whole raw Kubernetes diff.
+- Atlas: a **Repair** button on volumes that are not available recreates the volume's PVC when it has gone missing (`POST /api/v1/atlas/volumes/{id}/repair-pvc`). It rebuilds the claim from the Atlas record (name, namespace, size, storage class), changes nothing when the PVC exists, and is audited.
+- `deploy/set-atlas-url.sh` and `remote-deploy.sh` now keep `ATLAS_TENANT_ID` across redeploys the way they keep `ATLAS_URL` (set it, clear it, or leave it unset and the running value is kept), so a redeploy no longer brings back "Atlas tenant is required".
+- Atlas: "Create volume" on the Storage page works without a tenant id again. The API required `tenant_id` in the body, but the console (correctly) leaves it out so the server can fill it from `ATLAS_TENANT_ID`; the request was rejected with 422 before that happened. Without `ATLAS_TENANT_ID` the error now says so.
+- Disk Images: the empty "not selected" marker is brighter (6:1 instead of 2.4:1 on the black panel).
+- Disk Images: the table header in the black terminal panel is readable in light mode (9.5:1 instead of 3.5:1).
+- Simpler app icon and favicon: one **z** (three strokes, the diagonal in orange) on the dark tile instead of "zo". Regenerated the brand SVGs, the desktop and apple-touch PNGs, the `.icns`, the website favicon and the hero social card.
+- Cleaner, simpler wordmark: even letter spacing, a lighter stroke, and orange on the v only (the dot of the i is now ink). Updated in the console, the website, the brand SVGs (`brand/generate.py`) and the social cards.
+- Colour palettes no longer recolour buttons: primary buttons are Apple blue in every palette; a palette changes accents, links and focus rings only.
+- Console colour cleanup: the Create VM step pill, empty-state illustrations and secondary row buttons (Pods Logs/Terminal and similar) are neutral now, and Pause and Restart on a VM are secondary buttons. Every button and fill is Apple blue now (sign-in, active wizard step, the account avatar); orange stays in the logo only. Red stays on Stop and delete.
+- Every console page now follows the dashboard's look: one large centred headline, neutral 28px tiles on the grey page (no hairline borders in light mode), pill buttons, no coloured glow behind page titles in dark mode, and a centred content column up to 1280px wide. One shared skin at the end of `main.css`, so list, settings and detail pages that use the shared page header and card styles change together.
+- Console colour themes: a palette picker in the top bar (Zorvia, Ocean, Aurora, Nebula, Ember, Rose, Graphite) recolours the accent, links and primary buttons, on top of light or dark. The choice is remembered per browser. Every primary-button colour keeps white text at 4.5:1 or better (tested).
+- Dashboard redesign, Apple-style: the headline is the status ("Four running. One needs you."), then a bento grid with a dark tile of every VM and its state, memory, vCPU, nodes and needs-attention tiles, per-node capacity with a Memory/CPU switch, and a "What changed" feed from the audit log. Tiles without data (no node capacity, no audit access) are left out, and an empty fleet gets its own headline. Colour is limited to VM state, a full node and the attention tile.
+- Atlas detection: while `ATLAS_URL` is unset, Zorvia looks for an `atlas-gateway` Service in the cluster, confirms it through `/version`, and the Storage page says "Atlas found in this cluster" with the URL to set. `GET /api/v1/atlas/status` adds a `discovered` field. Nothing connects by itself; the token and `ATLAS_URL` are still yours to set.
+- `zorvia cloud create|delete|status|kubeconfig|list`: build a Kubernetes cluster on AWS (EKS, bare-metal nodes), Azure (AKS) or Google Cloud (GKE, nested virtualization), install KubeVirt v1.10.0, CDI v1.67.0 and Zorvia, and print the console address; `delete` removes VMs, volumes, the load balancer and the cluster. Terraform for each cloud is embedded in the binary (`terraform/cloud/`), cloud credentials are never read or stored by Zorvia, and `--dry-run` prints every step. Helm chart: `service.loadBalancerSourceRanges`. Checked with unit tests, `tofu validate` of the three modules and a full create/delete run against stand-in tools; **not run against a real cloud account**.
+- Docs: the architecture diagram is now in the README and the installation guide, with links to How Zorvia works and the Dashboard guide.
+- Off-cluster backups to Azure Blob Storage, natively: `ZORVIA_BACKUP_S3_PROVIDER=azure` with `ZORVIA_BACKUP_AZURE_ACCOUNT`, the container as `ZORVIA_BACKUP_S3_BUCKET`, and the storage account key in the Secret (`account-key`). Disks are uploaded as block blobs and signed with Shared Key; the backup Job, restore and key check use the same path as S3. No per-object lock on Azure (use a container immutability policy); SAS and Entra ID are not supported. Tested against the Azurite emulator only, not a real storage account; the S3 gateway route in the docs still works.
+- Docs: three diagrams (architecture, what a click does, VM states) on a new How Zorvia works page, and a Dashboard guide with screenshots of the fleet donut and the VM list CPU trend. Both are in the Get started sidebar.
+- Dashboard: the Fleet health card shows a donut of VMs by state above the bar. VM list: running VMs get a small CPU trend line next to the vCPU count, drawn from each VM's metrics history (up to 24 running VMs are fetched).
+- Dashboard: a Node capacity card charts CPU and memory in use against what each node can allocate, with the busiest node called out in text. It uses the existing /api/capacity/overview data and is hidden when the cluster does not return it.
+- Off-cluster backups: `ZORVIA_BACKUP_S3_PROVIDER=aws|gcs` derives the endpoint (AWS regional endpoint from `ZORVIA_BACKUP_S3_REGION`; GCS interoperability endpoint with region `auto`), refuses S3 Object Lock on GCS. Setup guides for Amazon S3, Google Cloud Storage and Azure are in docs/OFFCLUSTER_BACKUP.md. Not yet run against the real clouds; only the provider rules are tested.
+- NIC hotplug setup. `GET /api/v1/network/hotplug-readiness` reports whether the KubeVirt `HotplugNICs` feature gate is on and whether Multus is installed, and `POST /api/v1/network/hotplug-readiness/enable-gate` (cluster.admin, audited) turns the gate on, only where KubeVirt still needs it: the gate went GA in v1.4 and is not needed after that. The VM Hotplug tab shows a checklist while something is missing: an Enable button (after a confirmation that it is cluster-wide) for the gate, and the exact `kubectl apply` for Multus, which an administrator runs because it is a cluster-wide privileged daemonset. Enabling the gate needs Helm `devices.managePermitted` (patch on kubevirts); without it the console says so.
+- Sliding sessions: `POST /api/v1/auth/refresh` swaps a still-valid session token for a fresh one, and the console calls it while you are active (once half of the token's lifetime is used). A session can be kept alive this way for at most `ZORVIA_JWT_MAX_SESSION_MINUTES` (default 1440) after sign-in; logout or a password change still revokes it. `ZORVIA_JWT_TTL_MINUTES` (default 60) stays the lifetime of a single token.
+
 ### Changed
+- VM `cpus` and `memory` in `/api/vms` (list and get) are now what the running guest has, read from the VMI. While a CPU or memory hotplug has not reached the guest (it needs a live migration), the response also carries `cpus_target` / `memory_target`, and the console shows "1 vCPU (2 pending)" instead of presenting the requested number as live. Stopped VMs report their configured size, as before.
 - Brand: new identity. A hand-drawn monoline wordmark with an orange v and i-dot, a "zo" app icon, a "z" for in-app chrome, and one orange accent on neutral ink replacing the indigo-to-cyan gradient. Console, sign-in, website, README, favicon, apple-touch and desktop icons are updated. See brand/README.md.
 - Design tokens: one source, brand/tokens.css (colour, type, radius, spacing, motion), copied into the console and the website by brand/generate.py. See docs/DESIGN_SYSTEM.md. The websites primary colour now matches the consoles action blue.
+
+### Fixed
+- Sign-in: the password hint now says to use `sudo k3s kubectl` on a k3s host, where plain `kubectl` fails with a localhost:8080 error.
+- Dashboard: the heading on the dark virtual machines tile was invisible in light mode (dark text on the dark tile).
+- **Storage page health message**: a Ceph check that is muted (Ceph reports HEALTH_OK) is no longer shown as a warning on the Rook-Ceph card, and when the cluster is not OK the most severe check is shown instead of whichever Kubernetes listed first.
+
+- **Storage page without Rook-Ceph**: instead of a red "not available / forbidden" banner above empty pool, filesystem and object-store forms, the page now says "Rook-Ceph is not set up here" once, keeps the raw error under collapsed Technical details, and hides the forms that cannot work. It still re-checks every 10 seconds.
+
+- The k3s auto-deploy manifest (`deploy/k3s-zorvia-web.yaml`) now grants the same RBAC as `deploy/k8s.yaml`. It was missing the Rook-Ceph rules, so on k3s hosts the Storage page showed a "forbidden" error for CephClusters; it also lacked priority classes, volume snapshot classes and StorageClass writes. `scripts/check-deploy-rbac.py` (run in CI) fails if the two roles drift apart again.
+
+- `deploy/remote-deploy.sh` no longer switches Atlas off on every redeploy: it keeps the `ATLAS_URL` the host's Deployment already has (or takes `ATLAS_URL=<url>` from the environment) and writes it into both the applied manifest and the k3s auto-deploy copy.
+- Every command that talks to the cluster now says what to do when no kubeconfig is found (set `KUBECONFIG`, or copy the k3s config), not only `vm list` and `adopt`. They share one helper, `kube::default_client`.
+- `GET /api/openapi.json` serves the OpenAPI document (needs a login). It covers VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route.
+- Docs site: `css-what` is pinned to 8.1.0 (GHSA-4x64-245j-54h4); the install guide mentions the first-visit certificate warning.
+- `zorvia cloud`: apply the KubeVirt and CDI manifests server-side. A plain `kubectl apply` of the KubeVirt operator fails with "metadata.annotations: Too long" (its CRD is over the 256 KiB annotation limit), which would have stopped every create after the cloud cluster already existed. Found by installing on a real Kubeza cluster.
+- `zorvia info` now reads the kubeconfig for the real context, cluster and server, and asks the API server whether it answers; it used to print "Connected: No" and the placeholder context `current-context` every time. A missing kubeconfig now fails with what to do (set `KUBECONFIG`, or copy the k3s config) instead of "failed to determine current context".
 
 ## [0.9.0] - 2026-12-12
 
@@ -32,6 +90,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Console: new Zorvia mark, redesigned sign-in, dashboard, top bar and VM list, a command palette with a theme action, and a phone layout pass.
 
 ### Fixed
+- A backup of a VM with no PVC/DataVolume-backed disks no longer shows a green "Completed" and an easy-to-miss hover icon. The Backups page marks it "No disk data" (amber), shows "Config only" for the size and prints the explanation under the backup ID.
+- The Quotas page listed nothing unless the quota was in the server's own namespace, even though quotas in other namespaces could be created and existed in the cluster. `GET /api/v1/quotas` without a `namespace` now lists every namespace; `?namespace=` still narrows it.
 - Web console: the VM Logs tab crashed with "Section error" for KubeVirt VMs (the API returns `{pod, line}` entries and the tab read `message`); both shapes are now accepted and JSON log lines are unwrapped.
 - Web console: the top bar overlapped at laptop widths (the wordmark ran into the first link at 1280px). The desktop navigation now starts at 1180px; narrower windows use the menu button.
 - Disk hotplug and unplug always failed: they called the instance subresource, which KubeVirt refuses for an instance owned by a VM. They now go through the `VirtualMachine`, which needs the new `virtualmachines/addvolume` and `removevolume` RBAC rules (`helm upgrade`, or re-apply the manifest).
@@ -1090,6 +1150,6 @@ Found while browser-testing VM creation and day-2 ops end-to-end against a real 
 - Library API for programmatic usage
 - CI/CD with GitHub Actions
 
-[Unreleased]: https://github.com/zyvorai/zorvia/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/zyvorai/zorvia/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/zyvorai/zorvia/releases/tag/v0.1.0
+[Unreleased]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/zyvorai/zyvor-zorvia/releases/tag/v0.8.0
