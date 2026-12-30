@@ -17,6 +17,9 @@ pub struct CdiPvcCloneSpec {
     pub target_name: String,
     pub size: String,
     pub storage_class: Option<String>,
+    /// `Filesystem` or `Block`. When unset, CDI takes the StorageClass's preference,
+    /// which may differ from the source volume's mode.
+    pub volume_mode: Option<String>,
 }
 
 impl CdiPvcCloneSpec {
@@ -49,6 +52,9 @@ pub fn data_volume_clone_manifest(spec: &CdiPvcCloneSpec) -> Result<Value> {
     });
     if let Some(sc) = &spec.storage_class {
         storage["storageClassName"] = json!(sc);
+    }
+    if let Some(mode) = &spec.volume_mode {
+        storage["volumeMode"] = json!(mode);
     }
     Ok(json!({
         "apiVersion": "cdi.kubevirt.io/v1beta1",
@@ -178,6 +184,7 @@ mod tests {
             target_name: "staging-db-root".into(),
             size: "40Gi".into(),
             storage_class: Some("fast".into()),
+            volume_mode: Some("Filesystem".into()),
         }
     }
 
@@ -187,6 +194,7 @@ mod tests {
         assert_eq!(dv["kind"], "DataVolume");
         assert_eq!(dv["spec"]["source"]["pvc"]["name"], "prod-db-root");
         assert_eq!(dv["spec"]["storage"]["storageClassName"], "fast");
+        assert_eq!(dv["spec"]["storage"]["volumeMode"], "Filesystem");
         assert_eq!(
             dv["spec"]["storage"]["resources"]["requests"]["storage"],
             "40Gi"

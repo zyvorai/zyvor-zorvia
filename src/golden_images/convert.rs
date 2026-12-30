@@ -234,6 +234,7 @@ async fn run_convert(ctx: OpContext) -> Outcome {
         target_name: params.target_name.clone(),
         size: params.size.clone(),
         storage_class: None,
+        volume_mode: None,
     };
     let manifest = match data_volume_clone_manifest(&spec) {
         Ok(m) => m,

@@ -1078,16 +1078,24 @@ fn start_when_copied(
 }
 
 /// The requested size of a source claim, for sizing its clone.
-async fn source_pvc_size(client: &crate::kube::KubeClient, namespace: &str, claim: &str) -> String {
-    client
-        .get_pvc(namespace, claim)
-        .await
-        .ok()
-        .and_then(|pvc| pvc.spec)
-        .and_then(|s| s.resources)
-        .and_then(|r| r.requests)
-        .and_then(|mut req| req.remove("storage"))
-        .map_or_else(|| "20Gi".into(), |q| q.0)
+/// What a copy of a claim must keep from it.
+struct SourceClaim {
+    size: String,
+    storage_class: Option<String>,
+    volume_mode: Option<String>,
+}
+
+fn source_claim(pvc: Option<k8s_openapi::api::core::v1::PersistentVolumeClaim>) -> SourceClaim {
+    let spec = pvc.and_then(|p| p.spec).unwrap_or_default();
+    SourceClaim {
+        size: spec
+            .resources
+            .and_then(|r| r.requests)
+            .and_then(|mut req| req.remove("storage"))
+            .map_or_else(|| "20Gi".into(), |q| q.0),
+        storage_class: spec.storage_class_name,
+        volume_mode: spec.volume_mode,
+    }
 }
 
 /// The source's cloud-init data with the hostname line renamed to the clone.
@@ -1164,7 +1172,8 @@ pub async fn fabric_clone_vm(
                 added_disk = true;
             } else if let Some(pvc) = &vol.persistent_volume_claim {
                 let clone_name = crate::kube::cdi::clone_dv_name(&body.target_name, &vol.name);
-                let size = source_pvc_size(&client, &namespace, &pvc.claim_name).await;
+                let claim = source_claim(client.get_pvc(&namespace, &pvc.claim_name).await.ok());
+                let size = claim.size.clone();
                 let mode = body
                     .clone_mode
                     .as_deref()
@@ -1177,7 +1186,8 @@ pub async fn fabric_clone_vm(
                         target_namespace: namespace.clone(),
                         target_name: clone_name.clone(),
                         size: size.clone(),
-                        storage_class: None,
+                        storage_class: claim.storage_class.clone(),
+                        volume_mode: claim.volume_mode.clone(),
                     };
                     match crate::kube::cdi::data_volume_clone_manifest(&spec) {
                         Ok(manifest) => match client.apply_data_volume(&namespace, &manifest).await
@@ -1198,7 +1208,12 @@ pub async fn fabric_clone_vm(
                                     pvc.claim_name
                                 );
                                 if client
-                                    .create_pvc(&namespace, &clone_name, &size, None)
+                                    .create_pvc(
+                                        &namespace,
+                                        &clone_name,
+                                        &size,
+                                        claim.storage_class.as_deref(),
+                                    )
                                     .await
                                     .is_ok()
                                 {
@@ -1216,7 +1231,12 @@ pub async fn fabric_clone_vm(
                         Err(e) => pvc_notes.push(format!("invalid CDI spec: {e}")),
                     }
                 } else if client
-                    .create_pvc(&namespace, &clone_name, &size, None)
+                    .create_pvc(
+                        &namespace,
+                        &clone_name,
+                        &size,
+                        claim.storage_class.as_deref(),
+                    )
                     .await
                     .is_ok()
                 {
@@ -1227,14 +1247,16 @@ pub async fn fabric_clone_vm(
             } else if let Some(dv) = &vol.data_volume {
                 let clone_name = crate::kube::cdi::clone_dv_name(&body.target_name, &vol.name);
                 // CDI refuses a target smaller than its source, so size it from the claim.
-                let size = source_pvc_size(&client, &namespace, &dv.name).await;
+                let claim = source_claim(client.get_pvc(&namespace, &dv.name).await.ok());
+                let size = claim.size.clone();
                 let spec = crate::kube::cdi::CdiPvcCloneSpec {
                     source_namespace: namespace.clone(),
                     source_pvc: dv.name.clone(),
                     target_namespace: namespace.clone(),
                     target_name: clone_name.clone(),
                     size: size.clone(),
-                    storage_class: None,
+                    storage_class: claim.storage_class,
+                    volume_mode: claim.volume_mode,
                 };
                 if let Ok(manifest) = crate::kube::cdi::data_volume_clone_manifest(&spec) {
                     match client.apply_data_volume(&namespace, &manifest).await {
@@ -1327,6 +1349,15 @@ pub async fn fabric_clone_vm(
     }
 }
 
+/// Whether the apiserver refused a create because the name is taken, however much
+/// context has been added to the error since.
+fn is_already_exists(e: &anyhow::Error) -> bool {
+    matches!(
+        e.downcast_ref::<::kube::Error>(),
+        Some(::kube::Error::Api(ae)) if ae.reason == "AlreadyExists"
+    )
+}
+
 pub async fn fabric_create_snapshot(
     State(state): State<SharedState>,
     headers: HeaderMap,
@@ -1388,6 +1419,11 @@ pub async fn fabric_create_snapshot(
                     422,
                     "SNAPSHOT_REJECTED",
                     &format!("Cluster rejected the snapshot: {reason}"),
+                ),
+                None if is_already_exists(&e) => err_json(
+                    409,
+                    "SNAPSHOT_EXISTS",
+                    &format!("A snapshot named '{snap_name}' already exists"),
                 ),
                 None => vm_action_error("SNAPSHOT_FAILED", &e),
             };
@@ -1892,5 +1928,39 @@ mod clone_tests {
             cloned.user_data,
             "#cloud-config\nhostname: web-copy\nusers:\n  - name: webadmin"
         );
+    }
+}
+
+#[cfg(test)]
+mod clone_and_snapshot_tests {
+    use super::*;
+
+    #[test]
+    fn a_copy_keeps_the_sources_class_and_volume_mode() {
+        let pvc = serde_json::from_value(serde_json::json!({
+            "spec": {
+                "storageClassName": "replicated",
+                "volumeMode": "Filesystem",
+                "resources": { "requests": { "storage": "7Gi" } }
+            }
+        }))
+        .unwrap();
+        let claim = source_claim(Some(pvc));
+        assert_eq!(claim.size, "7Gi");
+        assert_eq!(claim.storage_class.as_deref(), Some("replicated"));
+        assert_eq!(claim.volume_mode.as_deref(), Some("Filesystem"));
+    }
+
+    #[test]
+    fn a_taken_name_is_recognised_through_added_context() {
+        let api = |reason: &str| {
+            let status = serde_json::from_value(serde_json::json!({
+                "status": "Failure", "message": "m", "reason": reason, "code": 409
+            }))
+            .unwrap();
+            anyhow::Error::new(::kube::Error::Api(status)).context("Failed to create")
+        };
+        assert!(is_already_exists(&api("AlreadyExists")));
+        assert!(!is_already_exists(&api("Conflict")));
     }
 }
