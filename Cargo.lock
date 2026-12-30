@@ -1973,7 +1973,7 @@ dependencies = [
  "ratatui",
  "rayon",
  "regex",
- "rpassword",
+ "rpassword 7.5.5",
  "serde",
  "serde_json",
  "serde_yaml",
@@ -4469,6 +4469,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rpassword"
+version = "8.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "31faf93cc417e2ac862450bc241c6ec2453ad2e35cf3a6721e5fd5617ef6de8f"
+dependencies = [
+ "libc",
+ "rtoolbox",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "rsa"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6700,7 +6711,7 @@ dependencies = [
  "ratatui",
  "regex",
  "reqwest",
- "rpassword",
+ "rpassword 8.0.0",
  "rusqlite",
  "rustls",
  "samael",
