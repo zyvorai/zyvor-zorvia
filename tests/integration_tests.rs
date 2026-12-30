@@ -1522,6 +1522,7 @@ fn test_cdi_clone_and_ssh_helpers() {
         target_name: "dst-root".into(),
         size: "20Gi".into(),
         storage_class: None,
+        volume_mode: None,
     })
     .unwrap();
     assert_eq!(dv["kind"], "DataVolume");

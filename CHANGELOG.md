@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apps: **Keep for** 1, 2 or 24 hours when deploying (the default is forever). The server removes an expired app and its Service, and its generated password Secret when there is no volume; volumes, and the Secret needed to reuse them, are kept. The page shows the time left with **Keep** and **Extend**. New routes (`cluster.admin`): `POST /api/v1/apps/{ns}/{name}/undo` and `/expiry`. No new Kubernetes permissions.
 
 ### Fixed
+- Cloning a VM keeps each source disk's StorageClass and volume mode. The copy used the cluster's default class, so a disk on replicated storage could be cloned onto node-local storage.
+- Snapshot lists return the description given when the snapshot was taken, instead of always `null`.
+- Taking a snapshot under a name that already exists says so (409 `SNAPSHOT_EXISTS`) instead of "Internal server error".
 - Web console: with image upload switched off, Disk Images no longer sends the upload requests that the server refuses with 403; it reads `GET /api/v1/features` instead.
 - `remote-deploy.sh` no longer needs `sudo -E`, which some hosts refuse, so `--image` and `--bootstrap` keep their `KUBECONFIG` there.
 - Web console: the header **Search** button did nothing when clicked (⌘K worked). It now opens the command palette.
