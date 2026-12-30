@@ -171,7 +171,7 @@ All under `/api`; each answers 403 `EXPERIMENTAL_DISABLED` when the gate is off 
 New console pages: `/app/dr-pairs`, `/app/volume-encryption`, `/app/certificates`, `/app/autoscaler` (all admin-only), and an upload panel on `/app/disk-images`. Resource pools have no web page.
 
 ### Behaviour to know
-- **SAML:** the published image is built without the `saml` feature, so the ACS endpoint answers 501 and creates no session. Keep using OIDC unless you build with `--features saml` (needs libxmlsec1) and accept that no real IdP has been tested.
+- **SAML:** the published image is built without the `saml` feature, so the ACS endpoint answers 501 and creates no session. Keep using OIDC unless you build with `--features saml` and accept that no real IdP has been tested.
 - **Autoscaler loop:** it only recommends unless `ZORVIA_AUTOSCALER_APPLY=1`. Load now comes from the Kubernetes metrics API (optionally Prometheus); missing or stale data produces no decision. The executor has not been verified on a live cluster. Decisions are kept in memory only (100 per target), per process, and lost on restart.
 - **Volume encryption:** the CSI driver does not consume the Zorvia key. The cloud KMS wrappers (AWS, GCP) replace the old stub and were tested against mock servers only; there is no Azure Key Vault. Guest LUKS tokens are in memory, single replica, and are not delivered automatically at each VM start.
 - **Resource pool limits are advisory.** VM create returns `pool_warnings` and never blocks.
