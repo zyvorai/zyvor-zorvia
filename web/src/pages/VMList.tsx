@@ -5,7 +5,7 @@ import { useEffect, useState, useMemo, useCallback } from 'react'
 import { cpuCount, memoryLabel } from '../utils/vmSize'
 import { retryWithBackoff } from '../utils/retry'
 import { Link, useNavigate } from 'react-router'
-import { listVMs, startVM, stopVM, deleteVM, VM } from '../api/vm'
+import { listVMs, startVM, stopVM, deleteVM, disksLeftNote, VM } from '../api/vm'
 import { createBackup } from '../api/backup'
 import { Search, X, Tag, Layers, Monitor, LayoutGrid, List, Play, Square, MoreVertical, CheckSquare, Trash2, Archive, Plus, Upload, BookOpen } from 'lucide-react'
 import VMCard from '../components/VMCard'
@@ -81,6 +81,7 @@ export default function VMList() {
   const [groupByTags, setGroupByTags] = useState(false)
   const [selectedVMs, setSelectedVMs] = useState<Set<string>>(new Set())
   const [bulkAction, setBulkAction] = useState<'delete' | null>(null)
+  const [deleteDisks, setDeleteDisks] = useState(false)
   const [bulkLoading, setBulkLoading] = useState(false)
   const [tagEditorVM, setTagEditorVM] = useState<VM | null>(null)
   const toast = useToastContext()
@@ -213,19 +214,22 @@ export default function VMList() {
   }
 
   const bulkDelete = async () => {
+    const withDisks = deleteDisks
+    setDeleteDisks(false)
     setBulkAction(null)
     setBulkLoading(true)
     const names = Array.from(selectedVMs)
-    const results = await Promise.allSettled(names.map((n) => deleteVM(n)))
+    const results = await Promise.allSettled(names.map((n) => deleteVM(n, withDisks)))
+    const note = disksLeftNote(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
     const ok = results.filter((r) => r.status === 'fulfilled').length
     const failed = names.length - ok
     if (failed > 0) {
-      toast.error(`Deleted ${ok} of ${names.length} VMs; ${failed} failed. They stay selected so you can retry.`)
+      toast.error(`Deleted ${ok} of ${names.length} VMs; ${failed} failed. They stay selected so you can retry.${note}`)
       setSelectedVMs(new Set(names.filter((_, i) => results[i].status === 'rejected')))
       setBulkLoading(false)
       return
     }
-    toast.success(`Deleted ${ok} VM${ok !== 1 ? 's' : ''}`)
+    toast.success(`Deleted ${ok} VM${ok !== 1 ? 's' : ''}.${note}`)
     clearSelection()
     setBulkLoading(false)
     loadVMs()
@@ -541,8 +545,12 @@ export default function VMList() {
           confirmLabel={`Delete ${selectedCount} VM${selectedCount !== 1 ? 's' : ''}`}
           variant="danger"
           requireText={selectedCount === 1 ? Array.from(selectedVMs)[0] : `delete ${selectedCount} VMs`}
+          option={{ label: 'Also delete their disks and the data on them', checked: deleteDisks, onChange: setDeleteDisks }}
           onConfirm={bulkDelete}
-          onCancel={() => setBulkAction(null)}
+          onCancel={() => {
+            setDeleteDisks(false)
+            setBulkAction(null)
+          }}
         />
       )}
     </div>

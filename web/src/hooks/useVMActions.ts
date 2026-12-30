@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useCallback } from 'react'
-import { startVM, stopVM, restartVM, pauseVM, resumeVM, deleteVM } from '../api/vm'
+import { startVM, stopVM, restartVM, pauseVM, resumeVM, deleteVM, disksLeftNote } from '../api/vm'
 import { createBackup } from '../api/backup'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
@@ -58,7 +58,14 @@ export function useVMActions(vmName: string, onSuccess?: () => void) {
     }, [canWrite, confirmRestart, vmName, performAction]),
     handlePause: useCallback(() => performAction(pauseVM, 'paused'), [performAction]),
     handleResume: useCallback(() => performAction(resumeVM, 'resumed'), [performAction]),
-    handleDelete: useCallback(() => performAction(deleteVM, 'deleted'), [performAction]),
+    handleDelete: useCallback(
+      (deleteDisks = false) =>
+        performAction(async (n) => {
+          const note = disksLeftNote([await deleteVM(n, deleteDisks)])
+          if (note) toast.info(note.trim())
+        }, 'deleted'),
+      [performAction, toast],
+    ),
     handleBackup,
   }
 }

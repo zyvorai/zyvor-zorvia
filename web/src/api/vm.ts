@@ -1,7 +1,7 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
-import { apiGet, apiPost, apiPostVoid, apiPut, apiPutVoid, apiDelete } from './client'
+import { apiGet, apiPost, apiPostVoid, apiPut, apiPutVoid, apiDelete, apiDeleteForHeaders } from './client'
 
 export interface PortForwardSpec {
   host_port: number
@@ -193,8 +193,23 @@ export async function createVM(req: CreateVMRequest): Promise<CreateVMResult> {
   return apiPost<CreateVMResult>(`${API_BASE}/vms`, req)
 }
 
-export async function deleteVM(name: string): Promise<void> {
-  return apiDelete(`${API_BASE}/vms/${name}`)
+/** Disks still there after a VM was deleted. */
+export interface DeleteVMResult {
+  disksKept: string[]
+  disksFailed: string[]
+}
+
+export async function deleteVM(name: string, deleteDisks = false): Promise<DeleteVMResult> {
+  const query = deleteDisks ? '?delete_disks=true' : ''
+  const headers = await apiDeleteForHeaders(`${API_BASE}/vms/${name}${query}`)
+  const list = (header: string) => headers.get(header)?.split(',').filter(Boolean) ?? []
+  return { disksKept: list('x-zorvia-disks-kept'), disksFailed: list('x-zorvia-disks-failed') }
+}
+
+/** Sentence naming the disks left behind, or '' when there are none. */
+export function disksLeftNote(results: DeleteVMResult[]): string {
+  const left = results.flatMap((r) => [...r.disksKept, ...r.disksFailed])
+  return left.length ? ` Disks kept: ${left.join(', ')}.` : ''
 }
 
 export async function startVM(name: string): Promise<void> {

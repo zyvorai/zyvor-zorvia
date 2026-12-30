@@ -19,6 +19,7 @@ interface VMCardProps {
 
 export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleteDisks, setDeleteDisks] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const { canWrite } = usePermissions()
@@ -44,7 +45,7 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
 
   const confirmDelete = async () => {
     setShowDeleteConfirm(false)
-    await handleDelete()
+    await handleDelete(deleteDisks)
   }
 
   return (
@@ -166,8 +167,12 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
           confirmLabel="Delete"
           variant="danger"
           requireText={vm.name}
+          option={{ label: 'Also delete its disks and the data on them', checked: deleteDisks, onChange: setDeleteDisks }}
           onConfirm={confirmDelete}
-          onCancel={() => setShowDeleteConfirm(false)}
+          onCancel={() => {
+            setDeleteDisks(false)
+            setShowDeleteConfirm(false)
+          }}
         />
       )}
     </>

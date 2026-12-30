@@ -13,6 +13,8 @@ interface ConfirmDialogProps {
   variant?: 'danger' | 'warning' | 'info'
   /** Irreversible actions: the confirm button stays disabled until this exact text is typed. */
   requireText?: string
+  /** An extra choice the person can tick before confirming. */
+  option?: { label: string; checked: boolean; onChange: (checked: boolean) => void }
   /** May return a promise; the dialog stays open and disabled until it settles. */
   onConfirm: () => void | Promise<unknown>
   onCancel: () => void
@@ -30,6 +32,7 @@ export default function ConfirmDialog({
   cancelLabel = 'Cancel',
   variant = 'danger',
   requireText,
+  option,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -106,6 +109,18 @@ export default function ConfirmDialog({
             </p>
           </div>
         </div>
+        {option ? (
+          <label className="flex items-start gap-2 mb-5 text-sm text-[var(--zf-ink)]">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={option.checked}
+              disabled={busy}
+              onChange={(e) => option.onChange(e.target.checked)}
+            />
+            <span>{option.label}</span>
+          </label>
+        ) : null}
         {requireText ? (
           <form
             className="mb-5"

@@ -12,6 +12,7 @@ vi.mock('../client', () => ({
   apiPut: vi.fn().mockResolvedValue({}),
   apiPutVoid: vi.fn().mockResolvedValue(undefined),
   apiDelete: vi.fn().mockResolvedValue(undefined),
+  apiDeleteForHeaders: vi.fn().mockResolvedValue(new Headers({ 'x-zorvia-disks-kept': 'a,b' })),
   apiFetch: vi.fn().mockResolvedValue({
     ok: true,
     json: () => Promise.resolve({}),
@@ -26,7 +27,7 @@ vi.mock('../client', () => ({
 const fetchMock = vi.fn()
 globalThis.fetch = fetchMock
 
-import { apiGet, apiPost, apiPostVoid, apiPutVoid, apiDelete, apiFetch } from '../client'
+import { apiGet, apiPost, apiPostVoid, apiPutVoid, apiDelete, apiDeleteForHeaders, apiFetch } from '../client'
 
 const mockApiGet = vi.mocked(apiGet)
 const mockApiPost = vi.mocked(apiPost)
@@ -487,10 +488,13 @@ describe('vm', () => {
     expect(mockApiPost).toHaveBeenCalledWith('/api/vms', req)
   })
 
-  it('deleteVM calls apiDelete', async () => {
+  it('deleteVM keeps disks unless asked, and reports those left', async () => {
     const { deleteVM } = await import('../vm')
-    await deleteVM('vm1')
-    expect(mockApiDelete).toHaveBeenCalledWith('/api/vms/vm1')
+    const result = await deleteVM('vm1')
+    expect(apiDeleteForHeaders).toHaveBeenCalledWith('/api/vms/vm1')
+    expect(result).toEqual({ disksKept: ['a', 'b'], disksFailed: [] })
+    await deleteVM('vm1', true)
+    expect(apiDeleteForHeaders).toHaveBeenCalledWith('/api/vms/vm1?delete_disks=true')
   })
 
   it('startVM calls apiPostVoid', async () => {
