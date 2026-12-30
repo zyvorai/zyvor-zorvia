@@ -1093,6 +1093,19 @@ impl KubeClient {
         Ok(guest_ready::guest_ready_from_status(status.as_ref()))
     }
 
+    /// Fails with the lookup error when there is neither a VM nor an instance of this
+    /// name. [`Self::guest_ready_report`] does not tell a missing VM from a stopped one.
+    pub async fn ensure_vm_or_vmi(&self, namespace: &str, name: &str) -> Result<()> {
+        let Err(missing) = self.get_vm(namespace, name).await else {
+            return Ok(());
+        };
+        // An instance can run without a VirtualMachine.
+        match self.get_vmi(namespace, name).await {
+            Ok(_) => Ok(()),
+            Err(_) => Err(missing),
+        }
+    }
+
     pub async fn wait_until_guest_ready(
         &self,
         namespace: &str,
@@ -1376,5 +1389,66 @@ mod cluster_hint_tests {
             shown.contains("failed to determine current context"),
             "{shown}"
         );
+    }
+}
+
+#[cfg(test)]
+mod ensure_vm_or_vmi_tests {
+    use super::*;
+
+    /// A client whose apiserver has only the named resources (`virtualmachines`, ...).
+    fn client_with(present: &'static [&'static str]) -> KubeClient {
+        let service = tower::service_fn(move |req: http::Request<kube::client::Body>| {
+            let path = req.uri().path().to_string();
+            let found = present
+                .iter()
+                .any(|kind| path.contains(&format!("/{kind}/")));
+            let (code, body) = if found {
+                let kind = if path.contains("/virtualmachineinstances/") {
+                    "VirtualMachineInstance"
+                } else {
+                    "VirtualMachine"
+                };
+                let object = serde_json::json!({
+                    "apiVersion": "kubevirt.io/v1", "kind": kind,
+                    "metadata": { "name": "web", "namespace": "default" },
+                    "spec": { "template": { "spec": { "domain": { "resources": {} } } } }
+                });
+                (200, object)
+            } else {
+                let status = serde_json::json!({
+                    "kind": "Status", "apiVersion": "v1", "status": "Failure",
+                    "message": "not found", "reason": "NotFound", "code": 404
+                });
+                (404, status)
+            };
+            async move {
+                Ok::<_, std::convert::Infallible>(
+                    http::Response::builder()
+                        .status(code)
+                        .body(kube::client::Body::from(body.to_string().into_bytes()))
+                        .unwrap(),
+                )
+            }
+        });
+        KubeClient {
+            client: Client::new(service, "default"),
+        }
+    }
+
+    #[tokio::test]
+    async fn only_a_name_with_neither_vm_nor_instance_is_missing() {
+        let check = |present| async move {
+            client_with(present)
+                .ensure_vm_or_vmi("default", "web")
+                .await
+        };
+        assert!(check(&["virtualmachines"]).await.is_ok());
+        assert!(check(&["virtualmachineinstances"]).await.is_ok());
+        let err = check(&[]).await.unwrap_err();
+        assert!(matches!(
+            err.downcast_ref::<kube::Error>(),
+            Some(kube::Error::Api(ae)) if ae.code == 404
+        ));
     }
 }

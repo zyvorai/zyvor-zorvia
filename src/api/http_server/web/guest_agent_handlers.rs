@@ -62,6 +62,10 @@ async fn connected_client(
     match client.guest_ready_report(&namespace, name).await {
         Ok(r) if r.agent_connected => Ok((client.client(), namespace)),
         Ok(_) => {
+            if let Err(e) = client.ensure_vm_or_vmi(&namespace, name).await {
+                let (st, j) = lookup_error(&e);
+                return Err(Box::new((st, j).into_response()));
+            }
             let (st, j) = err_json(
                 409,
                 "GUEST_AGENT_NOT_CONNECTED",
