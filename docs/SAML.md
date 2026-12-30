@@ -11,17 +11,18 @@ ACS endpoint refuses every response with `501` and never creates a session. **No
 | Default (no `saml` feature) | fail-closed `501`, no session |
 | `cargo build --features saml` | verifies the XML signature, validates the assertion, then signs the user in |
 
-The `saml` feature pulls in the `samael` crate, which links the system library **libxmlsec1** (plus libxml2 and OpenSSL
-development files). Signature verification is not hand-rolled: it is delegated to libxmlsec1. The feature is kept optional so
-default, `rescue-agent` and container builds do not need those libraries. To use SAML you must build your own image or binary
-with `--features saml`; no such image is published.
+The `saml` feature pulls in the `samael` crate. Signature verification is not hand-rolled: it is delegated to samael's
+pure-Rust XML-DSig implementation, so no system XML libraries are needed. That implementation is much newer than libxmlsec1,
+which earlier versions used; this is one more reason the feature is Experimental and off by default. To use SAML you must build
+your own image or binary with `--features saml`; no such image is published.
 
 ## How verification works (`saml` build)
 
-* xmlsec verifies every `Signature` against the configured IdP certificate(s) (several are allowed, for key rollover) and then
-  reduces the document to the verified content only; unsigned elements are never read. That is the defence against signature
+* samael verifies every `Signature` against the configured IdP certificate(s) (several are allowed, for key rollover) and
+  returns the signed content only; unsigned elements are never read. That is the defence against signature
   wrapping. At least one valid signature (on the Response or on the Assertion) is required.
-* Algorithms: RSA and ECDSA with SHA-256, SHA-384 or SHA-512. SHA-1 and MD5 signatures are rejected.
+* Algorithms: RSA and ECDSA with SHA-256, SHA-384 or SHA-512. SHA-1 and MD5 signatures are rejected, and so
+  are RSA keys under 2048 bits and inclusive canonicalization (identity providers normally use exclusive).
 * DTDs and entity declarations are refused; the base64 `SAMLResponse` is capped at 512 KiB; encrypted assertions are rejected.
 * The response status must be `Success`, the Response and Assertion issuers must agree, and the assertion then passes the strict
   validation below (issuer, destination, audience, NotBefore/NotOnOrAfter with skew, `InResponseTo`, replay cache).
@@ -41,8 +42,8 @@ with `--features saml`; no such image is published.
 | Signed AuthnRequests, SLO, encrypted assertions, IdP metadata import | not done |
 | Any real IdP (Entra ID, Okta, Keycloak, ADFS ...) | **not tested** |
 
-The validator takes a `VerifiedAssertion`, the type only the xmlsec-backed verifier can produce. The signed-XML tests need the
-`saml` feature (and libxmlsec1) to compile; the default test run does not exercise them.
+The validator takes a `VerifiedAssertion`, the type only the signature verifier can produce. The signed-XML tests need the
+`saml` feature; CI runs them in their own job, and the default test run does not exercise them.
 
 ## Configuration
 

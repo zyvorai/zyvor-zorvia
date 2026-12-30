@@ -7,11 +7,11 @@
 //! SP-initiated AuthnRequest (HTTP-Redirect), the pending-request store, the assertion replay
 //! cache, strict claim validation and group-attribute role mapping (shared with OIDC).
 //!
-//! Response signature verification is NOT hand-rolled: it is delegated to libxmlsec1 through
-//! the `samael` crate and exists only when built with the `saml` cargo feature (off by
-//! default; needs system libxmlsec1, see docs/SAML.md). Without the feature the ACS endpoint
-//! fails closed with 501 and never mints a session. [`VerifiedAssertion`] is only ever built
-//! from XML that xmlsec verified against a configured IdP certificate.
+//! Response signature verification is NOT hand-rolled: it is delegated to the `samael` crate
+//! (pure Rust XML-DSig) and exists only when built with the `saml` cargo feature (off by
+//! default, see docs/SAML.md). Without the feature the ACS endpoint fails closed with 501 and
+//! never mints a session. [`VerifiedAssertion`] is only ever built from XML that samael
+//! verified against a configured IdP certificate.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -443,7 +443,7 @@ pub async fn saml_acs_handler(State(auth): State<SharedAuth>, _form: AcsInput) -
     (
         StatusCode::NOT_IMPLEMENTED,
         "SAML response verification is not available: this build was compiled without the `saml` \
-         cargo feature (needs system libxmlsec1); no session was created",
+         cargo feature; no session was created",
     )
         .into_response()
 }
@@ -491,22 +491,22 @@ pub async fn saml_acs_handler(State(auth): State<SharedAuth>, form: AcsInput) ->
 
 #[cfg(feature = "saml")]
 pub mod verify {
-    //! XML-DSig verification through samael/libxmlsec1.
+    //! XML-DSig verification through samael.
     //!
-    //! xmlsec verifies every `Signature` against the configured IdP certificates and then
-    //! *reduces* the document to only the verified content (no unsigned ancestors); this
-    //! module parses and consumes only that reduced XML, which is what defeats signature
-    //! wrapping: unsigned elements are never read. At least one valid signature (on the
-    //! Response or on the Assertion) is mandatory; SHA-1/MD5 signatures and digests are not on
-    //! the allow-list and are rejected.
+    //! samael verifies every `Signature` against the configured IdP certificates and returns
+    //! only the canonicalized content of the signed element; this module parses and consumes
+    //! only that XML, which is what defeats signature wrapping: unsigned elements are never
+    //! read. At least one valid signature (on the Response or on the Assertion) is mandatory;
+    //! SHA-1 signatures and digests are not on the allow-list and are rejected, as are RSA
+    //! keys under 2048 bits and inclusive canonicalization.
 
     use super::{SamlConfig, SamlError, VerifiedAssertion};
     use base64::engine::general_purpose::STANDARD;
     use base64::Engine;
-    use samael::crypto::{
-        AllowedSignatureAlgorithm as Alg, CertificateDer, Crypto, CryptoProvider, ReduceMode,
-    };
+    use samael::ns::{SAML_ASSERTION_NS, SAML_PROTOCOL_NS};
     use samael::schema::{Assertion, Response};
+    use samael::traits::deserialize_xml_bounded_with_root;
+    use samael::{Certificate, SignaturePolicy};
     use std::collections::HashMap;
 
     /// Upper bound on the base64 SAMLResponse form field.
@@ -514,33 +514,23 @@ pub mod verify {
     const BEARER: &str = "urn:oasis:names:tc:SAML:2.0:cm:bearer";
     const SUCCESS: &str = "urn:oasis:names:tc:SAML:2.0:status:Success";
 
-    /// SHA-2 family only. SHA-1 and MD5 are deliberately absent, and samael cannot be asked for them.
-    pub const ALLOWED_ALGORITHMS: &[Alg] = &[
-        Alg::RsaSha256,
-        Alg::RsaSha384,
-        Alg::RsaSha512,
-        Alg::EcdsaSha256,
-        Alg::EcdsaSha384,
-        Alg::EcdsaSha512,
-    ];
+    /// SHA-2 family only, stated here so a change of samael's defaults cannot widen it.
+    pub fn signature_policy() -> SignaturePolicy {
+        use samael::algorithms::{DigestAlgorithm as Digest, SignatureAlgorithm as Sig};
+        SignaturePolicy::default()
+            .with_signature_algorithms([
+                Sig::RsaSha256,
+                Sig::RsaSha384,
+                Sig::RsaSha512,
+                Sig::EcdsaSha256,
+                Sig::EcdsaSha384,
+                Sig::EcdsaSha512,
+            ])
+            .with_digest_algorithms([Digest::Sha256, Digest::Sha384, Digest::Sha512])
+    }
 
     fn bad(m: &'static str) -> SamlError {
         SamlError::Invalid(m)
-    }
-
-    /// Local name of the root element of well-formed XML (prefix stripped).
-    fn root_local_name(xml: &str) -> Option<&str> {
-        let mut rest = xml;
-        loop {
-            let i = rest.find('<')?;
-            rest = &rest[i + 1..];
-            if rest.starts_with('?') || rest.starts_with('!') {
-                continue;
-            }
-            let end = rest.find(|c: char| c.is_whitespace() || c == '>' || c == '/')?;
-            let name = &rest[..end];
-            return Some(name.rsplit(':').next().unwrap_or(name));
-        }
     }
 
     pub fn verify_response(cfg: &SamlConfig, b64: &str) -> Result<VerifiedAssertion, SamlError> {
@@ -564,35 +554,32 @@ pub mod verify {
         if cfg.idp_certs_der.is_empty() {
             return Err(bad("no IdP certificate configured"));
         }
-        let certs: Vec<CertificateDer> = cfg
+        let certs = cfg
             .idp_certs_der
             .iter()
-            .cloned()
-            .map(CertificateDer::from)
-            .collect();
+            .map(|der| Certificate::from_der(der.as_slice()))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| bad("unusable IdP certificate"))?;
         // Zero signatures, a bad signature, a foreign certificate, or a disallowed algorithm all
         // surface here as one opaque error.
-        let reduced = Crypto::reduce_xml_to_signed_with_allowed_algorithms(
-            xml,
-            &certs,
-            ReduceMode::ValidateAndMarkNoAncestors,
-            Some(ALLOWED_ALGORITHMS),
-        )
-        .map_err(|_| bad("signature verification failed"))?;
+        let policy = signature_policy();
+        let verified = samael::verify_and_extract_signed(xml, &certs, &policy)
+            .map_err(|_| bad("signature verification failed"))?;
+        let signed = verified.xml();
 
-        match root_local_name(&reduced) {
-            Some("Response") => {
-                let r: Response = reduced
-                    .parse()
-                    .map_err(|_| bad("malformed signed Response"))?;
+        match (verified.root_namespace(), verified.root_local_name()) {
+            (Some(SAML_PROTOCOL_NS), "Response") => {
+                let r: Response = deserialize_xml_bounded_with_root(
+                    signed,
+                    policy.max_xml_bytes,
+                    &["Response"],
+                    SAML_PROTOCOL_NS,
+                )
+                .map_err(|_| bad("malformed signed Response"))?;
                 if r.encrypted_assertion.is_some() {
                     return Err(bad("encrypted assertions are not supported"));
                 }
-                if r.status
-                    .as_ref()
-                    .and_then(|s| s.status_code.value.as_deref())
-                    != Some(SUCCESS)
-                {
+                if r.status.status_code.value != SUCCESS {
                     return Err(bad("response status is not Success"));
                 }
                 let a = r.assertion.ok_or_else(|| bad("no signed assertion"))?;
@@ -603,10 +590,14 @@ pub mod verify {
                 }
                 to_verified(cfg, &a, r.destination, r.in_response_to)
             }
-            Some("Assertion") => {
-                let a: Assertion = reduced
-                    .parse()
-                    .map_err(|_| bad("malformed signed Assertion"))?;
+            (Some(SAML_ASSERTION_NS), "Assertion") => {
+                let a: Assertion = deserialize_xml_bounded_with_root(
+                    signed,
+                    policy.max_xml_bytes,
+                    &["Assertion"],
+                    SAML_ASSERTION_NS,
+                )
+                .map_err(|_| bad("malformed signed Assertion"))?;
                 to_verified(cfg, &a, None, None)
             }
             _ => Err(bad("unexpected signed element")),
@@ -630,8 +621,7 @@ pub mod verify {
         let scd = subject
             .subject_confirmations
             .iter()
-            .flatten()
-            .filter(|c| c.method.as_deref() == Some(BEARER))
+            .filter(|c| c.method == BEARER)
             .find_map(|c| c.subject_confirmation_data.as_ref())
             .ok_or_else(|| bad("no bearer SubjectConfirmationData"))?;
         if let (Some(d), Some(r)) = (&resp_destination, &scd.recipient) {
@@ -649,11 +639,11 @@ pub mod verify {
             .as_ref()
             .ok_or_else(|| bad("missing Conditions"))?;
         // Every AudienceRestriction must name this SP; the validator then compares against it.
-        let restrictions = cond.audience_restrictions.as_deref().unwrap_or_default();
+        let restrictions = &cond.audience_restrictions;
         let audiences = if !restrictions.is_empty()
             && restrictions
                 .iter()
-                .all(|r| r.audience.contains(&cfg.sp_entity_id))
+                .all(|r| r.audiences.contains(&cfg.sp_entity_id))
         {
             vec![cfg.sp_entity_id.clone()]
         } else {
@@ -662,17 +652,15 @@ pub mod verify {
         let not_on_or_after = [cond.not_on_or_after, scd.not_on_or_after]
             .into_iter()
             .flatten()
-            .map(|t| t.timestamp())
+            .map(|t| t.as_second())
             .min();
         let mut attributes: HashMap<String, Vec<String>> = HashMap::new();
-        for st in a.attribute_statements.iter().flatten() {
+        for st in &a.attribute_statements {
             for at in &st.attributes {
-                if let Some(n) = &at.name {
-                    attributes
-                        .entry(n.clone())
-                        .or_default()
-                        .extend(at.values.iter().filter_map(|v| v.value.clone()));
-                }
+                attributes
+                    .entry(at.name.clone())
+                    .or_default()
+                    .extend(at.values.iter().filter_map(|v| v.value.clone()));
             }
         }
         Ok(VerifiedAssertion {
@@ -683,7 +671,7 @@ pub mod verify {
                 .unwrap_or_default(),
             in_response_to: resp_irt.or_else(|| scd.in_response_to.clone()),
             audiences,
-            not_before: cond.not_before.map(|t| t.timestamp()),
+            not_before: cond.not_before.map(|t| t.as_second()),
             not_on_or_after,
             name_id,
             attributes,
@@ -1015,7 +1003,8 @@ mod tests {
 mod verify_tests {
     use super::tests::test_cert;
     use super::*;
-    use samael::crypto::{Crypto, CryptoProvider};
+    use samael::algorithms::{DigestAlgorithm, SignatureAlgorithm};
+    use samael::{PrivateKey, SignaturePolicy};
 
     const NOW: i64 = 1_800_000_000;
     const RSA_SHA256: &str = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256";
@@ -1131,7 +1120,12 @@ mod verify_tests {
     }
 
     fn sign(xml: &str, key: &openssl::pkey::PKey<openssl::pkey::Private>) -> String {
-        Crypto::sign_xml(xml, &key.private_key_to_der().unwrap()).unwrap()
+        // The signer may use SHA-1 (a dev-dependency feature) so the verifier can refuse it.
+        let signer = SignaturePolicy::default()
+            .allow_signature_algorithm(SignatureAlgorithm::RsaSha1)
+            .allow_digest_algorithm(DigestAlgorithm::Sha1);
+        let key = PrivateKey::from_pkcs8_der(&key.private_key_to_pkcs8().unwrap()).unwrap();
+        samael::sign_xml(xml, &key, &signer).unwrap()
     }
 
     fn build(f: &Fx, key: &openssl::pkey::PKey<openssl::pkey::Private>) -> String {
@@ -1280,9 +1274,8 @@ mod verify_tests {
                 "",
             ),
         ] {
-            match verify::verify_xml(&cfg, &xml) {
-                Ok(v) => assert_eq!(v.name_id, "alice@example.com", "consumed unsigned content"),
-                Err(_) => {}
+            if let Ok(v) = verify::verify_xml(&cfg, &xml) {
+                assert_eq!(v.name_id, "alice@example.com", "consumed unsigned content");
             }
         }
         // Reusing a response signature over a different ID (signature points at "_a1" but the

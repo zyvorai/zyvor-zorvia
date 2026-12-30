@@ -36,7 +36,6 @@ dependencies = [
  "cipher",
  "cpubits",
  "cpufeatures 0.3.2",
- "zeroize",
 ]
 
 [[package]]
@@ -51,7 +50,6 @@ dependencies = [
  "ctr",
  "ctutils",
  "ghash",
- "zeroize",
 ]
 
 [[package]]
@@ -695,7 +693,6 @@ dependencies = [
  "block-buffer 0.12.3",
  "crypto-common 0.2.2",
  "inout",
- "zeroize",
 ]
 
 [[package]]
@@ -1787,7 +1784,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
 dependencies = [
  "polyval",
- "zeroize",
 ]
 
 [[package]]
@@ -3724,7 +3720,6 @@ dependencies = [
  "cpubits",
  "cpufeatures 0.3.2",
  "universal-hash",
- "zeroize",
 ]
 
 [[package]]
@@ -4555,11 +4550,8 @@ version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d7baff148c2d6d56fea45ddea000bf97d9221e39a3b087b88db90e8936f87636"
 dependencies = [
- "flate2",
- "jiff 1.1.1",
  "samael-core",
  "samael-crypto",
- "samael-metadata",
  "samael-schema",
  "thiserror 2.0.24",
 ]
@@ -4583,10 +4575,7 @@ version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7bf2a342dbd2d1e64b4562ce09ef794aa1c14a08c7182ccb5013dd57df214ad9"
 dependencies = [
- "aes",
- "aes-gcm",
  "base64 0.23.1",
- "cbc",
  "der",
  "getrandom 0.4.4",
  "jiff 1.1.1",
@@ -4607,18 +4596,6 @@ dependencies = [
  "thiserror 2.0.24",
  "x509-cert",
  "zeroize",
-]
-
-[[package]]
-name = "samael-metadata"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "59069427d4fb854ad1ee276bbcf6f97d95253283a04008e7540e22bbbdcef4c4"
-dependencies = [
- "jiff 1.1.1",
- "quick-xml",
- "samael-core",
- "serde",
 ]
 
 [[package]]
