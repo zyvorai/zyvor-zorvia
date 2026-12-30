@@ -4,7 +4,7 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { memoryLabel, vcpuLabel } from '../utils/vmSize'
 import { useParams, useNavigate, Link } from 'react-router'
-import { getVM, getMetrics, deleteVM, addPortForward, removePortForward, getVMLogs, VM, VMMetrics, VMLogEntry } from '../api/vm'
+import { getVM, getMetrics, deleteVM, disksLeftNote, addPortForward, removePortForward, getVMLogs, VM, VMMetrics, VMLogEntry } from '../api/vm'
 import { listDisks, resizeDisk, listInterfaces, VmDisk, VmInterface } from '../api/diskNetwork'
 import { listSnapshots, createSnapshotWithRetry, deleteSnapshot, revertSnapshot, VMSnapshot } from '../api/snapshots'
 import { listAuditLogs, AuditLog } from '../api/audit'
@@ -58,6 +58,7 @@ export default function VMDetails() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<Tab>('overview')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleteDisks, setDeleteDisks] = useState(false)
   const [showCloneDialog, setShowCloneDialog] = useState(false)
 
   useEffect(() => {
@@ -104,14 +105,14 @@ export default function VMDetails() {
     setShowDeleteConfirm(false)
     runDelete(`Deleting VM '${name}'…`, async () => {
       try {
-        await deleteVM(name)
-        toast.success(`VM '${name}' deleted successfully`)
+        const result = await deleteVM(name, deleteDisks)
+        toast.success(`VM '${name}' deleted successfully.${disksLeftNote([result])}`)
         if (mounted.current) navigate('/app/vms')
       } catch (error) {
         toastFailure(toast, `Failed to delete VM '${name}'`, error)
       }
     })
-  }, [name, toast, navigate, runDelete])
+  }, [name, deleteDisks, toast, navigate, runDelete])
 
   if (loading) {
     return (
@@ -302,8 +303,12 @@ export default function VMDetails() {
           message={`Are you sure you want to delete VM '${name}'? You'll have a few seconds to undo before it's gone for good. Its snapshots that hold no disk data are deleted with it; snapshots with disk data are kept.`}
           confirmLabel="Delete"
           variant="danger"
+          option={{ label: 'Also delete its disks and the data on them', checked: deleteDisks, onChange: setDeleteDisks }}
           onConfirm={confirmDelete}
-          onCancel={() => setShowDeleteConfirm(false)}
+          onCancel={() => {
+            setDeleteDisks(false)
+            setShowDeleteConfirm(false)
+          }}
         />
       )}
       {stopDialog}

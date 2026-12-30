@@ -144,6 +144,13 @@ export async function apiPutVoid(url: string, body: unknown): Promise<void> {
   if (!res.ok) await throwApiError(res)
 }
 
+/** DELETE whose response headers carry something the caller shows. */
+export async function apiDeleteForHeaders(url: string): Promise<Headers> {
+  const res = await apiFetch(url, { method: 'DELETE' })
+  if (!res.ok) await throwApiError(res)
+  return res.headers
+}
+
 export async function apiDelete(url: string): Promise<void> {
   const res = await apiFetch(url, { method: 'DELETE' })
   if (!res.ok) await throwApiError(res)

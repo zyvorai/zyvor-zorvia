@@ -13,7 +13,7 @@ pub mod web {
     use crate::kube::KubeClient;
     use crate::tui::state::VmInfo;
     use axum::{
-        extract::{DefaultBodyLimit, Path, Query, State},
+        extract::{DefaultBodyLimit, MatchedPath, Path, Query, RawPathParams, State},
         http::{header, HeaderMap, StatusCode},
         middleware,
         response::{IntoResponse, Json},
@@ -477,6 +477,30 @@ pub mod web {
         None
     }
 
+    /// A VM name in the path that Kubernetes could never accept is the caller's
+    /// mistake (400), not a failure inside Zorvia (500).
+    async fn validate_vm_path_name(
+        matched: MatchedPath,
+        params: RawPathParams,
+        request: axum::extract::Request,
+        next: middleware::Next,
+    ) -> axum::response::Response {
+        if matched.as_str().contains("/vms/{name}") {
+            let invalid = params.iter().any(|(key, value)| {
+                key == "name" && crate::kube::lifecycle::validate_k8s_name(key, value).is_err()
+            });
+            if invalid {
+                return err_json(
+                    400,
+                    "INVALID_PARAMETER",
+                    "'name' is not a valid Kubernetes name",
+                )
+                .into_response();
+            }
+        }
+        next.run(request).await
+    }
+
     // ── Auth middleware ──────────────────────────────────────────
 
     /// Authentication + RBAC middleware: JWT Bearer, scoped API token, or
@@ -773,6 +797,30 @@ pub mod web {
             .await;
             assert_eq!(st, StatusCode::OK, "{body}");
             body
+        }
+
+        #[tokio::test]
+        async fn a_vm_name_kubernetes_cannot_hold_is_a_bad_request() {
+            let db = crate::api::auth::UserDb::open(":memory:").unwrap();
+            db.seed_admin_flagged("admin", "Chosen-Pass-1", false)
+                .unwrap();
+            let app = build_router(state_with(db).await);
+            let token = login(&app, "Chosen-Pass-1").await["token"]
+                .as_str()
+                .unwrap()
+                .to_string();
+
+            for p in [
+                "/api/vms/zz%2Fbad",
+                "/api/v1/vms/..%2F..%2Fetc%2Fpasswd/snapshots",
+                "/api/vms/Bad_Name/ha",
+            ] {
+                let (st, b) = call(&app, "GET", p, Some(&token), None).await;
+                assert_eq!(st, StatusCode::BAD_REQUEST, "{p}: {b}");
+            }
+            // Signing in still comes first.
+            let (st, _) = call(&app, "GET", "/api/vms/zz%2Fbad", None, None).await;
+            assert_eq!(st, StatusCode::UNAUTHORIZED);
         }
 
         fn is_gated(body: &serde_json::Value) -> bool {
@@ -2142,6 +2190,7 @@ pub mod web {
                 "/v1/billing/admin/invoices/{id}/void",
                 post(billing_admin_invoice_void),
             )
+            .route_layer(middleware::from_fn(validate_vm_path_name))
             .fallback(fabric_not_implemented)
             .layer(TimeoutLayer::with_status_code(
                 StatusCode::REQUEST_TIMEOUT,
@@ -3229,7 +3278,21 @@ pub mod web {
         let kube = s.kube_client.client();
         drop(s);
         let _ = client.delete_vm_port_forwards(&namespace, &name).await;
+        let disks = client.vm_standalone_disks(&namespace, &name).await;
         let result = client.delete_vm(&namespace, &name).await;
+        let disks = match &result {
+            Ok(_) => Some(
+                client
+                    .cleanup_vm_disks(
+                        &namespace,
+                        &name,
+                        disks.unwrap_or_default(),
+                        opts.delete_disks,
+                    )
+                    .await,
+            ),
+            Err(_) => None,
+        };
         let snapshots = if result.is_ok() {
             Some(cleanup_vm_snapshots(kube, &namespace, &name, opts.delete_snapshots).await)
         } else {
@@ -3256,6 +3319,20 @@ pub mod web {
                         "x-zorvia-snapshots-kept",
                         axum::http::HeaderValue::from(kept),
                     );
+                }
+                // Name the disks still there, so they are not forgotten.
+                if let Some(report) = &disks {
+                    for (header, notes) in [
+                        ("x-zorvia-disks-kept", &report.kept),
+                        ("x-zorvia-disks-failed", &report.failed),
+                    ] {
+                        let names: Vec<_> = notes.iter().map(|n| n.name.as_str()).collect();
+                        if let Ok(value) = axum::http::HeaderValue::from_str(&names.join(",")) {
+                            if !names.is_empty() {
+                                resp.headers_mut().insert(header, value);
+                            }
+                        }
+                    }
                 }
                 resp
             }
@@ -3643,6 +3720,9 @@ pub mod web {
     pub struct DeleteVmQuery {
         #[serde(default)]
         pub delete_snapshots: bool,
+        /// Also delete the VM's disks. Disks something else needs are kept.
+        #[serde(default)]
+        pub delete_disks: bool,
     }
 
     /// Remove the snapshots of a VM that was just deleted so none are orphaned.
@@ -3852,7 +3932,16 @@ pub mod web {
             (s.client(), s.kube_client.client())
         };
 
+        let disks = client.vm_standalone_disks(&ns, &name).await;
         let result = client.delete_vm(&ns, &name).await;
+        let disks = match &result {
+            Ok(_) => Some(
+                client
+                    .cleanup_vm_disks(&ns, &name, disks.unwrap_or_default(), opts.delete_disks)
+                    .await,
+            ),
+            Err(_) => None,
+        };
         let snapshots = if result.is_ok() {
             Some(cleanup_vm_snapshots(kube, &ns, &name, opts.delete_snapshots).await)
         } else {
@@ -3877,6 +3966,7 @@ pub mod web {
                     &serde_json::json!({
                         "message": format!("VM '{}' deleted", name),
                         "snapshots": snapshots,
+                        "disks": disks,
                     }),
                     &ctx.request_id,
                 ))

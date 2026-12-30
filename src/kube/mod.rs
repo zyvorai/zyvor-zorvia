@@ -5,6 +5,7 @@ pub mod backup_job;
 pub mod catalog;
 pub mod cdi;
 pub mod converter;
+pub mod disk_cleanup;
 pub mod expose;
 pub mod guest_metrics;
 pub mod guest_ready;
@@ -117,6 +118,12 @@ impl KubeClient {
                 .await?;
         let client = Client::try_from(config)?;
         Ok(Self { client })
+    }
+
+    /// A client over a test apiserver.
+    #[cfg(test)]
+    pub(crate) fn from_client(client: Client) -> Self {
+        Self { client }
     }
 
     /// Get a clone of the underlying kube::Client
