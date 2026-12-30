@@ -102,7 +102,7 @@ openssl = { version = "0.10", features = ["vendored"], optional = true }
 http = "1"
 # SAML XML-DSig verification (feature `saml`, off by default). Needs the system libxmlsec1 + libxml2 +
 # pkg-config + libclang (bindgen) at build time; see docs/SAML.md. MIT licensed.
-samael = { version = "0.0.22", optional = true }
+samael = { version = "0.1.0", optional = true }
 rpassword = { version = "8", optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "form", "rustls-no-provider", "stream"], optional = true }
 secrecy = "0.10"
