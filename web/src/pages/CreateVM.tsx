@@ -576,11 +576,7 @@ export default function CreateVM() {
                           setExposeRdp(false)
                         }
                       }}
-                      className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                        guestOs === os
-                          ? 'bg-[var(--zf-ink)] text-[var(--zf-canvas)] border-[var(--zf-ink)]'
-                          : 'bg-[var(--zf-surface)] text-[var(--zf-ink)] border-[var(--zf-hairline)]'
-                      }`}
+                      aria-pressed={guestOs === os} className={`zf-chip ${guestOs === os ? 'zf-chip-active' : ''}`}
                     >
                       {os === 'linux' ? 'Linux' : 'Windows'}
                     </button>
@@ -811,7 +807,7 @@ export default function CreateVM() {
                 <label htmlFor="vm-image" className="block text-sm font-medium text-[var(--zf-ink)]">
                   Disk image
                 </label>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setShowDownloadImage(true)}
@@ -958,11 +954,7 @@ export default function CreateVM() {
                         key={preset.value}
                         type="button"
                         onClick={() => setMemory(preset.value)}
-                        className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                          memory === preset.value
-                            ? 'bg-[var(--zf-link)]/20 text-[var(--zf-link)] border border-[var(--zf-link)]/30'
-                            : 'bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:border-[var(--zf-hairline)]'
-                        }`}
+                        aria-pressed={memory === preset.value} className={`zf-chip ${memory === preset.value ? 'zf-chip-active' : ''}`}
                       >
                         {preset.label}
                       </button>
@@ -1104,11 +1096,7 @@ export default function CreateVM() {
                                 secureBoot: fw === 'bios' ? false : advanced.secureBoot,
                               })
                             }
-                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                              advanced.firmware === fw
-                                ? 'bg-[var(--zf-link)]/20 text-[var(--zf-link)] border border-[var(--zf-link)]/30'
-                                : 'bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'
-                            }`}
+                            aria-pressed={advanced.firmware === fw} className={`zf-chip ${advanced.firmware === fw ? 'zf-chip-active' : ''}`}
                           >
                             {fw.toUpperCase()}
                           </button>
@@ -1137,11 +1125,7 @@ export default function CreateVM() {
                             key={mode}
                             type="button"
                             onClick={() => setAdvanced({ ...advanced, cpuMode: mode })}
-                            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                              advanced.cpuMode === mode
-                                ? 'bg-[var(--zf-link)]/20 text-[var(--zf-link)] border border-[var(--zf-link)]/30'
-                                : 'bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'
-                            }`}
+                            aria-pressed={advanced.cpuMode === mode} className={`zf-chip ${advanced.cpuMode === mode ? 'zf-chip-active' : ''}`}
                           >
                             {mode}
                           </button>
@@ -1245,22 +1229,14 @@ export default function CreateVM() {
                         <button
                           type="button"
                           onClick={() => setNetworkMode('nat')}
-                          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                            networkMode === 'nat'
-                              ? 'bg-[var(--zf-link)]/20 text-[var(--zf-link)] border border-[var(--zf-link)]/30'
-                              : 'bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'
-                          }`}
+                          aria-pressed={networkMode === 'nat'} className={`zf-chip ${networkMode === 'nat' ? 'zf-chip-active' : ''}`}
                         >
                           NAT (default)
                         </button>
                         <button
                           type="button"
                           onClick={() => setNetworkMode('bridged')}
-                          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                            networkMode === 'bridged'
-                              ? 'bg-[var(--zf-link)]/20 text-[var(--zf-link)] border border-[var(--zf-link)]/30'
-                              : 'bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'
-                          }`}
+                          aria-pressed={networkMode === 'bridged'} className={`zf-chip ${networkMode === 'bridged' ? 'zf-chip-active' : ''}`}
                         >
                           Bridged (DHCP)
                         </button>

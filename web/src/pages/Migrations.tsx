@@ -145,17 +145,12 @@ export default function Migrations() {
       <div className="space-y-4">
         <h2 className="text-xl font-semibold">Migration History</h2>
         {completedMigrations.length === 0 && activeMigrations.length === 0 ? (
-          <div className="text-center py-12 bg-[var(--zf-surface)] rounded-lg border border-[var(--zf-hairline)]">
-            <ArrowRightLeft className="w-16 h-16 mx-auto mb-4 text-[var(--zf-muted)]" />
-            <p className="text-xl text-[var(--zf-muted)] mb-4">No migrations yet</p>
-            <p className="text-[var(--zf-muted)] mb-6">Live-migrate a VM to move it between nodes for load balancing or maintenance</p>
-            <button
-              onClick={() => setShowStartDialog(true)}
-              className="zf-btn zf-btn-primary"
-            >
-              Start Migration
-            </button>
-          </div>
+          <EmptyState
+            icon={<ArrowRightLeft className="w-10 h-10" />}
+            title="No migrations yet"
+            description="Live-migrate a VM to move it between nodes for load balancing or maintenance"
+            action={<button onClick={() => setShowStartDialog(true)} className="zf-btn zf-btn-primary">Start Migration</button>}
+          />
         ) : (
           <div className="bg-[var(--zf-surface)] rounded-lg border border-[var(--zf-hairline)] overflow-hidden">
             <DataTable

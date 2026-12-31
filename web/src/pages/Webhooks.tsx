@@ -152,7 +152,7 @@ export default function Webhooks() {
                 <div className="flex flex-wrap gap-2">
                   {EVENTS.map(event => (
                     <button key={event} type="button" onClick={() => toggleEvent(event)}
-                      className={`zf-chip font-mono ${selectedEvents.has(event) ? 'zf-chip-active' : ''}`}>
+                      aria-pressed={selectedEvents.has(event)} className={`zf-chip font-mono ${selectedEvents.has(event) ? 'zf-chip-active' : ''}`}>
                       {event}
                     </button>
                   ))}

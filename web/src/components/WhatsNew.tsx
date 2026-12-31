@@ -65,7 +65,7 @@ export default function WhatsNew() {
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
-            <Link to="/app/changelog" onClick={close} className="text-xs text-[var(--zf-cta)] inline-block mb-3">
+            <Link to="/app/changelog" onClick={close} className="text-xs text-[var(--zf-link)] inline-block mb-3">
               View all
             </Link>
             <ul className="space-y-4">
@@ -73,12 +73,12 @@ export default function WhatsNew() {
                 <li key={e.id}>
                   <div className="text-xs text-[var(--zf-muted)]">
                     {e.date}
-                    {e.id > lastSeen && <span className="ml-2 text-[var(--zf-cta)]">New</span>}
+                    {e.id > lastSeen && <span className="ml-2 text-[var(--zf-link)]">New</span>}
                   </div>
                   <div className="text-sm font-medium text-[var(--zf-ink)]">{e.title}</div>
                   <p className="text-sm text-[var(--zf-muted)] leading-relaxed">{e.body}</p>
                   {e.to && (
-                    <Link to={e.to} onClick={close} className="text-xs text-[var(--zf-cta)]">
+                    <Link to={e.to} onClick={close} className="text-xs text-[var(--zf-link)]">
                       Open
                     </Link>
                   )}

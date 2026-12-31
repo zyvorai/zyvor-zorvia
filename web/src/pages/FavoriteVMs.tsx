@@ -74,7 +74,7 @@ export default function FavoriteVMs() {
           <Star className={`w-5 h-5 ${starred ? 'text-[var(--zf-warning)] fill-[var(--zf-warning)]' : 'text-[var(--zf-muted)] hover:text-[var(--zf-warning)]/60'}`} />
         </button>
         <div className="flex-1 min-w-0">
-          <Link to={`/app/vms/${vm.name}`} className="text-sm font-medium text-[var(--zf-ink)] truncate hover:text-[var(--zf-link)] transition-colors">{vm.name}</Link>
+          <Link to={`/app/vms/${vm.name}`} className="block text-sm font-medium text-[var(--zf-ink)] truncate hover:text-[var(--zf-link)] transition-colors">{vm.name}</Link>
           <div className="flex items-center gap-3 text-xs text-[var(--zf-muted)] mt-1">
             <span className="flex items-center gap-1"><Cpu className="h-3 w-3" />{vm.cpus || 0} vCPU</span>
             <span className="flex items-center gap-1"><HardDrive className="h-3 w-3" />{vm.memory ? (vm.memory > 1024 * 1024 ? (vm.memory / 1024 / 1024 / 1024).toFixed(1) : (vm.memory / 1024).toFixed(1)) : '0'} GB</span>

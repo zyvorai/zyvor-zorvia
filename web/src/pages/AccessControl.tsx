@@ -166,7 +166,7 @@ export default function AccessControl() {
             <div><label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Role</label>
               <div className="flex gap-2">
                 {ROLES.map(r => (
-                  <button key={r} onClick={() => setNewRole(r)} className={`zf-chip capitalize ${newRole === r? 'zf-chip-active' : ''}`}>{r}</button>
+                  <button key={r} onClick={() => setNewRole(r)} aria-pressed={newRole === r} className={`zf-chip capitalize ${newRole === r? 'zf-chip-active' : ''}`}>{r}</button>
                 ))}
               </div>
             </div>

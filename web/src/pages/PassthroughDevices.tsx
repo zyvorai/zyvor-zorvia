@@ -121,7 +121,7 @@ export default function PassthroughDevices() {
                 role="tab"
                 aria-selected={kind === k}
                 onClick={() => setKind(k)}
-                className={`px-3 py-1.5 rounded-lg text-sm ${kind === k ? 'bg-[var(--zf-ink)] text-[var(--zf-canvas)]' : 'text-[var(--zf-muted)]'}`}
+                className={`zf-chip ${kind === k ? 'zf-chip-active' : ''}`}
               >
                 {k === 'pci' ? 'PCI (GPU, NIC)' : k === 'mediated' ? 'Mediated (vGPU)' : 'USB'}
               </button>

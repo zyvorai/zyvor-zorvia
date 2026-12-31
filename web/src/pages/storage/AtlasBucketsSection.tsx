@@ -15,6 +15,7 @@ import { useToastContext } from '../../contexts/ToastContext'
 import { toastFailure } from '../../utils/toastError'
 import { useConfirm } from '../../hooks/useConfirm'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import { EmptyState } from '../../components/ui'
 
 /** Object-store buckets (RGW/S3, provisioned via an ObjectBucketClaim) --
     another Atlas resource type distinct from volumes/RBD images. Create and
@@ -72,7 +73,7 @@ export default function AtlasBucketsSection() {
         Object-store buckets
       </h2>
 
-      {!loading && buckets.length === 0 && <p className="text-sm text-[var(--zf-muted)]">No buckets yet.</p>}
+      {!loading && buckets.length === 0 && <EmptyState icon={<Archive className="w-10 h-10" />} title="No buckets yet" />}
 
       {buckets.length > 0 && (
         <div className="divide-y divide-[var(--zf-hairline)]">

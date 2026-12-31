@@ -135,9 +135,7 @@ export default function GuestAgentTab({ vm }: { vm: VM }) {
               role="tab"
               aria-selected={kind === k.id}
               onClick={() => setKind(k.id)}
-              className={`px-3 py-1.5 rounded-lg text-sm ${
-                kind === k.id ? 'bg-[var(--zf-ink)] text-[var(--zf-canvas)]' : 'text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'
-              }`}
+              className={`zf-chip ${kind === k.id ? 'zf-chip-active' : ''}`}
             >
               {k.label}
             </button>

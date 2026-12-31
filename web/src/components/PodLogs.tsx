@@ -154,7 +154,7 @@ export default function PodLogs({ namespace, pod, containers, container, onConta
   }
 
   const trailing = (
-    <div className="flex items-center gap-1.5 shrink-0">
+    <div className="flex flex-wrap items-center gap-1.5 max-w-full">
       {containers.length > 1 && (
         <select
           aria-label="Container"

@@ -589,7 +589,7 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
                 )}
               </div>
               {vm.state === 'running' && (
-                <p className="text-xs text-[var(--zf-warning)]/80">This VM is running — pinning changes apply immediately to the live process.</p>
+                <p className="text-xs text-[var(--zf-warning)]">This VM is running — pinning changes apply immediately to the live process.</p>
               )}
             </>
           )}

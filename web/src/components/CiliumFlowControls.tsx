@@ -76,15 +76,8 @@ export default function CiliumFlowControls({
             disabled={disabled || busy}
             title={m.hint}
             onClick={() => void run(m.id)}
-            className={`px-3 py-1.5 text-sm rounded-lg border ${
-              mode === m.id
-                ? m.id === 'guard'
-                  ? 'bg-[var(--zf-danger)]/10 text-[var(--zf-danger)] border-[var(--zf-danger)]/25'
-                  : m.id === 'audit'
-                    ? 'bg-[var(--zf-warning)]/10 text-[var(--zf-warning)] border-[var(--zf-warning)]/25'
-                    : 'bg-[var(--zf-success)]/10 text-[var(--zf-success)] border-[var(--zf-success)]/25'
-                : 'bg-[var(--zf-surface)] border-[var(--zf-hairline)] text-[var(--zf-ink)]'
-            }`}
+            aria-pressed={mode === m.id}
+            className={`zf-chip ${mode === m.id ? 'zf-chip-active' : ''}`}
           >
             {m.label}
           </button>

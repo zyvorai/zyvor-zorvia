@@ -5,7 +5,7 @@
  * Pill navigation on wide screens; the stacked mobile menu keeps the base styles. */
 
 .console-topbar {
-  background: color-mix(in srgb, var(--zf-page) 86%, transparent);
+  background: color-mix(in srgb, var(--zf-page) 88%, transparent);
   border-bottom: 1px solid var(--zf-hairline);
   gap: 14px;
 }
