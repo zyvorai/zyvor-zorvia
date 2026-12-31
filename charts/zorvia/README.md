@@ -36,7 +36,7 @@ controller with a built-in proxy) using the Gateway API (`HTTPRoute` + `Gateway`
 kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
 
 # Controller, ServiceAccount/RBAC and the `setura` GatewayClass (controller zyvor.dev/setura-gateway)
-setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.9.1 \
+setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.10.0 \
   --namespace setura-system | kubectl apply -f -
 ```
 
@@ -59,7 +59,7 @@ It is off by default.
 | Add-on | Version | Namespace | Needs |
 |--------|---------|-----------|-------|
 | [Netra](https://github.com/zyvorai/zyvor-netra) | 0.35.0 | `netra-system` | a default StorageClass (1 GiB claim), Linux nodes for the eBPF agent |
-| [Setura Gateway](https://github.com/zyvorai/zyvor-setura-gateway) | 0.9.1 | `setura-system` | the Gateway API CRDs (see above; the add-on does not install them) |
+| [Setura Gateway](https://github.com/zyvorai/zyvor-setura-gateway) | 0.10.0 | `setura-system` | the Gateway API CRDs (see above; the add-on does not install them) |
 
 Images come from `ghcr.io/zyvorai` (Netra also uses `alpine/openssl` from Docker Hub). The manifests are
 embedded in Zorvia (`scripts/render-addons.sh` regenerates them); nothing is downloaded at install time.

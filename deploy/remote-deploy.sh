@@ -283,7 +283,7 @@ fi
 if k get gatewayclass setura >/dev/null 2>&1; then
     echo "setura: GatewayClass setura present (kept)"
 else
-    SETURA_VERSION="${SETURA_VERSION:-0.9.1}"
+    SETURA_VERSION="${SETURA_VERSION:-0.10.0}"
     SETURA_IMAGE="${SETURA_IMAGE:-ghcr.io/zyvorai/zyvor-setura-gateway:$SETURA_VERSION}"
     SETURA_BIN="$(command -v setura || true)"
     if [ -z "$SETURA_BIN" ]; then

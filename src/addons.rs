@@ -57,7 +57,7 @@ pub static CATALOG: [Addon; 2] = [
         id: "setura-gateway",
         name: "Setura Gateway",
         description: "Gateway API controller and data plane (one binary, no Envoy).",
-        version: "0.9.1",
+        version: "0.10.0",
         namespace: "setura-system",
         manifest: include_str!("addons/manifests/setura-gateway.yaml"),
         secret: ("setura-gateway-admin", &[("token", 40)]),

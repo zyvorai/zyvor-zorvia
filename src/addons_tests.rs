@@ -47,7 +47,7 @@ fn manifests_run_the_pinned_images() {
     for (addon, image) in [
         (&CATALOG[0], "ghcr.io/zyvorai/netra:0.35.0"),
         (&CATALOG[0], "ghcr.io/zyvorai/netra-agent:0.35.0"),
-        (&CATALOG[1], "ghcr.io/zyvorai/zyvor-setura-gateway:0.9.1"),
+        (&CATALOG[1], "ghcr.io/zyvorai/zyvor-setura-gateway:0.10.0"),
     ] {
         assert!(addon.manifest.contains(image), "{} {image}", addon.id);
     }
