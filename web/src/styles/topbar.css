@@ -5,11 +5,21 @@
  * Pill navigation on wide screens; the stacked mobile menu keeps the base styles. */
 
 .console-topbar {
-  background: color-mix(in srgb, var(--zf-page) 74%, transparent);
-  backdrop-filter: saturate(190%) blur(26px);
-  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  background: color-mix(in srgb, var(--zf-page) 86%, transparent);
   border-bottom: 1px solid var(--zf-hairline);
   gap: 14px;
+}
+/* The blur sits on a pseudo-element: on the bar itself it would trap the menus' fixed positioning
+ * and stop their own blur from seeing the page. Keep -webkit- first, or the build drops the
+ * standard property. */
+.console-topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  backdrop-filter: saturate(190%) blur(26px);
 }
 .console-brand { gap: 0.6rem; font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.03em; flex-shrink: 0; }
 .console-brand-word { font-size: 1.35rem; margin-left: 0.1rem; }
