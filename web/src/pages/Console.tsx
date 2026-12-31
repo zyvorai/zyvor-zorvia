@@ -92,21 +92,21 @@ export default function Console() {
         <div className="flex items-center gap-1 p-1 bg-[var(--zf-canvas)] border border-[var(--zf-hairline)] rounded-xl shrink-0">
           <button
             onClick={() => setMode('terminal')}
-            className={`zf-chip ${mode === 'terminal' ? 'zf-chip-active' : ''}`}
+            aria-pressed={mode === 'terminal'} className={`zf-chip ${mode === 'terminal' ? 'zf-chip-active' : ''}`}
           >
             <TerminalIcon className="w-4 h-4" />
             Terminal
           </button>
           <button
             onClick={() => setMode('vnc')}
-            className={`zf-chip ${mode === 'vnc' ? 'zf-chip-active' : ''}`}
+            aria-pressed={mode === 'vnc'} className={`zf-chip ${mode === 'vnc' ? 'zf-chip-active' : ''}`}
           >
             <Monitor className="w-4 h-4" />
             VNC
           </button>
           <button
             onClick={() => setMode('ssh')}
-            className={`zf-chip ${mode === 'ssh' ? 'zf-chip-active' : ''}`}
+            aria-pressed={mode === 'ssh'} className={`zf-chip ${mode === 'ssh' ? 'zf-chip-active' : ''}`}
           >
             <KeyRound className="w-4 h-4" />
             SSH

@@ -1,8 +1,9 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
+import { Copy } from 'lucide-react'
 import type { DrPairStatus } from '../api/drPairs'
-import { StatusBadge } from './ui'
+import { EmptyState, StatusBadge } from './ui'
 import { formatDuration, healthBadge, lagPercent } from '../utils/drPairs'
 
 export default function DrPairsTable({
@@ -17,7 +18,7 @@ export default function DrPairsTable({
   onDelete: (name: string) => void
 }) {
   if (pairs.length === 0) {
-    return <p className="text-sm text-[var(--zf-muted)]">No replication pairs yet.</p>
+    return <EmptyState icon={<Copy className="w-10 h-10" />} title="No replication pairs yet" />
   }
   return (
     <div className="overflow-x-auto">

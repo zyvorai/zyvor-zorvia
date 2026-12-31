@@ -6,7 +6,7 @@ import { Shield, CheckCircle, AlertTriangle, XCircle, RefreshCw } from 'lucide-r
 import { getComplianceSummary, rescan, ComplianceSummary } from '../api/compliance'
 import { useToastContext } from '../contexts/ToastContext'
 import ErrorBanner from '../components/ErrorBanner'
-import { PageHeader } from '../components/ui'
+import { EmptyState, PageHeader } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
@@ -123,18 +123,15 @@ export default function ComplianceDashboard() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => setSelectedCategory('all')} className={`zf-chip ${selectedCategory === 'all'? 'zf-chip-active' : ''}`}>All ({data.checks.length})</button>
+            <button onClick={() => setSelectedCategory('all')} aria-pressed={selectedCategory === 'all'} className={`zf-chip ${selectedCategory === 'all'? 'zf-chip-active' : ''}`}>All ({data.checks.length})</button>
             {data.categories.map(cat => (
-              <button key={cat} onClick={() => setSelectedCategory(cat)} className={`zf-chip ${selectedCategory === cat? 'zf-chip-active' : ''}`}>{cat}</button>
+              <button key={cat} onClick={() => setSelectedCategory(cat)} aria-pressed={selectedCategory === cat} className={`zf-chip ${selectedCategory === cat? 'zf-chip-active' : ''}`}>{cat}</button>
             ))}
           </div>
 
           <div className="bg-[var(--zf-surface)] rounded-xl border border-[var(--zf-hairline)] overflow-hidden">
             {filteredChecks.length === 0 ? (
-              <div className="p-10 text-center text-[var(--zf-muted)] text-sm">
-                <Shield className="w-10 h-10 mx-auto mb-3 opacity-50" />
-                No checks in this category
-              </div>
+              <EmptyState icon={<Shield className="w-10 h-10" />} title="No checks in this category" />
             ) : (
               <div className="divide-y divide-[var(--zf-hairline)]/30">
                 {filteredChecks.map(check => (

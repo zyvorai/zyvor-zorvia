@@ -6,6 +6,7 @@
 // dev/screenshots.mjs retakes the docs screenshots against it.
 // Sign in as demo / zorvia-demo. Data is invented. Unknown GET routes answer with an empty list.
 import { createServer } from 'node:http'
+import { fixture, withScenario } from './mock-fixtures.mjs'
 
 const PORT = Number(process.env.MOCK_PORT || 9095)
 const USER = { id: 'u-demo', username: 'demo', role: 'admin', must_change_password: false }
@@ -27,6 +28,7 @@ const vms = names.map(([name, state, cpus, memory], i) => ({
 }))
 
 const send = (res, code, body) => {
+  if (code === 200) body = withScenario(body, res.scenario)
   res.writeHead(code, { 'content-type': 'application/json' })
   res.end(JSON.stringify(body))
 }
@@ -37,6 +39,7 @@ createServer((req, res) => {
   const path = url.pathname.replace(/^\/api\/v1\//, '/api/')
   let body = ''
   req.on('data', (c) => (body += c))
+  res.scenario = req.headers['x-mock-scenario']
   req.on('end', () => {
     if (path === '/api/auth/login' && req.method === 'POST') {
       const b = JSON.parse(body || '{}')
@@ -197,6 +200,7 @@ createServer((req, res) => {
       const vm = vms.find((v) => v.name === one[1])
       return vm ? send(res, 200, vm) : send(res, 404, { error: { message: 'VM not found' } })
     }
+    if (req.method === 'GET' && fixture(path) !== undefined) return send(res, 200, fixture(path))
     if (path.startsWith('/api/')) return send(res, 200, req.method === 'GET' ? [] : {})
     send(res, 404, { error: { message: 'not found' } })
   })

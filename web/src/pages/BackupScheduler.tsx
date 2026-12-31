@@ -234,7 +234,7 @@ export default function BackupScheduler() {
                 <div className="flex flex-wrap gap-2">
                   {vms.map(vm => (
                     <button key={vm.name} type="button" onClick={() => toggleVm(vm.name)}
-                      className={`zf-chip ${selectedVms.has(vm.name)? 'zf-chip-active' : ''}`}>
+                      aria-pressed={selectedVms.has(vm.name)} className={`zf-chip ${selectedVms.has(vm.name)? 'zf-chip-active' : ''}`}>
                       {vm.name}
                     </button>
                   ))}

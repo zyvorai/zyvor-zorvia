@@ -45,7 +45,7 @@ import { formatBytes } from '../utils/format'
 import { useConfirm } from '../hooks/useConfirm'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ErrorBanner from '../components/ErrorBanner'
-import { PageHeader } from '../components/ui'
+import { EmptyState, PageHeader } from '../components/ui'
 
 const STATE_STYLES: Record<string, string> = {
   registered: 'text-[var(--zf-muted)] bg-[var(--zf-canvas)] border-[var(--zf-hairline)]',
@@ -207,7 +207,7 @@ export default function DataBridge() {
           <div className="bg-[var(--zf-surface)] rounded-lg border border-[var(--zf-hairline)] p-6 space-y-4">
             <h2 className="text-sm font-semibold text-[var(--zf-ink)]">Sources</h2>
             {sources.length === 0 ? (
-              <p className="text-sm text-[var(--zf-muted)]">No source databases registered yet.</p>
+              <EmptyState icon={<DatabaseZap className="w-10 h-10" />} title="No source databases registered yet" />
             ) : (
               <div className="divide-y divide-[var(--zf-hairline)]">
                 {sources.map((s) => (
@@ -266,7 +266,7 @@ export default function DataBridge() {
           <div className="bg-[var(--zf-surface)] rounded-lg border border-[var(--zf-hairline)] p-6 space-y-4">
             <h2 className="text-sm font-semibold text-[var(--zf-ink)]">Migration plans</h2>
             {plans.length === 0 ? (
-              <p className="text-sm text-[var(--zf-muted)]">No migration plans yet.</p>
+              <EmptyState icon={<DatabaseZap className="w-10 h-10" />} title="No migration plans yet" />
             ) : (
               <div className="divide-y divide-[var(--zf-hairline)]">
                 {plans.map((p) => (
@@ -329,7 +329,7 @@ export default function DataBridge() {
           <div className="bg-[var(--zf-surface)] rounded-lg border border-[var(--zf-hairline)] p-6 space-y-4">
             <h2 className="text-sm font-semibold text-[var(--zf-ink)]">Object-store migrations</h2>
             {objectMigrations.length === 0 ? (
-              <p className="text-sm text-[var(--zf-muted)]">No object-store migrations yet.</p>
+              <EmptyState icon={<DatabaseZap className="w-10 h-10" />} title="No object-store migrations yet" />
             ) : (
               <div className="divide-y divide-[var(--zf-hairline)]">
                 {objectMigrations.map((m) => (

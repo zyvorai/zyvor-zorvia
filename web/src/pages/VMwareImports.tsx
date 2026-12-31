@@ -1,4 +1,5 @@
 // Copyright 2026 Zyvor AI Labs · SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+import { Upload } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { createImportWave, listImports, preflightImport, type ImportSummary, type PreflightResult } from '../api/vmImport'
 import { cancelOperation, isTerminal } from '../api/operations'
@@ -6,7 +7,7 @@ import { buildImportRequest, emptyImportDraft, preflightMatches, type ImportDraf
 import { formatUserError } from '../utils/apiError'
 import { useConfirm } from '../hooks/useConfirm'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { PageHeader } from '../components/ui'
+import { EmptyState, PageHeader } from '../components/ui'
 
 export default function VMwareImports() {
   const [draft, setDraft] = useState<ImportDraft>(emptyImportDraft)
@@ -83,7 +84,7 @@ export default function VMwareImports() {
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={draft.start} onChange={e => { update('start', e.target.checked); if (!e.target.checked) update('requireAgent', false) }} />Start imported VMs after network configuration</label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={draft.requireAgent} disabled={!draft.start} onChange={e => update('requireAgent', e.target.checked)} />Require a connected guest agent to pass boot verification</label>
       <label className="flex flex-col gap-1 text-sm">Boot verification timeout (seconds)<input className="zf-input" type="number" min={30} max={3600} value={draft.bootTimeout} onChange={e => update('bootTimeout', Number(e.target.value))} /></label>
-      <div className="flex gap-3"><button type="button" className="zf-btn" onClick={() => void check()}>Check readiness</button><button type="button" className="zf-btn zf-btn-primary" disabled={!checked} onClick={() => void queue()}>Import VMs</button></div>
+      <div className="flex gap-3"><button type="button" className="zf-btn zf-btn-secondary" onClick={() => void check()}>Check readiness</button><button type="button" className="zf-btn zf-btn-primary" disabled={!checked} onClick={() => void queue()}>Import VMs</button></div>
     </fieldset>
     {preflight && <section aria-label="Readiness results" className="space-y-2">
       <p className="font-semibold">{preflight.ready ? 'Ready to queue this wave' : 'Resolve blockers before importing'}</p>
@@ -95,7 +96,7 @@ export default function VMwareImports() {
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Source VM</th><th>Target</th><th>State</th><th>Progress</th><th>Actions</th></tr></thead><tbody>
         {imports.map(op => <tr key={op.operation_id} className="border-t border-[var(--zf-hairline)]"><td className="py-3">{op.source_vm}</td><td>{op.namespace}/{op.target_vm_name}</td><td>{op.state}{op.error && <p className="text-[var(--zf-danger)]">{op.error}</p>}</td><td>{op.progress}% · {op.phase}</td><td>{!isTerminal(op.state) && <button className="zf-btn zf-btn-sm" onClick={() => void cancelImport(op)}>Cancel</button>}</td></tr>)}
       </tbody></table></div>
-      {imports.length === 0 && !listError && <p className="text-[var(--zf-muted)]">No import operations yet.</p>}
+      {imports.length === 0 && !listError && <EmptyState icon={<Upload className="w-10 h-10" />} title="No import operations yet" />}
     </section>
     {confirmState && <ConfirmDialog title={confirmState.title} message={confirmState.message} confirmLabel={confirmState.confirmLabel} variant={confirmState.variant} requireText={confirmState.requireText} onConfirm={confirmState.onConfirm} onCancel={cancel} />}
   </div>

@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
  Web console: page text no longer shows sharply through the top bar while you scroll. The bar now blurs what is behind it in Chrome and is a little more solid.
 - Web console: buttons share one blue style (filled for the main action, outlined pills for secondary ones such as Refresh); destructive actions stay red.
 - Web console: page header actions sit in one row, the top navigation no longer runs into the logo and search button on laptop widths, and error banners follow the dark theme.
+- Web console: error messages appear below the top bar instead of covering it, and the bar is slightly more solid so its links stay readable over bright content.
+- Web console: the selected option in choice chips and toggles is shown the same way everywhere, list pages share one empty-state design, and long names, the log toolbar and narrow screens no longer cut controls off. Text contrast is improved in both themes.
+- Web console: the empty VM list now says that only the namespace Zorvia manages is listed.
 - The search box icon on Favorites no longer sits on top of the text. The table search box gets the same room for its icon and clear button.
 - Deleting a VM no longer leaves its disks behind without saying so. The console offers "Also delete its disks" (off by default), and `DELETE .../vms/{name}?delete_disks=true` does the same. A disk is still kept if it is a golden image, another VM uses it, or a clone is still copying from it. The reply names the disks kept (`x-zorvia-disks-kept`, or `disks` in the `/api/v1` body).
 - A VM name in the URL that Kubernetes cannot hold returns 400 instead of "Internal server error".

@@ -13,6 +13,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
+  // Data for ui-audit.spec.ts, which forwards the console's API calls here.
+  webServer: { command: 'node dev/mock-api.mjs', port: 9095, reuseExistingServer: !process.env.CI },
   use: {
     baseURL,
     ignoreHTTPSErrors: true,

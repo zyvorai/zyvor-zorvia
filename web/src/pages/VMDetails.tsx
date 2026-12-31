@@ -1301,11 +1301,10 @@ function LogsTab({ vm }: { vm: VM }) {
           />
           <button
             onClick={() => setAutoRefresh((v) => !v)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm transition-colors ${
-              autoRefresh ? 'bg-[var(--zf-link)]/20 text-[var(--zf-link)] border border-[var(--zf-link)]/30' : 'bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-muted)] hover:text-[var(--zf-ink)]'
-            }`}
+            aria-pressed={autoRefresh}
+            className={`zf-chip ${autoRefresh ? 'zf-chip-active' : ''}`}
           >
-            <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-[var(--zf-link)] animate-pulse' : 'bg-[var(--zf-hairline)]'}`} />
+            <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-white animate-pulse' : 'bg-[var(--zf-hairline)]'}`} />
             Live
           </button>
           <button

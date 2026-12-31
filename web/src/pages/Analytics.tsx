@@ -61,7 +61,7 @@ export default function Analytics() {
 
       <div className="flex gap-2">
         {(Object.keys(METRIC_LABEL) as Metric[]).map(m => (
-          <button key={m} onClick={() => setMetric(m)} className={`zf-chip ${metric === m? 'zf-chip-active' : ''}`}>
+          <button key={m} onClick={() => setMetric(m)} aria-pressed={metric === m} className={`zf-chip ${metric === m? 'zf-chip-active' : ''}`}>
             {METRIC_LABEL[m]}
           </button>
         ))}

@@ -127,7 +127,7 @@ export default function Templates() {
                 <div className="p-3 flex flex-wrap gap-2">
                   {families[family].map(name => (
                     <button key={name} onClick={() => handleSelect(name)}
-                      className={`zf-chip ${selected === name? 'zf-chip-active' : ''}`}>
+                      aria-pressed={selected === name} className={`zf-chip ${selected === name? 'zf-chip-active' : ''}`}>
                       {name}
                     </button>
                   ))}

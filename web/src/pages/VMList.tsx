@@ -400,11 +400,8 @@ export default function VMList() {
                 <button
                   key={tag}
                   onClick={() => toggleTag(tag)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
-                    isSelected
-                      ? getTagColor(tag) + ' text-[var(--zf-ink)]/90'
-                      : 'bg-[var(--zf-surface)] text-[var(--zf-muted)] hover:bg-[var(--zf-hover-tint)] hover:text-[var(--zf-ink)] border border-[var(--zf-hairline)]'
-                  }`}
+                  aria-pressed={isSelected}
+                  className={`zf-chip ${isSelected ? 'zf-chip-active' : ''}`}
                 >
                   {tag}<span className={isSelected ? 'ml-1 text-[var(--zf-ink)]/60' : 'ml-1 text-[var(--zf-muted)]'}>{vmCount}</span>
                 </button>
@@ -423,7 +420,7 @@ export default function VMList() {
           <EmptyState
             icon={<Monitor className="w-16 h-16" />}
             title="Welcome to your fleet"
-            description="No virtual machines yet. Create your first one, bring existing machines over, or read the quick start."
+            description="No virtual machines in the namespace Zorvia manages; VMs in other namespaces are not listed. Create one, bring existing machines over, or read the quick start."
             action={
               <div className="zv-firstrun">
                 <Link to="/app/create" className="zf-btn zf-btn-primary">

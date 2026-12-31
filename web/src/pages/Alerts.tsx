@@ -202,9 +202,9 @@ export default function Alerts() {
         }
       />
 
-      <div className="flex bg-[var(--zf-canvas)] rounded-lg p-0.5 w-fit">
+      <div className="flex flex-wrap gap-2 w-fit">
         {(['active', 'rules'] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)} className={`px-3 py-1.5 rounded text-sm capitalize transition ${tab === t ? 'bg-[var(--zf-surface)] text-[var(--zf-ink)] shadow-sm' : 'text-[var(--zf-muted)]'}`}>
+          <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`zf-chip ${tab === t ? 'zf-chip-active' : ''}`}>
             {t === 'active' ? `Active (${alerts.length + atlasAlerts.length})` : `Rules (${rules.length})`}
           </button>
         ))}

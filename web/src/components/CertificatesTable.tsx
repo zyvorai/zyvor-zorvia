@@ -1,13 +1,14 @@
 // Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
+import { ShieldCheck } from 'lucide-react'
 import type { CertificateInfo, CertManagerCertificate } from '../api/certificates'
-import { StatusBadge } from './ui'
+import { EmptyState, StatusBadge } from './ui'
 import { certLocation, expiryBadge, keySummary, readyBadge } from '../utils/certificates'
 
 export function CertificatesTable({ certs }: { certs: CertificateInfo[] }) {
   if (certs.length === 0) {
-    return <p className="text-sm text-[var(--zf-muted)]">No certificates match.</p>
+    return <EmptyState icon={<ShieldCheck className="w-10 h-10" />} title="No certificates match" />
   }
   return (
     <div className="overflow-x-auto">
@@ -78,7 +79,7 @@ export function CertManagerTable({
   onRenew: (c: CertManagerCertificate) => void
 }) {
   if (certs.length === 0) {
-    return <p className="text-sm text-[var(--zf-muted)]">No cert-manager Certificates found.</p>
+    return <EmptyState icon={<ShieldCheck className="w-10 h-10" />} title="No cert-manager Certificates found" />
   }
   return (
     <div className="overflow-x-auto">
