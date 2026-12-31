@@ -216,6 +216,12 @@ elif pgrep -f '(^|/)k3s server' >/dev/null 2>&1 && ! $SUDO systemctl cat k3s.ser
     echo "       Refusing to install a second k3s over it. Fix that cluster first." >&2
     exit 1
 else
+    # Never run the k3s installer over a cluster that is already there, ready or not.
+    if [ -e /etc/kubernetes ]; then
+        echo "ERROR: Kubernetes is already set up on this host (/etc/kubernetes exists)." >&2
+        echo "       Refusing to install k3s over it." >&2
+        exit 1
+    fi
     if systemctl list-unit-files 2>/dev/null | grep -q '^k3s-agent.service'; then
         if [ "${BOOTSTRAP_FORCE:-}" != "1" ]; then
             echo "ERROR: this host is a k3s AGENT of another cluster ($(grep -h K3S_URL /etc/systemd/system/k3s-agent.service.env 2>/dev/null))." >&2
@@ -226,7 +232,14 @@ else
         $SUDO /usr/local/bin/k3s-agent-uninstall.sh </dev/null >/dev/null 2>&1 || true
         for l in cilium_vxlan cilium_host cilium_net; do $SUDO ip link del "$l" 2>/dev/null || true; done
     fi
-    curl -sfL https://get.k3s.io | $SUDO INSTALL_K3S_EXEC="server --flannel-backend=none --disable-network-policy --disable=traefik" sh - >/dev/null
+    for unit in /etc/systemd/system/k3s*.service /usr/lib/systemd/system/k3s*.service /lib/systemd/system/k3s*.service; do
+        if [ -e "$unit" ]; then
+            echo "ERROR: k3s is already installed here ($unit) but its API is not ready." >&2
+            echo "       Refusing to reinstall it. Fix it (journalctl -u k3s) or uninstall it yourself, then re-run." >&2
+            exit 1
+        fi
+    done
+    curl -sfL https://get.k3s.io | $SUDO env INSTALL_K3S_EXEC="server --flannel-backend=none --disable-network-policy --disable=traefik" sh - >/dev/null
     for _ in $(seq 1 30); do k get nodes >/dev/null 2>&1 && break; sleep 2; done
     FRESH_K3S=1
     echo "k3s: server installed"

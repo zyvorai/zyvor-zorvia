@@ -33,4 +33,6 @@ jobs:
           find scripts deploy -type f -name '*.sh' -print0 \
             | xargs -0 shellcheck -x -e SC2086,SC1091,SC2034,SC2015
       - name: Test deploy scripts
-        run: bash tests/deploy/set-atlas-url.sh
+        run: |
+          bash tests/deploy/set-atlas-url.sh
+          bash tests/deploy/bootstrap-k3s.sh
