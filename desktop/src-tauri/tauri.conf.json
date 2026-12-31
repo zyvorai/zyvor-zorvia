@@ -9,14 +9,13 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Zorvia",
         "width": 1360,
         "height": 880,
         "minWidth": 1000,
         "minHeight": 640,
-        "resizable": true,
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "resizable": true
       }
     ],
     "security": { "csp": null }

@@ -12,8 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apps: **Undo** for the last scale, stop, start or edit of an app. The previous values are kept in an annotation on the workload, the dialog lists what will be restored, and undo is refused if the replicas or pod template changed since. Values that look like secrets are never saved, so those are not restored. Delete and restart cannot be undone.
 - Apps: **Keep for** 1, 2 or 24 hours when deploying (the default is forever). The server removes an expired app and its Service, and its generated password Secret when there is no volume; volumes, and the Secret needed to reuse them, are kept. The page shows the time left with **Keep** and **Extend**. New routes (`cluster.admin`): `POST /api/v1/apps/{ns}/{name}/undo` and `/expiry`. No new Kubernetes permissions.
 
+- macOS app: a View menu (Reload, Back, Forward, zoom, Open in Browser, Show Server Log), a server log kept in the app's data folder, and **Save & Restart** in Settings.
+
 ### Fixed
-- Web console: page text no longer shows sharply through the top bar while you scroll. The bar now blurs what is behind it in Chrome and is a little more solid.
+-- macOS app: downloads (RDP files, logs, YAML, keys) and links that open a new window now work; the window has a normal title bar, so it can be moved and no longer covers the console's navigation; sign-in, theme and favorites survive a restart.
+- macOS app: quitting during startup no longer leaves the server running; a keychain read that fails no longer replaces the stored password; secrets are no longer passed to `security` as arguments; a copied password is cleared after 60 seconds; a release build never runs a server binary from outside the app; a damaged settings file no longer falls back to the local cluster; `~` in the kubeconfig path works.
+ Web console: page text no longer shows sharply through the top bar while you scroll. The bar now blurs what is behind it in Chrome and is a little more solid.
 - Web console: buttons share one blue style (filled for the main action, outlined pills for secondary ones such as Refresh); destructive actions stay red.
 - Web console: page header actions sit in one row, the top navigation no longer runs into the logo and search button on laptop widths, and error banners follow the dark theme.
 - The search box icon on Favorites no longer sits on top of the text. The table search box gets the same room for its icon and clear button.
