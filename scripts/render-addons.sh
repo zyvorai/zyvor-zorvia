@@ -14,7 +14,7 @@
 set -euo pipefail
 
 NETRA_VERSION=0.35.0
-SETURA_VERSION=0.9.1
+SETURA_VERSION=0.10.0
 
 out="$(cd "$(dirname "$0")/.." && pwd)/src/addons/manifests"
 work="$(mktemp -d)"
@@ -41,7 +41,7 @@ clone zyvor-setura-gateway "v$SETURA_VERSION" setura
         --set tls.persistCert=false
 } >"$out/netra.yaml"
 
-# The Setura chart at v0.9.1 still says appVersion 0.6.0, so the tag is set here.
+# The Setura chart appVersion can lag the release tag, so the image tag is set here.
 # Its admin Secret has a random value in every render: that template is removed.
 rm "$work/setura/packaging/helm/setura/templates/adminsecret.yaml"
 {
