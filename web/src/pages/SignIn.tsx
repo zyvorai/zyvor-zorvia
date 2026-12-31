@@ -138,7 +138,7 @@ export function PasswordHelp({ instance, open }: { instance: FabricInstanceInfo 
             <button
               type="button"
               onClick={copy}
-              style={{ padding: '6px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 12 }}
+              className="zf-btn zf-btn-secondary zf-btn-xs"
             >
               {copied ? 'Copied' : 'Copy'}
             </button>

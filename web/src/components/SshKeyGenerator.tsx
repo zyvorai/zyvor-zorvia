@@ -15,7 +15,7 @@ interface Props {
   onChange: (next: GeneratedSshKey, previous: GeneratedSshKey | null) => void
 }
 
-const button = 'px-3 py-1.5 rounded-lg border border-[var(--zf-hairline)] text-xs'
+const button = 'zf-btn zf-btn-secondary zf-btn-xs'
 
 export default function SshKeyGenerator({ vmName, username, generated, onChange }: Props) {
   const [error, setError] = useState('')

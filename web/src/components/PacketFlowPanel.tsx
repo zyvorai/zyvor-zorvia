@@ -84,7 +84,7 @@ export default function PacketFlowPanel({ views, loading, emptyHint, onReload, o
           <button
             type="button"
             onClick={onReload}
-            className={`ml-auto text-sm px-3 py-1 rounded border ${dark ? 'border-[#243056]' : 'border-[var(--zf-hairline)]'}`}
+            className="ml-auto zf-btn zf-btn-secondary zf-btn-xs"
           >
             Reload
           </button>

@@ -86,7 +86,7 @@
 }
 
 @media (min-width: 1180px) {
-  .console-navlinks { gap: 2px; }
+  .console-navlinks { gap: 2px; justify-content: safe center; }
   .console-nav-trigger {
     height: 34px;
     min-height: 34px;
@@ -122,13 +122,16 @@
   .console-mega-link.active { background: color-mix(in srgb, var(--zf-cta) 10%, transparent); }
 }
 
-/* Narrow laptops: eleven links, search, status and account only fit with smaller, tighter links. */
-@media (min-width: 1180px) and (max-width: 1279px) {
+/* Laptops: eleven links, search, status and account only fit with smaller, tighter links. */
+@media (min-width: 1180px) and (max-width: 1439px) {
+  .console-topbar { gap: 8px; padding-inline: 16px; }
   .console-navlinks { gap: 0; }
-  .console-nav-trigger { padding: 0 0.4rem; font-size: 0.75rem; }
+  .console-nav-actions { gap: 2px; }
+  .console-nav-trigger { padding: 0 0.45rem; font-size: 0.78rem; }
 }
-@media (min-width: 1280px) and (max-width: 1365px) {
-  .console-nav-trigger { padding: 0 0.55rem; font-size: 0.8rem; }
+@media (min-width: 1180px) and (max-width: 1279px) {
+  .console-nav-trigger { padding: 0 0.3rem; font-size: 0.72rem; }
+  .console-icon-btn { width: 34px; }
 }
 
 /* Phones: show the logo mark instead of the wordmark, keep the bar tight and the search round. */

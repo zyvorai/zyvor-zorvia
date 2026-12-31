@@ -338,7 +338,7 @@ export default function DataplanePanel({ vmName }: { vmName: string }) {
           <button
             type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)] text-[var(--zf-ink)] hover:bg-[var(--zf-canvas)]"
+            className="zf-btn zf-btn-secondary zf-btn-sm"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
@@ -513,7 +513,7 @@ export default function DataplanePanel({ vmName }: { vmName: string }) {
             <button
               type="button"
               onClick={() => setShowJson((v) => !v)}
-              className="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)] text-[var(--zf-muted)] hover:text-[var(--zf-ink)]"
+              className="zf-btn zf-btn-secondary zf-btn-xs"
             >
               {showJson ? 'Form editor' : 'Advanced JSON'}
             </button>
@@ -712,7 +712,7 @@ export default function DataplanePanel({ vmName }: { vmName: string }) {
               type="button"
               disabled={!dirty || saving}
               onClick={resetPolicy}
-              className="px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)] text-[var(--zf-ink)] disabled:opacity-40"
+              className="zf-btn zf-btn-secondary zf-btn-sm"
             >
               Discard
             </button>
@@ -765,7 +765,7 @@ export default function DataplanePanel({ vmName }: { vmName: string }) {
               <button
                 type="button"
                 onClick={() => void load()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)]"
+                className="zf-btn zf-btn-secondary zf-btn-sm"
               >
                 <RefreshCw className="w-3.5 h-3.5" /> Refresh counters
               </button>
@@ -794,7 +794,7 @@ export default function DataplanePanel({ vmName }: { vmName: string }) {
             <button
               type="button"
               onClick={() => void load()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)]"
+              className="zf-btn zf-btn-secondary zf-btn-sm"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Reload flows
             </button>
@@ -863,7 +863,7 @@ function PresetBtn({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)] text-[var(--zf-ink)] hover:bg-[var(--zf-canvas)] disabled:opacity-40"
+      className="zf-btn zf-btn-secondary zf-btn-xs"
     >
       {label}
     </button>
@@ -939,7 +939,7 @@ function TagList({
           <button
             type="button"
             onClick={onAdd}
-            className="inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)] shrink-0"
+            className="zf-btn zf-btn-secondary zf-btn-sm shrink-0"
           >
             <Plus className="w-3.5 h-3.5" /> Add
           </button>
@@ -947,7 +947,7 @@ function TagList({
             <button
               type="button"
               onClick={onClear}
-              className="inline-flex items-center gap-1 px-3 py-2 text-sm rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)] text-[var(--zf-muted)] shrink-0"
+              className="zf-btn zf-btn-secondary zf-btn-sm shrink-0"
               title="Clear all"
             >
               <Trash2 className="w-3.5 h-3.5" />

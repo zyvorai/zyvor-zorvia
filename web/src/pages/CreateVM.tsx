@@ -652,7 +652,7 @@ export default function CreateVM() {
                       <label className="block text-xs text-[var(--zf-muted)]">Custom user-data YAML (optional)</label>
                       <button
                         type="button"
-                        className="px-3 py-1.5 rounded-lg border border-[var(--zf-hairline)] text-xs"
+                        className="zf-btn zf-btn-secondary zf-btn-xs"
                         onClick={() => setCiUserData(buildCloudConfig({
                           hostname: ciHostname.trim() || name.trim() || 'zorvia-vm',
                           username: ciUsername.trim() || 'zorvia',
@@ -1064,7 +1064,7 @@ export default function CreateVM() {
                 <button
                   type="button"
                   onClick={addDiskRow}
-                  className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-ink)] hover:border-[var(--zf-hairline)] transition-colors"
+                  className="mt-2 zf-btn zf-btn-secondary zf-btn-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add disk
@@ -1304,7 +1304,7 @@ export default function CreateVM() {
                         <button
                           type="button"
                           onClick={() => addPortForwardRow('22')}
-                          className="mb-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-ink)] hover:text-[var(--zf-ink)] hover:border-[var(--zf-hairline)] transition-colors"
+                          className="mb-2 zf-btn zf-btn-secondary zf-btn-xs"
                         >
                           + Expose SSH (22)
                         </button>
@@ -1353,7 +1353,7 @@ export default function CreateVM() {
                       <button
                         type="button"
                         onClick={() => addPortForwardRow()}
-                        className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-ink)] hover:text-[var(--zf-ink)] hover:border-[var(--zf-hairline)] transition-colors"
+                        className="mt-2 zf-btn zf-btn-secondary zf-btn-xs"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add port forward
@@ -1486,7 +1486,7 @@ export default function CreateVM() {
                       <button
                         type="button"
                         onClick={addNicRow}
-                        className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--zf-surface)] border border-[var(--zf-hairline)] text-[var(--zf-ink)] hover:border-[var(--zf-hairline)] transition-colors"
+                        className="mt-2 zf-btn zf-btn-secondary zf-btn-xs"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add NIC

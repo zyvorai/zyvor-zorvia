@@ -37,7 +37,7 @@ export default function AiTab({ vm }: { vm: VM }) {
         <button
           onClick={() => void run()}
           disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--zf-ink)] text-[var(--zf-canvas)] text-sm disabled:opacity-60"
+          className="zf-btn zf-btn-primary zf-btn-sm"
         >
           {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
           {loading ? 'Analyzing...' : 'Diagnose this VM'}

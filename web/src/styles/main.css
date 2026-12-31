@@ -22,7 +22,8 @@
   --zf-link: #0066cc;
   --zf-link-hover: #0077ed;
   --zf-cta: #0071e3;
-  --zf-cta-hover: #0077ed;
+  --zf-cta-hover: #0068d1; /* white text stays above 4.5:1 */
+  --zf-btn-blue: #0066cc; /* button text and outlines, the same in every palette */
   --zf-accent: #1d1d1f;
   --zf-success: #1e7b34; /* WCAG AA as text on white/page surfaces */
   --zf-success-pill-text: #176a2b; /* 4.5:1+ on the 10% success tint over the page canvas */
@@ -90,7 +91,8 @@
   --zf-link: #2997ff;
   --zf-link-hover: #6cb6ff;
   --zf-cta: #0071e3;
-  --zf-cta-hover: #0077ed;
+  --zf-cta-hover: #0068d1;
+  --zf-btn-blue: #2997ff;
   --zf-accent: #f5f5f7;
   --zf-success: #32d74b;
   --zf-success-pill-text: #32d74b;
@@ -686,8 +688,8 @@ a:hover {
   --mkt-band-bg: #1d1d1f;
   --mkt-band-fg: #f5f5f7;
   --mkt-band-muted: #a1a1a6;
-  --mkt-band-cta-bg: #ffffff;
-  --mkt-band-cta-fg: #1d1d1f;
+  --mkt-band-cta-bg: var(--zf-cta);
+  --mkt-band-cta-fg: #ffffff;
   background: var(--mkt-band-bg);
   color: var(--mkt-band-fg);
   padding: 120px 24px;
@@ -697,8 +699,8 @@ a:hover {
   --mkt-band-bg: #f5f5f7;
   --mkt-band-fg: #1d1d1f;
   --mkt-band-muted: #6e6e73;
-  --mkt-band-cta-bg: #1d1d1f;
-  --mkt-band-cta-fg: #f5f5f7;
+  --mkt-band-cta-bg: var(--zf-cta);
+  --mkt-band-cta-fg: #ffffff;
 }
 .mkt-band h2 {
   color: var(--mkt-band-fg);
@@ -818,38 +820,21 @@ a.zf-btn-soft:hover,
 a.zf-btn-success:hover {
   background: var(--zf-cta-hover);
   color: #fff !important;
-  filter: brightness(1.06);
 }
-:root[data-theme='dark'] .zf-btn-primary:hover:not(:disabled),
-:root[data-theme='dark'] .zf-btn-soft:hover:not(:disabled),
-:root[data-theme='dark'] .zf-btn-success:hover:not(:disabled),
-:root[data-theme='dark'] a.zf-btn-primary:hover,
-:root[data-theme='dark'] a.zf-btn-soft:hover,
-:root[data-theme='dark'] a.zf-btn-success:hover {
-  box-shadow: 0 8px 24px rgba(0, 113, 227, 0.35);
-}
-
-/* Secondary / refresh / cancel: blue text on a blue wash */
+/* Secondary, refresh and cancel: blue text in a blue-outlined pill, as on apple.com. */
 .zf-btn-secondary,
 .zf-btn-ghost,
 a.zf-btn-secondary,
 a.zf-btn-ghost {
-  background: color-mix(in srgb, var(--zf-cta) 12%, transparent);
-  color: var(--zf-link) !important;
-  border-color: transparent;
-}
-:root:not([data-theme='dark']) .zf-btn-secondary,
-:root:not([data-theme='dark']) .zf-btn-ghost,
-:root:not([data-theme='dark']) a.zf-btn-secondary,
-:root:not([data-theme='dark']) a.zf-btn-ghost {
-  /* The tinted fill drops link blue below 4.5:1; darken it on light themes. */
-  color: color-mix(in srgb, var(--zf-link) 80%, #000) !important;
+  background: transparent;
+  color: var(--zf-btn-blue) !important;
+  border-color: var(--zf-btn-blue);
 }
 .zf-btn-secondary:hover:not(:disabled),
 .zf-btn-ghost:hover:not(:disabled),
 a.zf-btn-secondary:hover,
 a.zf-btn-ghost:hover {
-  background: color-mix(in srgb, var(--zf-cta) 20%, transparent);
+  background: color-mix(in srgb, var(--zf-cta) 12%, transparent);
   text-decoration: none;
 }
 
@@ -901,6 +886,7 @@ a.zf-btn-danger:hover {
 
 /* Segmented / chip toggles — selected = Apple blue */
 .zf-chip {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -939,7 +925,6 @@ a.zf-btn-danger:hover {
 .zf-chip[aria-pressed='true']:hover {
   background: var(--zf-cta-hover);
   color: #fff;
-  filter: brightness(1.06);
 }
 
 /* —— Console shell (Netra-style top mega-nav, no sidebar) —— */
@@ -1789,6 +1774,7 @@ input.pr-8 { padding-right: 2rem; }
 }
 .toolbar-pill__trailing {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-left: auto;
@@ -2259,7 +2245,7 @@ input.pr-8 { padding-right: 2rem; }
 }
 
 /* —— Apple bento skin: the dashboard's look on every console page ——
- * One headline per page, big and centred; neutral 28px tiles on the grey page; pill buttons; no coloured glow.
+ * One headline per page, big and centred; neutral 28px tiles on the grey page; blue pill buttons; no coloured glow.
  * Colour stays reserved for state. Appended last so it wins over the earlier surface rules. */
 .console-main {
   padding-left: max(clamp(16px, 2vw, 32px), calc((100vw - 1280px) / 2));
@@ -2306,20 +2292,21 @@ input.pr-8 { padding-right: 2rem; }
   border-color: var(--zf-hairline) !important;
 }
 .console-main .zf-btn { border-radius: 980px; }
-.console-main .zf-btn-ghost, .console-main a.zf-btn-ghost { background: var(--zf-well); color: var(--zf-ink) !important; }
-.console-main .zf-btn-ghost:hover:not(:disabled), .console-main a.zf-btn-ghost:hover { background: var(--zf-active-tint); }
 
 /* —— Cleanup pass: colour only where it means something ——
- * Neutral step pill, empty-state art and secondary row buttons; blue stays on the one primary action, red on destructive ones. */
+ * Neutral empty-state art; blue stays on actions, red on destructive ones. */
 .wizard-steps button[aria-current='step'] { background: var(--zf-cta); color: #fff; box-shadow: none; }
 .le-glow { fill: var(--zf-well); }
 .le-ring { stroke: var(--zf-muted); stroke-opacity: 0.4; }
 .le-dot { fill: var(--zf-muted); }
 .le-dot-soft { fill: var(--zf-muted); opacity: 0.5; }
 .list-empty-art .list-empty-icon { color: var(--zf-muted); }
-.console-main .zf-btn-secondary, .console-main a.zf-btn-secondary { background: var(--zf-well); color: var(--zf-ink) !important; }
-.console-main .zf-btn-secondary:hover:not(:disabled), .console-main a.zf-btn-secondary:hover { background: var(--zf-active-tint); }
 
 /* Table headers inside the black terminal panel (Disk Images and similar) keep the light-grey text:
    the default header grey is 3.5:1 on black in light mode. */
 .zf-terminal .zf-ls th { color: #aeaeb2; }
+
+/* On a phone the toolbar wraps onto several lines, where a full pill turns into an oval. */
+@media (max-width: 640px) {
+  .console-main .toolbar-pill { border-radius: 22px; }
+}

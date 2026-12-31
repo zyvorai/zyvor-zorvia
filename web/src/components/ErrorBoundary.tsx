@@ -90,7 +90,7 @@ export function PageErrorBoundary({ children }: { children: React.ReactNode }) {
             </button>
             <button
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] hover:border-[var(--zf-ink)]/30 rounded-lg transition-colors text-sm text-[var(--zf-ink)]"
+              className="zf-btn zf-btn-secondary zf-btn-sm"
             >
               Reload Page
             </button>
