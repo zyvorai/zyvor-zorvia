@@ -8,6 +8,7 @@ import { rescueVM, pollRescueJob, type RescueJobStatus } from '../../api/guestRe
 import { useToastContext } from '../../contexts/ToastContext'
 import { toastFailure } from '../../utils/toastError'
 import { usePermissions } from '../../hooks/usePermissions'
+import { vmKey } from '../../utils/vmRef'
 
 export default function RescueTab({ vm }: { vm: VM }) {
   const toast = useToastContext()
@@ -31,8 +32,8 @@ export default function RescueTab({ vm }: { vm: VM }) {
   ) => {
     setBusy(key)
     try {
-      const { job_name } = await rescueVM(vm.name, req)
-      const status: RescueJobStatus = await pollRescueJob(vm.name, job_name)
+      const { job_name } = await rescueVM(vmKey(vm), req)
+      const status: RescueJobStatus = await pollRescueJob(vmKey(vm), job_name)
       if (req.operation === 'inspect' && status.result?.details) {
         setInspectResult(status.result.details)
       }

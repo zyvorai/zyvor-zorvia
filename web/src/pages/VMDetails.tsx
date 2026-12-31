@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { memoryLabel, vcpuLabel } from '../utils/vmSize'
-import { useParams, useNavigate, Link } from 'react-router'
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router'
 import { getVM, getMetrics, deleteVM, disksLeftNote, addPortForward, removePortForward, getVMLogs, VM, VMMetrics, VMLogEntry } from '../api/vm'
 import { listDisks, resizeDisk, listInterfaces, VmDisk, VmInterface } from '../api/diskNetwork'
 import { listSnapshots, createSnapshotWithRetry, deleteSnapshot, revertSnapshot, VMSnapshot } from '../api/snapshots'
@@ -45,11 +45,20 @@ import { AppleTerminalFrame } from '../components/AppleTerminalFrame'
 import { isSpinnerNoise } from '../utils/ansi'
 import { SuggestButton } from '../components/Generate'
 import { snapshotName } from '../utils/generate'
+import { inNamespace, isLocalVM, sameNamespace, vmKey, vmPath } from '../utils/vmRef'
 
 type Tab = 'overview' | 'metrics' | 'disks' | 'network' | 'snapshots' | 'logs' | 'hotplug' | 'devices' | 'guest' | 'cloudinit' | 'advanced' | 'rescue' | 'ai'
 
 export default function VMDetails() {
   const { name } = useParams<{ name: string }>()
+  const [searchParams] = useSearchParams()
+  const namespace = searchParams.get('namespace') ?? undefined
+  // Keyed, so nothing loaded or pending for one VM carries over to a same-named one elsewhere.
+  return <VMDetailsView key={vmKey({ name: name ?? '', namespace })} name={name} namespace={namespace} />
+}
+
+function VMDetailsView({ name, namespace }: { name?: string; namespace?: string }) {
+  const key = vmKey({ name: name ?? '', namespace })
   const navigate = useNavigate()
   const toast = useToastContext()
   const { canWrite, canAdmin } = usePermissions()
@@ -74,7 +83,7 @@ export default function VMDetails() {
     if (!name) return
     setLoadError(null)
     try {
-      const data = await getVM(name)
+      const data = await getVM(key)
       setVM(data)
     } catch (error) {
       const msg = formatUserError(error)
@@ -88,7 +97,7 @@ export default function VMDetails() {
     }
   }
 
-  const { handleStart, handleStop, handleRestart, handlePause, handleResume, stopDialog } = useVMActions(name ?? '', loadVM)
+  const { handleStart, handleStop, handleRestart, handlePause, handleResume, stopDialog } = useVMActions(key, loadVM)
   const { pending: pendingDelete, run: runDelete, undo: undoDelete } = useUndoableAction(8)
 
   // A delete committed by leaving the page must not pull the user back to the VM list.
@@ -105,14 +114,14 @@ export default function VMDetails() {
     setShowDeleteConfirm(false)
     runDelete(`Deleting VM '${name}'…`, async () => {
       try {
-        const result = await deleteVM(name, deleteDisks)
+        const result = await deleteVM(key, deleteDisks)
         toast.success(`VM '${name}' deleted successfully.${disksLeftNote([result])}`)
         if (mounted.current) navigate('/app/vms')
       } catch (error) {
         toastFailure(toast, `Failed to delete VM '${name}'`, error)
       }
     })
-  }, [name, deleteDisks, toast, navigate, runDelete])
+  }, [name, key, deleteDisks, toast, navigate, runDelete])
 
   if (loading) {
     return (
@@ -189,11 +198,12 @@ export default function VMDetails() {
             <span>{vcpuLabel(vm)}</span>
             <span>{memoryLabel(vm)}</span>
             {vm.ip && <span className="font-mono">{vm.ip}</span>}
+            {vm.namespace && <span>Namespace {vm.namespace}</span>}
           </div>
           <div className="flex items-center justify-center gap-2 mt-2 flex-wrap">
             <CopyButton text={vm.name} label="Copy name" successMessage="VM name copied" />
             <CopyButton
-              text={`/api/v1/vms/${vm.name}`}
+              text={`/api/v1/vms/${vm.namespace ? `${vm.namespace}/` : ''}${vm.name}`}
               label="API path"
               successMessage="API path copied"
             />
@@ -223,7 +233,7 @@ export default function VMDetails() {
             <ActionBtn onClick={() => setShowCloneDialog(true)} color="purple" icon={Copy} label="Clone" />
           )}
           <Link
-            to={`/app/vms/${vm.name}/console`}
+            to={vmPath({ name: vm.name, namespace }, '/console')}
             className="zf-btn zf-btn-ghost zf-btn-sm"
           >
             <Terminal className="w-3.5 h-3.5" />
@@ -243,7 +253,7 @@ export default function VMDetails() {
 
       {showCloneDialog && name && (
         <CloneVMDialog
-          vmName={name}
+          vmName={key}
           onClose={() => setShowCloneDialog(false)}
           onSuccess={loadVM}
         />
@@ -300,7 +310,7 @@ export default function VMDetails() {
       {showDeleteConfirm && (
         <ConfirmDialog
           title="Delete Virtual Machine"
-          message={`Are you sure you want to delete VM '${name}'? You'll have a few seconds to undo before it's gone for good. Its snapshots that hold no disk data are deleted with it; snapshots with disk data are kept.`}
+          message={`Are you sure you want to delete VM '${name}'${inNamespace(vm)}? You'll have a few seconds to undo before it's gone for good. Its snapshots that hold no disk data are deleted with it; snapshots with disk data are kept.`}
           confirmLabel="Delete"
           variant="danger"
           option={{ label: 'Also delete its disks and the data on them', checked: deleteDisks, onChange: setDeleteDisks }}
@@ -342,6 +352,7 @@ function ActionBtn({ onClick, color, icon: Icon, label }: {
 interface MetricsPoint { time: string; cpu: number; memory: number; disk_read: number; disk_write: number; net_rx: number; net_tx: number }
 
 function MetricsTab({ vm }: { vm: VM }) {
+  const vmId = vmKey(vm)
   const [history, setHistory] = useState<MetricsPoint[]>([])
   const [latest, setLatest] = useState<VMMetrics | null>(null)
 
@@ -349,7 +360,7 @@ function MetricsTab({ vm }: { vm: VM }) {
     if (vm.state !== 'running') return
     const load = async () => {
       try {
-        const m = await getMetrics(vm.name)
+        const m = await getMetrics(vmId)
         setLatest(m)
         const memoryPct = (bytes: number) =>
           vm.memory > 0 ? (bytes / (vm.memory * 1024 * 1024)) * 100 : 0
@@ -379,7 +390,7 @@ function MetricsTab({ vm }: { vm: VM }) {
     load()
     const interval = setInterval(load, 5000)
     return () => clearInterval(interval)
-  }, [vm.name, vm.state])
+  }, [vmId, vm.name, vm.namespace, vm.state])
 
   if (vm.state !== 'running') {
     return (
@@ -517,6 +528,7 @@ function MetricStat({ label, value, color }: { label: string; value: string; col
 }
 
 function DisksTab({ vm }: { vm: VM }) {
+  const vmId = vmKey(vm)
   const toast = useToastContext()
   const { canWrite } = usePermissions()
   const [disks, setDisks] = useState<VmDisk[] | null>(null)
@@ -525,13 +537,13 @@ function DisksTab({ vm }: { vm: VM }) {
   const [resizing, setResizing] = useState(false)
 
   const load = useCallback(() => {
-    listDisks(vm.name)
+    listDisks(vmId)
       .then(setDisks)
       .catch((e) => {
         setLoadError(formatUserError(e))
         setDisks([])
       })
-  }, [vm.name])
+  }, [vmId])
 
   useEffect(() => {
     setDisks(null)
@@ -576,7 +588,7 @@ function DisksTab({ vm }: { vm: VM }) {
           onSubmit={async (size) => {
             setResizing(true)
             try {
-              await resizeDisk(vm.name, resizeTarget.name, size)
+              await resizeDisk(vmId, resizeTarget.name, size)
               toast.success(`Disk '${resizeTarget.name}' resize requested`)
               setResizeTarget(null)
               load()
@@ -652,6 +664,7 @@ function ResizeDiskDialog({
 }
 
 function NetworkTab({ vm, onUpdated }: { vm: VM; onUpdated: () => void }) {
+  const vmId = vmKey(vm)
   const toast = useToastContext()
   const [interfaces, setInterfaces] = useState<VmInterface[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -659,7 +672,7 @@ function NetworkTab({ vm, onUpdated }: { vm: VM; onUpdated: () => void }) {
   useEffect(() => {
     setInterfaces(null)
     setLoadError(null)
-    listInterfaces(vm.name)
+    listInterfaces(vmId)
       .then(setInterfaces)
       .catch((e) => {
         toastFailure(toast, 'Failed to load network interfaces', e)
@@ -667,7 +680,7 @@ function NetworkTab({ vm, onUpdated }: { vm: VM; onUpdated: () => void }) {
         setInterfaces([])
       })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vm.name])
+  }, [vmId, vm.name, vm.namespace])
 
   const interfaceColumns: DataTableColumn<VmInterface>[] = [
     { key: 'name', header: 'Interface', className: 'px-5', render: (iface) => <span className="font-medium text-[var(--zf-ink)]">{iface.name}</span> },
@@ -737,7 +750,7 @@ function PortForwardsSection({ vm, onUpdated }: { vm: VM; onUpdated: () => void 
   const handleRemove = async (hostPort: number) => {
     setRemovingPort(hostPort)
     try {
-      await removePortForward(vm.name, hostPort)
+      await removePortForward(vmKey(vm), hostPort)
       toast.success(`Port ${hostPort} no longer exposed`)
       onUpdated()
     } catch (err) {
@@ -762,7 +775,7 @@ function PortForwardsSection({ vm, onUpdated }: { vm: VM; onUpdated: () => void 
     setSubmitting(true)
     setFormError('')
     try {
-      const updated = await addPortForward(vm.name, { hostPort: h, guestPort: g, protocol })
+      const updated = await addPortForward(vmKey(vm), { hostPort: h, guestPort: g, protocol })
       const added = updated?.port_forwards?.find((f) => f.guest_port === g && f.protocol === protocol)
       const port = added?.host_port || h
       toast.success(port ? `Port ${port} → ${g}/${protocol} exposed` : `Guest port ${g}/${protocol} exposed`)
@@ -921,6 +934,7 @@ function PortForwardsSection({ vm, onUpdated }: { vm: VM; onUpdated: () => void 
 }
 
 function SnapshotsTab({ vm }: { vm: VM }) {
+  const vmId = vmKey(vm)
   const toast = useToastContext()
   const [snapshots, setSnapshots] = useState<VMSnapshot[]>([])
   const [loading, setLoading] = useState(true)
@@ -937,7 +951,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
 
   const loadSnapshots = useCallback(async () => {
     try {
-      const data = await listSnapshots(vm.name)
+      const data = await listSnapshots(vmId)
       setSnapshots(data)
       setError(null)
     } catch (err) {
@@ -945,7 +959,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
     } finally {
       setLoading(false)
     }
-  }, [vm.name])
+  }, [vmId])
 
   useEffect(() => {
     loadSnapshots()
@@ -956,7 +970,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
     setCreating(true)
     try {
       await createSnapshotWithRetry(
-        vm.name,
+        vmId,
         {
           name: newName.trim(),
           description: newDescription.trim() || undefined,
@@ -984,7 +998,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
     if (!await confirm('Delete Snapshot', `Delete snapshot "${snap.name}" of ${vm.name}? Reverting to it will no longer be possible.`, { variant: 'danger', confirmLabel: 'Delete' })) return
     setActionInProgress(snap.id)
     try {
-      await deleteSnapshot(vm.name, snap.id)
+      await deleteSnapshot(vmId, snap.id)
       toast.success(`Snapshot '${snap.name}' deleted`)
       await loadSnapshots()
     } catch (err) {
@@ -998,7 +1012,7 @@ function SnapshotsTab({ vm }: { vm: VM }) {
     if (!await confirm('Revert Snapshot', `Revert ${vm.name} to snapshot "${snap.name}"? Disk changes made since then are discarded. The VM must be stopped.`, { variant: 'warning', confirmLabel: 'Revert' })) return
     setActionInProgress(snap.id)
     try {
-      await revertSnapshot(vm.name, snap.id)
+      await revertSnapshot(vmId, snap.id)
       toast.success(`Reverted to snapshot '${snap.name}'`)
     } catch (err) {
       toastFailure(toast, 'Failed to revert snapshot', err)
@@ -1196,7 +1210,11 @@ function SnapshotsTab({ vm }: { vm: VM }) {
         />
       </div>
 
-      <SnapshotSchedules vmName={vm.name} onChanged={loadSnapshots} />
+      {isLocalVM(vm) ? (
+        <SnapshotSchedules vmName={vm.name} onChanged={loadSnapshots} />
+      ) : (
+        <p className="text-sm text-[var(--zf-muted)]">Snapshot schedules are only available in the server's own namespace.</p>
+      )}
 
       {confirmState && (
         <ConfirmDialog
@@ -1223,6 +1241,7 @@ const LOG_PRIORITY_DOT: Record<string, string> = {
 const LOG_BODY_CLASS = 'h-[36rem] max-h-[70vh] overflow-y-auto [overflow-anchor:none] px-3 py-2'
 
 function LogsTab({ vm }: { vm: VM }) {
+  const vmId = vmKey(vm)
   const [logs, setLogs] = useState<VMLogEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -1236,7 +1255,7 @@ function LogsTab({ vm }: { vm: VM }) {
   const loadLogs = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true)
     try {
-      const data = await getVMLogs(vm.name, { lines: 500, grep: grep || undefined })
+      const data = await getVMLogs(vmId, { lines: 500, grep: grep || undefined })
       setLogs(data.entries)
       setError(null)
     } catch (err) {
@@ -1244,7 +1263,7 @@ function LogsTab({ vm }: { vm: VM }) {
     } finally {
       setLoading(false)
     }
-  }, [vm.name, grep])
+  }, [vmId, grep])
 
   useEffect(() => {
     loadLogs()
@@ -1258,8 +1277,10 @@ function LogsTab({ vm }: { vm: VM }) {
 
   useEffect(() => {
     if (!showActivity) return
-    listAuditLogs({ resource_name: vm.name, resource_type: 'vm' }).then(setActivity).catch(() => {})
-  }, [showActivity, vm.name])
+    listAuditLogs({ resource_name: vm.name, resource_type: 'vm' })
+      .then((logs) => setActivity(logs.filter((l) => sameNamespace(l, { namespace: vm.namespace }))))
+      .catch(() => {})
+  }, [showActivity, vm.name, vm.namespace])
 
   const displayLogs = useMemo(
     () => logs.filter((log) => !isSpinnerNoise(log.message)),

@@ -26,6 +26,7 @@ import CopyButton from '../components/CopyButton'
 import { Sparkline } from '../components/charts/Sparkline'
 import { useCpuTrends } from '../hooks/useCpuTrends'
 import '../styles/vmlist.css'
+import { inNamespace, isLocalVM, vmKey, vmLabel, vmPath, type VMKey } from '../utils/vmRef'
 
 type ViewMode = 'grid' | 'table'
 type StateFilter = 'all' | VM['state']
@@ -41,11 +42,11 @@ const STATE_CHIPS: { state: VM['state']; label: string }[] = [
 ]
 
 function VMRowActions({ vm, onUpdate, canWrite }: { vm: VM; onUpdate: () => void; canWrite: boolean }) {
-  const { handleStart, handleStop, stopDialog } = useVMActions(vm.name, onUpdate)
+  const { handleStart, handleStop, stopDialog } = useVMActions(vmKey(vm), onUpdate)
 
   if (!canWrite) {
     return (
-      <Link to={`/app/vms/${vm.name}`} className="text-xs text-[var(--zf-link)] hover:text-[var(--zf-link-hover)]">
+      <Link to={vmPath(vm)} className="text-xs text-[var(--zf-link)] hover:text-[var(--zf-link-hover)]">
         View
       </Link>
     )
@@ -54,15 +55,15 @@ function VMRowActions({ vm, onUpdate, canWrite }: { vm: VM; onUpdate: () => void
   return (
     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
       {vm.state === 'stopped' || vm.state === 'failed' ? (
-        <button onClick={handleStart} className="p-1.5 rounded-md text-[var(--zf-success-text)] hover:bg-[var(--zf-success-bg)] transition-colors" title="Start" aria-label={`Start ${vm.name}`}>
+        <button onClick={handleStart} className="p-1.5 rounded-md text-[var(--zf-success-text)] hover:bg-[var(--zf-success-bg)] transition-colors" title="Start" aria-label={`Start ${vmLabel(vm)}`}>
           <Play className="w-3.5 h-3.5" />
         </button>
       ) : (
-        <button onClick={handleStop} className="p-1.5 rounded-md text-[var(--zf-danger)] hover:bg-[var(--zf-danger-bg)] transition-colors" title="Stop" aria-label={`Stop ${vm.name}`}>
+        <button onClick={handleStop} className="p-1.5 rounded-md text-[var(--zf-danger)] hover:bg-[var(--zf-danger-bg)] transition-colors" title="Stop" aria-label={`Stop ${vmLabel(vm)}`}>
           <Square className="w-3.5 h-3.5" />
         </button>
       )}
-      <Link to={`/app/vms/${vm.name}`} className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors" title="Details" aria-label={`Details for ${vm.name}`}>
+      <Link to={vmPath(vm)} className="p-1.5 rounded-md text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors" title="Details" aria-label={`Details for ${vmLabel(vm)}`}>
         <MoreVertical className="w-3.5 h-3.5" />
       </Link>
       {stopDialog}
@@ -78,8 +79,9 @@ export default function VMList() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [stateFilter, setStateFilter] = useState<StateFilter>('all')
+  const [namespaceFilter, setNamespaceFilter] = useState('')
   const [groupByTags, setGroupByTags] = useState(false)
-  const [selectedVMs, setSelectedVMs] = useState<Set<string>>(new Set())
+  const [selectedVMs, setSelectedVMs] = useState<Set<VMKey>>(new Set())
   const [bulkAction, setBulkAction] = useState<'delete' | null>(null)
   const [deleteDisks, setDeleteDisks] = useState(false)
   const [bulkLoading, setBulkLoading] = useState(false)
@@ -121,12 +123,20 @@ export default function VMList() {
     [vms]
   )
 
+  const namespaces = useMemo(
+    () => Array.from(new Set(vms.flatMap((vm) => (vm.namespace ? [vm.namespace] : [])))).sort(),
+    [vms]
+  )
+  // A namespace whose last VM went away must not leave the list silently empty.
+  const activeNamespace = namespaces.includes(namespaceFilter) ? namespaceFilter : ''
+
   const filteredVMs = useMemo(() => {
     return vms.filter((vm) => {
       const q = searchQuery.toLowerCase()
       const matchesSearch =
         !q ||
         vm.name.toLowerCase().includes(q) ||
+        (vm.namespace ?? '').includes(q) ||
         vm.image.toLowerCase().includes(q) ||
         vm.state.toLowerCase().includes(q) ||
         (vm.tags && vm.tags.some(tag => tag.toLowerCase().includes(q)))
@@ -134,9 +144,10 @@ export default function VMList() {
         selectedTags.length === 0 ||
         (vm.tags && selectedTags.every(tag => vm.tags!.includes(tag)))
       const matchesState = stateFilter === 'all' || vm.state === stateFilter
-      return matchesSearch && matchesTags && matchesState
+      const matchesNamespace = !activeNamespace || vm.namespace === activeNamespace
+      return matchesSearch && matchesTags && matchesState && matchesNamespace
     })
-  }, [vms, searchQuery, selectedTags, stateFilter])
+  }, [vms, searchQuery, selectedTags, stateFilter, activeNamespace])
 
   const groupedVMs = useMemo(() => {
     if (!groupByTags) return {}
@@ -161,7 +172,7 @@ export default function VMList() {
     )
   }
 
-  const toggleSelect = useCallback((name: string) => {
+  const toggleSelect = useCallback((name: VMKey) => {
     setSelectedVMs((prev) => {
       const next = new Set(prev)
       if (next.has(name)) next.delete(name)
@@ -174,7 +185,7 @@ export default function VMList() {
     if (selectedVMs.size === filteredVMs.length) {
       setSelectedVMs(new Set())
     } else {
-      setSelectedVMs(new Set(filteredVMs.map((vm) => vm.name)))
+      setSelectedVMs(new Set(filteredVMs.map(vmKey)))
     }
   }
 
@@ -182,8 +193,8 @@ export default function VMList() {
 
   const bulkStart = async () => {
     setBulkLoading(true)
-    const stopped = vms.filter((vm) => selectedVMs.has(vm.name) && vm.state === 'stopped')
-    const results = await Promise.allSettled(stopped.map((vm) => startVM(vm.name)))
+    const stopped = vms.filter((vm) => selectedVMs.has(vmKey(vm)) && vm.state === 'stopped')
+    const results = await Promise.allSettled(stopped.map((vm) => startVM(vmKey(vm))))
     const ok = results.filter((r) => r.status === 'fulfilled').length
     toast.success(`Started ${ok} VM${ok !== 1 ? 's' : ''}`)
     clearSelection()
@@ -192,10 +203,10 @@ export default function VMList() {
   }
 
   const bulkStop = async () => {
-    const running = vms.filter((vm) => selectedVMs.has(vm.name) && vm.state === 'running')
-    if (running.length && !(await confirmStop(running.map((vm) => vm.name)))) return
+    const running = vms.filter((vm) => selectedVMs.has(vmKey(vm)) && vm.state === 'running')
+    if (running.length && !(await confirmStop(running.map(vmLabel)))) return
     setBulkLoading(true)
-    const results = await Promise.allSettled(running.map((vm) => stopVM(vm.name)))
+    const results = await Promise.allSettled(running.map((vm) => stopVM(vmKey(vm))))
     const ok = results.filter((r) => r.status === 'fulfilled').length
     toast.success(`Stopped ${ok} VM${ok !== 1 ? 's' : ''}`)
     clearSelection()
@@ -205,10 +216,13 @@ export default function VMList() {
 
   const bulkBackup = async () => {
     setBulkLoading(true)
-    const names = Array.from(selectedVMs)
-    const results = await Promise.allSettled(names.map((n) => createBackup({ vm_name: n, backup_type: 'full' })))
+    // Backups exist only in the server's own namespace; a same-named VM there is a different one.
+    const chosen = vms.filter((vm) => selectedVMs.has(vmKey(vm)))
+    const local = chosen.filter(isLocalVM)
+    const results = await Promise.allSettled(local.map((vm) => createBackup({ vm_name: vm.name, backup_type: 'full' })))
     const ok = results.filter((r) => r.status === 'fulfilled').length
-    toast.success(`Backup started for ${ok} VM${ok !== 1 ? 's' : ''}`)
+    const skipped = chosen.length - local.length
+    toast.success(`Backup started for ${ok} VM${ok !== 1 ? 's' : ''}${skipped ? `; ${skipped} outside the server's namespace skipped` : ''}`)
     clearSelection()
     setBulkLoading(false)
   }
@@ -236,8 +250,8 @@ export default function VMList() {
   }
 
   const selectedCount = selectedVMs.size
-  const selectedRunning = vms.filter((vm) => selectedVMs.has(vm.name) && vm.state === 'running').length
-  const selectedStopped = vms.filter((vm) => selectedVMs.has(vm.name) && vm.state === 'stopped').length
+  const selectedRunning = vms.filter((vm) => selectedVMs.has(vmKey(vm)) && vm.state === 'running').length
+  const selectedStopped = vms.filter((vm) => selectedVMs.has(vmKey(vm)) && vm.state === 'stopped').length
 
   const stateCounts = useMemo(() => {
     const counts: Partial<Record<VM['state'], number>> = {}
@@ -246,6 +260,9 @@ export default function VMList() {
   }, [vms])
 
   const failed = vms.filter((vm) => vm.state === 'failed')
+  // A lone selection is confirmed by typing its name, with the namespace when it is elsewhere.
+  const only = vms.find((vm) => selectedVMs.has(vmKey(vm)))
+  const onlyText = only && (isLocalVM(only) ? only.name : `${only.namespace}/${only.name}`)
   const summary = [
     `${vms.length} ${vms.length === 1 ? 'machine' : 'machines'}`,
     `${stateCounts.running ?? 0} running`,
@@ -303,19 +320,19 @@ export default function VMList() {
         <section className="zf-panel zv-attention" aria-label="One thing to do">
           <div>
             <div className="zv-kicker">One thing to do</div>
-            <h2>{failed.length === 1 ? `${failed[0].name} has failed` : `${failed.length} machines have failed`}</h2>
+            <h2>{failed.length === 1 ? `${vmLabel(failed[0])} has failed` : `${failed.length} machines have failed`}</h2>
             <p>
               {failed.length === 1
                 ? failed[0].last_error || 'Open it to see what happened.'
-                : failed.map((vm) => vm.name).join(', ')}
+                : failed.map(vmLabel).join(', ')}
             </p>
           </div>
           {failed.length === 1 ? (
-            <Link to={`/app/vms/${failed[0].name}`} className="zf-btn zf-btn-primary">
+            <Link to={vmPath(failed[0])} className="zf-btn zf-btn-primary">
               Open machine
             </Link>
           ) : (
-            <button type="button" className="zf-btn zf-btn-primary" onClick={() => { setSearchQuery(''); setSelectedTags([]); setStateFilter('failed') }}>
+            <button type="button" className="zf-btn zf-btn-primary" onClick={() => { setSearchQuery(''); setSelectedTags([]); setNamespaceFilter(''); setStateFilter('failed') }}>
               Show them
             </button>
           )}
@@ -360,6 +377,17 @@ export default function VMList() {
           </div>
 
           <div className="zv-tools">
+            {namespaces.length > 1 && (
+              <select
+                value={activeNamespace}
+                onChange={(e) => setNamespaceFilter(e.target.value)}
+                aria-label="Filter by namespace"
+                className="input-field text-sm w-auto py-1.5"
+              >
+                <option value="">All namespaces</option>
+                {namespaces.map((ns) => (<option key={ns} value={ns}>{ns}</option>))}
+              </select>
+            )}
             {filteredVMs.length > 1 && (
               <button
                 type="button"
@@ -453,7 +481,7 @@ export default function VMList() {
               </div>
               {viewMode === 'grid' ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                  {vmsInGroup.map((vm) => (<VMCard key={`${tag}-${vm.name}`} vm={vm} onUpdate={loadVMs} onManageTags={() => setTagEditorVM(vm)} />))}
+                  {vmsInGroup.map((vm) => (<VMCard key={`${tag}-${vmKey(vm)}`} vm={vm} onUpdate={loadVMs} onManageTags={() => setTagEditorVM(vm)} />))}
                 </div>
               ) : (
                 <VMTable vms={vmsInGroup} onUpdate={loadVMs} selectedVMs={selectedVMs} onSelect={toggleSelect} canWrite={canWrite} />
@@ -463,7 +491,7 @@ export default function VMList() {
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filteredVMs.map((vm) => (<VMCard key={vm.name} vm={vm} onUpdate={loadVMs} onManageTags={() => setTagEditorVM(vm)} />))}
+          {filteredVMs.map((vm) => (<VMCard key={vmKey(vm)} vm={vm} onUpdate={loadVMs} onManageTags={() => setTagEditorVM(vm)} />))}
         </div>
       ) : (
         <VMTable vms={filteredVMs} onUpdate={loadVMs} selectedVMs={selectedVMs} onSelect={toggleSelect} canWrite={canWrite} />
@@ -471,7 +499,7 @@ export default function VMList() {
 
       {tagEditorVM && (
         <TagEditor
-          vmName={tagEditorVM.name}
+          vmName={vmKey(tagEditorVM)}
           currentTags={tagEditorVM.tags || []}
           onClose={() => setTagEditorVM(null)}
           onSuccess={loadVMs}
@@ -538,10 +566,10 @@ export default function VMList() {
       {bulkAction === 'delete' && (
         <ConfirmDialog
           title={`Delete ${selectedCount} Virtual Machine${selectedCount !== 1 ? 's' : ''}`}
-          message={`Are you sure you want to delete ${selectedCount} VM${selectedCount !== 1 ? 's' : ''}? This action cannot be undone.`}
+          message={`Are you sure you want to delete ${selectedCount === 1 && only ? `VM '${only.name}'${inNamespace(only)}` : `${selectedCount} VM${selectedCount !== 1 ? 's' : ''}`}? This action cannot be undone.`}
           confirmLabel={`Delete ${selectedCount} VM${selectedCount !== 1 ? 's' : ''}`}
           variant="danger"
-          requireText={selectedCount === 1 ? Array.from(selectedVMs)[0] : `delete ${selectedCount} VMs`}
+          requireText={selectedCount === 1 ? onlyText : `delete ${selectedCount} VMs`}
           option={{ label: 'Also delete their disks and the data on them', checked: deleteDisks, onChange: setDeleteDisks }}
           onConfirm={bulkDelete}
           onCancel={() => {
@@ -554,7 +582,7 @@ export default function VMList() {
   )
 }
 
-function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]; onUpdate: () => void; selectedVMs: Set<string>; onSelect: (name: string) => void; canWrite: boolean }) {
+function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]; onUpdate: () => void; selectedVMs: Set<VMKey>; onSelect: (name: VMKey) => void; canWrite: boolean }) {
   const navigate = useNavigate()
   const trends = useCpuTrends(vms)
 
@@ -568,7 +596,7 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
         render: (vm) => (
           <div className="group/name min-w-0">
             <div className="flex items-center gap-1">
-              <Link to={`/app/vms/${vm.name}`} className="font-semibold text-[var(--zf-ink)] hover:text-[var(--zf-link)] transition-colors">
+              <Link to={vmPath(vm)} className="font-semibold text-[var(--zf-ink)] hover:text-[var(--zf-link)] transition-colors">
                 {vm.name}
               </Link>
               <CopyButton text={vm.name} iconOnly className="opacity-0 group-hover/name:opacity-100 focus-visible:opacity-100" successMessage="VM name copied" />
@@ -576,6 +604,13 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
             <p className="text-xs text-[var(--zf-muted)] truncate max-w-[16rem]">{vm.image}</p>
           </div>
         ),
+      },
+      {
+        key: 'namespace',
+        header: 'Namespace',
+        sortable: true,
+        sortValue: (vm) => vm.namespace ?? '',
+        render: (vm) => <span className="text-sm text-[var(--zf-muted)]">{vm.namespace || '—'}</span>,
       },
       {
         key: 'status',
@@ -592,7 +627,7 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
         render: (vm) => (
           <span className="inline-flex items-center gap-2">
             <span className="text-sm text-[var(--zf-ink)] tabular-nums">{cpuCount(vm)}</span>
-            <Sparkline values={trends[vm.name] ?? []} width={64} height={20} label={`CPU usage trend for ${vm.name}`} />
+            <Sparkline values={trends[vmKey(vm)] ?? []} width={64} height={20} label={`CPU usage trend for ${vmLabel(vm)}`} />
           </span>
         ),
       },
@@ -640,10 +675,10 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
   )
 
   const toggleAll = () => {
-    const allSelected = vms.length > 0 && vms.every((vm) => selectedVMs.has(vm.name))
+    const allSelected = vms.length > 0 && vms.every((vm) => selectedVMs.has(vmKey(vm)))
     vms.forEach((vm) => {
-      const isSelected = selectedVMs.has(vm.name)
-      if (allSelected === isSelected) onSelect(vm.name)
+      const isSelected = selectedVMs.has(vmKey(vm))
+      if (allSelected === isSelected) onSelect(vmKey(vm))
     })
   }
 
@@ -651,13 +686,13 @@ function VMTable({ vms, onUpdate, selectedVMs, onSelect, canWrite }: { vms: VM[]
     <DataTable
       columns={columns}
       rows={vms}
-      getRowKey={(vm) => vm.name}
+      getRowKey={(vm) => vmKey(vm)}
       selectedKeys={selectedVMs}
-      onToggleRow={onSelect}
+      onToggleRow={(key) => onSelect(key as VMKey)}
       onToggleAll={toggleAll}
       onRowDoubleClick={(vm, e) => {
         if ((e.target as HTMLElement).closest('a, button, input')) return
-        navigate(`/app/vms/${vm.name}`)
+        navigate(vmPath(vm))
       }}
     />
   )

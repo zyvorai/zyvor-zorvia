@@ -3,6 +3,7 @@
 
 import { apiGet } from './client'
 import { API_BASE_URL } from './config'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface GuestHook {
   name: string
@@ -44,12 +45,12 @@ export interface GuestInventory {
 }
 
 /** Needs the Zyvor guest agent (`guest_agent: "zyvor"`); 409 GUEST_AGENT_NOT_CONNECTED otherwise. */
-export function getGuestAgent(vmName: string): Promise<GuestAgentInfo> {
-  return apiGet<GuestAgentInfo>(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/guest/agent`)
+export function getGuestAgent(vmName: VMKey): Promise<GuestAgentInfo> {
+  return apiGet<GuestAgentInfo>(vmApi(API_BASE_URL, vmName, '/guest/agent'))
 }
 
-export function getGuestInventory(vmName: string, kind: GuestInventoryKind): Promise<GuestInventory> {
+export function getGuestInventory(vmName: VMKey, kind: GuestInventoryKind): Promise<GuestInventory> {
   return apiGet<GuestInventory>(
-    `${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/guest/inventory/${kind}`,
+    vmApi(API_BASE_URL, vmName, `/guest/inventory/${kind}`),
   )
 }

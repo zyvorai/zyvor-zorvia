@@ -9,6 +9,7 @@ import { PageHeader } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
 import { hintsForError } from '../utils/daemonHints'
 import { usePageLoader } from '../hooks/usePageLoader'
+import { vmKey, vmLabel, type VMKey } from '../utils/vmRef'
 
 type CheckStatus = 'pass' | 'warning' | 'fail'
 interface HealthCheck { name: string; status: CheckStatus; message: string }
@@ -66,7 +67,7 @@ function buildChecks(report: GuestInsightReport): HealthCheck[] {
 
 export default function VMHealthCheck() {
   const [vms, setVMs] = useState<VM[]>([])
-  const [selectedVM, setSelectedVM] = useState('')
+  const [selectedVM, setSelectedVM] = useState<VMKey | ''>('')
   const [report, setReport] = useState<GuestInsightReport | null>(null)
   const [checks, setChecks] = useState<HealthCheck[]>([])
   const [checking, setChecking] = useState(false)
@@ -130,13 +131,13 @@ export default function VMHealthCheck() {
                 <select
                   aria-label="Select VM"
                   value={selectedVM}
-                  onChange={(e) => setSelectedVM(e.target.value)}
+                  onChange={(e) => setSelectedVM(e.target.value as VMKey)}
                   className="w-full bg-[var(--zf-canvas)] border border-[var(--zf-hairline)] rounded-lg px-3 py-2 text-sm text-[var(--zf-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--zf-ink)]"
                 >
                   <option value="">Select a VM…</option>
                   {vms.map((vm) => (
-                    <option key={vm.name} value={vm.name}>
-                      {vm.name} {vm.state ? `(${vm.state})` : ''}
+                    <option key={vmKey(vm)} value={vmKey(vm)}>
+                      {vmLabel(vm)} {vm.state ? `(${vm.state})` : ''}
                     </option>
                   ))}
                 </select>

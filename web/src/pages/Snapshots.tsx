@@ -22,13 +22,14 @@ import { toastFailure } from '../utils/toastError'
 import RelativeTime from '../components/RelativeTime'
 import { PageHeader, EmptyState, DataTable, type DataTableColumn } from '../components/ui'
 import { buildSnapshotChain, type SnapshotNode } from '../utils/snapshotChain'
+import { parseVmKey, vmKey, vmLabel, type VMKey } from '../utils/vmRef'
 
 export default function Snapshots() {
   const { confirmState, confirm, cancel } = useConfirm()
   const toast = useToastContext()
   // Empty means every VM.
-  const [vmName, setVmName] = useState('')
-  const [vmNames, setVmNames] = useState<string[]>([])
+  const [vmName, setVmName] = useState<VMKey | ''>('')
+  const [vmChoices, setVmChoices] = useState<{ key: VMKey; label: string }[]>([])
   const [vmsError, setVmsError] = useState<string | null>(null)
   const [snapshots, setSnapshots] = useState<VMSnapshot[]>([])
   const [loading, setLoading] = useState(true)
@@ -41,7 +42,7 @@ export default function Snapshots() {
     setVmsError(null)
     try {
       const vms = await listVMs()
-      setVmNames(vms.map((vm) => vm.name).sort((a, b) => a.localeCompare(b)))
+      setVmChoices(vms.map((vm) => ({ key: vmKey(vm), label: vmLabel(vm) })).sort((a, b) => a.label.localeCompare(b.label)))
     } catch (error) {
       setVmsError(formatUserError(error))
     }
@@ -73,7 +74,7 @@ export default function Snapshots() {
     void loadSnapshots()
   }, [vmName])
 
-  const selectVM = (name: string) => {
+  const selectVM = (name: VMKey | '') => {
     setSnapshots([])
     setShowCreateDialog(false)
     setVmName(name)
@@ -82,7 +83,7 @@ export default function Snapshots() {
   const handleDelete = async (snap: VMSnapshot) => {
     if (!await confirm('Delete Snapshot', `Delete snapshot "${snap.name}" of ${snap.vm_name}? Reverting to it will no longer be possible.`, { variant: 'danger', confirmLabel: 'Delete' })) return
     try {
-      await deleteSnapshot(snap.vm_name, snap.id)
+      await deleteSnapshot(vmName || vmKey({ name: snap.vm_name }), snap.id)
       toast.success('Snapshot deleted')
       await loadSnapshots()
     } catch (error) {
@@ -93,7 +94,7 @@ export default function Snapshots() {
   const handleRevert = async (snap: VMSnapshot) => {
     if (!await confirm('Revert Snapshot', `Revert ${snap.vm_name} to snapshot "${snap.name}"? The VM must be stopped.`, { confirmLabel: 'Revert', variant: 'warning' })) return
     try {
-      await revertSnapshot(snap.vm_name, snap.id)
+      await revertSnapshot(vmName || vmKey({ name: snap.vm_name }), snap.id)
       toast.success('Successfully reverted to snapshot')
     } catch (error) {
       toastFailure(toast, 'Failed to revert snapshot', error)
@@ -194,12 +195,12 @@ export default function Snapshots() {
             <select
               id="snapshot-vm-name"
               value={vmName}
-              onChange={(e) => selectVM(e.target.value)}
+              onChange={(e) => selectVM(e.target.value as VMKey | '')}
               className="w-full bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded px-4 py-2"
             >
               <option value="">All VMs</option>
-              {vmNames.map((name) => (
-                <option key={name} value={name}>{name}</option>
+              {vmChoices.map(({ key, label }) => (
+                <option key={key} value={key}>{label}</option>
               ))}
             </select>
           </div>
@@ -274,7 +275,7 @@ export default function Snapshots() {
             emptyState={
               <EmptyState
                 icon={<Camera className="w-8 h-8" />}
-                title={vmName ? `No snapshots for ${vmName} yet` : 'No snapshots yet'}
+                title={vmName ? `No snapshots for ${parseVmKey(vmName).name} yet` : 'No snapshots yet'}
                 description="A snapshot captures the VM's disk state so you can revert to it later."
                 action={vmName ? createButton : undefined}
               />
@@ -303,7 +304,7 @@ function CreateSnapshotDialog({
   onClose,
   onCreated,
 }: {
-  vmName: string
+  vmName: VMKey
   onClose: () => void
   onCreated: () => void
 }) {

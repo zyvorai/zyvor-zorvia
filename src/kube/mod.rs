@@ -68,6 +68,13 @@ pub async fn default_client() -> Result<Client> {
         .map_err(|e| with_cluster_hint(e.into()))
 }
 
+fn is_forbidden(e: &anyhow::Error) -> bool {
+    matches!(
+        e.downcast_ref::<kube::Error>(),
+        Some(kube::Error::Api(response)) if response.code == 403
+    )
+}
+
 /// Kubernetes client for managing KubeVirt VMs
 #[derive(Clone)]
 pub struct KubeClient {
@@ -155,6 +162,41 @@ impl KubeClient {
         let lp = ListParams::default();
         let vm_list = vms.list(&lp).await?;
         Ok(vm_list.items)
+    }
+
+    /// The VMs a caller may be shown.
+    ///
+    /// `allowed` is the caller's namespace allow-list (`None`: unrestricted). A restricted
+    /// caller is served by listing only those namespaces, so nothing else is ever read. An
+    /// unrestricted one gets every namespace, or just `own` when RBAC grants this service
+    /// account no cluster-wide list (a namespace-scoped install). `requested` narrows either.
+    pub async fn list_visible_vms(
+        &self,
+        own: &str,
+        allowed: Option<&[String]>,
+        requested: Option<&str>,
+    ) -> Result<Vec<VirtualMachine>> {
+        if let Some(namespace) = requested {
+            if allowed.is_some_and(|a| !a.iter().any(|n| n == namespace)) {
+                return Ok(Vec::new());
+            }
+            return self.list_vms(namespace).await;
+        }
+        let Some(allowed) = allowed else {
+            return match self.list_all_vms().await {
+                Err(e) if is_forbidden(&e) => self.list_vms(own).await,
+                other => other,
+            };
+        };
+        let mut out = Vec::new();
+        for namespace in allowed {
+            match self.list_vms(namespace).await {
+                Ok(vms) => out.extend(vms),
+                Err(e) if is_forbidden(&e) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(out)
     }
 
     /// Get a specific VM

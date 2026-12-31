@@ -77,6 +77,7 @@ impl ActivityEvent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VmInfo {
     pub name: String,
+    pub namespace: String,
     pub status: String,
     pub cpu: String,
     pub memory: String,
@@ -93,6 +94,8 @@ pub struct VmInfo {
 impl VmInfo {
     pub fn from_vm(vm: &crate::kube::types::VirtualMachine) -> Self {
         let name = vm.metadata.name.clone().unwrap_or_default();
+
+        let namespace = vm.metadata.namespace.clone().unwrap_or_default();
 
         let status = vm
             .status
@@ -218,6 +221,7 @@ impl VmInfo {
 
         Self {
             name,
+            namespace,
             status,
             cpu,
             memory,

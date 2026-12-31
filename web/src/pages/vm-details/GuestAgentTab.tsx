@@ -15,6 +15,7 @@ import {
 import ErrorBanner from '../../components/ErrorBanner'
 import GuestInventoryView from './GuestInventoryView'
 import { formatUserError } from '../../utils/apiError'
+import { vmKey } from '../../utils/vmRef'
 
 const CONSISTENCY_TEXT: Record<string, string> = {
   application: 'Application-consistent: the guest hooks ran and the filesystem can be frozen',
@@ -24,6 +25,7 @@ const CONSISTENCY_TEXT: Record<string, string> = {
 
 /** Read-only views from inside the guest through the Zyvor guest agent. */
 export default function GuestAgentTab({ vm }: { vm: VM }) {
+  const vmId = vmKey(vm)
   const [info, setInfo] = useState<GuestAgentInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -36,21 +38,21 @@ export default function GuestAgentTab({ vm }: { vm: VM }) {
     setLoading(true)
     setError(null)
     try {
-      setInfo(await getGuestAgent(vm.name))
+      setInfo(await getGuestAgent(vmId))
     } catch (e) {
       setInfo(null)
       setError(formatUserError(e))
     } finally {
       setLoading(false)
     }
-  }, [vm.name])
+  }, [vmId])
 
   const loadInventory = useCallback(
     async (k: GuestInventoryKind) => {
       setInvLoading(true)
       setInvError(null)
       try {
-        setInv(await getGuestInventory(vm.name, k))
+        setInv(await getGuestInventory(vmId, k))
       } catch (e) {
         setInv(null)
         setInvError(formatUserError(e))
@@ -58,7 +60,7 @@ export default function GuestAgentTab({ vm }: { vm: VM }) {
         setInvLoading(false)
       }
     },
-    [vm.name],
+    [vmId],
   )
 
   useEffect(() => {

@@ -11,6 +11,7 @@ import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { useToastContext } from '../contexts/ToastContext'
+import { isLocalVM } from '../utils/vmRef'
 
 export default function PlacementAdvisor() {
   const toast = useToastContext()
@@ -27,7 +28,7 @@ export default function PlacementAdvisor() {
     setLoading(true)
     setLoadError(null)
     try {
-      const [vmList, rebalance] = await Promise.all([listVMs(), getRebalanceSuggestions()])
+      const [vmList, rebalance] = await Promise.all([listVMs().then((all) => all.filter(isLocalVM)), getRebalanceSuggestions()])
       setVms(vmList)
       setMoves(rebalance)
       if (!selectedVm && vmList[0]) setSelectedVm(vmList[0].name)

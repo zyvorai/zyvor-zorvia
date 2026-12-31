@@ -3,6 +3,7 @@
 
 import { apiGet, apiPostVoid, apiDelete } from './client'
 import { API_BASE_URL } from './config'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface FirmwareStatus {
   firmware_type: string
@@ -25,28 +26,28 @@ export interface FirmwareCapabilities {
 }
 
 // Get firmware status for a VM
-export async function getFirmwareStatus(vmName: string): Promise<FirmwareStatus> {
-  return apiGet<FirmwareStatus>(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/firmware/status`)
+export async function getFirmwareStatus(vmName: VMKey): Promise<FirmwareStatus> {
+  return apiGet<FirmwareStatus>(vmApi(API_BASE_URL, vmName, '/firmware/status'))
 }
 
 // Enable UEFI firmware for a VM
-export async function enableUefi(vmName: string, request: EnableUefiRequest): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/firmware/uefi`, request)
+export async function enableUefi(vmName: VMKey, request: EnableUefiRequest): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/firmware/uefi'), request)
 }
 
 // Enable Secure Boot for a VM
-export async function enableSecureBoot(vmName: string): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/firmware/secureboot`)
+export async function enableSecureBoot(vmName: VMKey): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/firmware/secureboot'))
 }
 
 // Disable Secure Boot for a VM
-export async function disableSecureBoot(vmName: string): Promise<void> {
-  return apiDelete(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/firmware/secureboot`)
+export async function disableSecureBoot(vmName: VMKey): Promise<void> {
+  return apiDelete(vmApi(API_BASE_URL, vmName, '/firmware/secureboot'))
 }
 
 // Reset NVRAM to defaults
-export async function resetNvram(vmName: string): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/firmware/reset`)
+export async function resetNvram(vmName: VMKey): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/firmware/reset'))
 }
 
 // Get system firmware capabilities

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The VM list shows virtual machines from every namespace, not only the server's own: `GET /api/vms` and `GET /api/v1/vms` return all namespaces the caller may access (`?namespace=` limits them to one). Each entry carries `namespace`, and on `/api` also `local`. Act on a listed VM with its namespace (`?namespace=` on `/api/vms/{name}...`, or `/api/v1/vms/{namespace}/{name}`); without it, the server's own namespace is meant, as before. The console shows and filters by namespace. Backups, schedules, alerts and other pages that work in the server's namespace offer only its VMs. A service account limited to one namespace still lists that one.
+- VM actions now use the requested namespace; routes that work only in the server's namespace answer 400 for another one.
+
 ### Added
 - Apps: **Zyvor add-ons**. Admins can install Netra 0.35.0 and Setura Gateway 0.9.1 in one click, from manifests embedded in Zorvia (`scripts/render-addons.sh`). Off by default (`addons.enabled=true`; without Helm, `deploy/addons-rbac.yaml`), and turning it on gives Zorvia what amounts to cluster administrator (see the chart README). Objects that exist and were not created by Zorvia are never touched; uninstall keeps CRDs and namespaces. New routes (`cluster.admin`): `GET /api/v1/addons`, `POST /api/v1/addons/{id}/install`, `DELETE /api/v1/addons/{id}`.
 - Apps: **Undo** for the last scale, stop, start or edit of an app. The previous values are kept in an annotation on the workload, the dialog lists what will be restored, and undo is refused if the replicas or pod template changed since. Values that look like secrets are never saved, so those are not restored. Delete and restart cannot be undone.

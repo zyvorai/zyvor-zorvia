@@ -724,7 +724,7 @@ pub async fn fabric_add_port_forward(
     AxumJson(body): AxumJson<FabricPortForward>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let preferred = if body.host_port >= 30000 {
@@ -806,7 +806,7 @@ pub async fn fabric_remove_port_forward(
     Path((name, host_port)): Path<(String, i32)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let removed = client
@@ -844,7 +844,7 @@ pub async fn fabric_cloud_init(
     AxumJson(body): AxumJson<CloudInitPostBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -971,7 +971,7 @@ pub async fn fabric_set_tags(
     AxumJson(body): AxumJson<SetTagsBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -1008,7 +1008,7 @@ pub async fn fabric_add_tag(
     AxumJson(body): AxumJson<AddTagBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -1033,7 +1033,7 @@ pub async fn fabric_remove_tag(
     Path((name, tag)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -1131,7 +1131,7 @@ pub async fn fabric_clone_vm(
     AxumJson(body): AxumJson<CloneBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -1365,7 +1365,7 @@ pub async fn fabric_create_snapshot(
     AxumJson(body): AxumJson<CreateSnapshotBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let kube = s.kube_client.client();
     let kube_client = s.kube_client.clone();
     drop(s);
@@ -1438,7 +1438,7 @@ pub async fn fabric_delete_snapshot(
     Path((vm, id)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let kube = s.kube_client.client();
     drop(s);
     let manager = SnapshotManager::from_client(kube, namespace);
@@ -1472,18 +1472,16 @@ pub async fn fabric_revert_snapshot(
     Path((vm, id)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
+    let client = s.kube_client.client();
     drop(s);
     // classify_restore_error needs raw error text (before any sanitizing) --
     // it's the thing doing the sanitizing here, same convention as
     // classify_lifecycle_error/classify_migration_error/classify_hotplug_error.
-    let result = match crate::snapshots::RestoreManager::new(&namespace).await {
-        Ok(rm) => rm
-            .restore_in_place(&vm, &id)
-            .await
-            .map_err(|e| format!("{e:#}")),
-        Err(e) => Err(format!("{e:#}")),
-    };
+    let result = crate::snapshots::RestoreManager::from_client(client, &namespace)
+        .restore_in_place(&vm, &id)
+        .await
+        .map_err(|e| format!("{e:#}"));
     record_audit(
         &state,
         &headers,
@@ -1559,7 +1557,7 @@ pub async fn fabric_vm_metrics(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -1610,8 +1608,9 @@ pub async fn fabric_vm_metrics(
         memory_usage,
         disk_usage,
     };
-    crate::kube::prom::MetricsRing::global().push(&name, point);
-    let history = crate::kube::prom::MetricsRing::global().history(&name);
+    let ring_key = format!("{namespace}/{name}");
+    crate::kube::prom::MetricsRing::global().push(&ring_key, point);
+    let history = crate::kube::prom::MetricsRing::global().history(&ring_key);
     Json(json!({
         "cpu_usage": cpu_usage,
         "memory_usage": memory_usage,
@@ -1635,7 +1634,7 @@ pub async fn fabric_guest_insight(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let status = client
@@ -1679,7 +1678,7 @@ pub async fn fabric_wait_guest_ready(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client
@@ -1703,7 +1702,7 @@ pub async fn fabric_wait_data_volume(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client
@@ -1738,7 +1737,7 @@ pub async fn fabric_vm_logs(
     use kube::api::{Api, ListParams, LogParams};
 
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let kube_client = s.kube_client.client();
     drop(s);
 
@@ -1792,7 +1791,7 @@ pub async fn fabric_pause_vm(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let result = client.pause_vm(&namespace, &name).await;
@@ -1828,7 +1827,7 @@ pub async fn fabric_resume_vm(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let result = client.resume_vm(&namespace, &name).await;

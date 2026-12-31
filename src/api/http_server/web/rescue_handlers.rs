@@ -55,7 +55,7 @@ async fn audit_rescue(
         action: crate::audit_trail::AuditAction::Exec,
         resource_type: "vm".into(),
         resource_name: vm_name.to_string(),
-        namespace: String::new(),
+        namespace: super::request_namespace(),
         details,
         ip_address: String::new(),
         success,
@@ -166,7 +166,7 @@ pub async fn rescue_vm_handler(
     }
 
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.kube_client.client();
     let kube_client = s.kube_client.clone();
     let audit = s.audit.clone();
@@ -307,7 +307,7 @@ pub async fn get_rescue_job_handler(
     }
 
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.kube_client.client();
     drop(s);
 
@@ -374,7 +374,7 @@ pub async fn delete_rescue_job_handler(
         return (st, j).into_response();
     }
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.kube_client.client();
     drop(s);
 

@@ -34,6 +34,8 @@ pub struct WsAuthQuery {
     pub token: Option<String>,
     pub user: Option<String>,
     pub port: Option<u16>,
+    /// The VM's namespace; the server's own when absent.
+    pub namespace: Option<String>,
 }
 
 /// A VM name goes straight into a Kubernetes API path, so it must be a plain
@@ -100,6 +102,7 @@ async fn gate_vm_socket(
     token: Option<&str>,
     required: crate::api::auth::permissions::ApiPermission,
     name: &str,
+    requested: Option<&str>,
     kind: &str,
 ) -> Result<(String, SharedAuditTrail, crate::kube::KubeClient), axum::response::Response> {
     if !origin_allowed(headers) {
@@ -112,8 +115,12 @@ async fn gate_vm_socket(
         let (st, j) = err_json(400, "INVALID", "invalid VM name");
         return Err((st, j).into_response());
     }
-    let namespace = s.namespace.clone();
-    // These sockets act on the default namespace only.
+    // `?namespace=` picks the VM's namespace; without it, the server's own.
+    let namespace = requested.unwrap_or(&s.namespace).to_string();
+    if !super::is_valid_k8s_name(&namespace) {
+        let (st, j) = err_json(400, "INVALID", "invalid namespace");
+        return Err((st, j).into_response());
+    }
     if let Some(allowed) = identity.namespaces.as_deref() {
         if !allowed.contains(&namespace) {
             let (st, j) = err_json(403, "FORBIDDEN", "No access to this namespace");
@@ -318,6 +325,7 @@ pub async fn ws_console(
         q.token.as_deref(),
         crate::api::auth::permissions::ApiPermission::VmPower,
         &name,
+        q.namespace.as_deref(),
         "console",
     )
     .await
@@ -343,6 +351,7 @@ pub async fn ws_vnc(
         q.token.as_deref(),
         crate::api::auth::permissions::ApiPermission::VmPower,
         &name,
+        q.namespace.as_deref(),
         "vnc",
     )
     .await
@@ -370,6 +379,7 @@ pub async fn ws_ssh(
         q.token.as_deref(),
         crate::api::auth::permissions::ApiPermission::ClusterAdmin,
         &name,
+        q.namespace.as_deref(),
         "ssh",
     )
     .await

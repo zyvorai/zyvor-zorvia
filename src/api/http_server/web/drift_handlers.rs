@@ -56,7 +56,7 @@ async fn compare_against_live(
         resolve_desired_manifest(body.desired).map_err(|e| (400, "INVALID_MANIFEST", e))?;
 
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 

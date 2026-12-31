@@ -13,6 +13,7 @@ import { PageHeader, EmptyState, DataTable } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
+import { isLocalVM } from '../utils/vmRef'
 
 function ruleSummary(rules: NetworkPolicy['ingress']): string {
   if (rules.length === 0) return 'deny all'
@@ -39,7 +40,7 @@ export default function NetworkPolicies() {
     setLoading(true)
     setLoadError(null)
     try {
-      const [policyList, vmList] = await Promise.all([listNetworkPolicies(), listVMs()])
+      const [policyList, vmList] = await Promise.all([listNetworkPolicies(), listVMs().then((all) => all.filter(isLocalVM))])
       setPolicies(policyList)
       setVms(vmList)
     } catch (err) {

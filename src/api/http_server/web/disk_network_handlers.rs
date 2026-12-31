@@ -22,7 +22,7 @@ pub async fn fabric_resize_disk(
     AxumJson(body): AxumJson<ResizeDiskBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -74,7 +74,7 @@ pub async fn fabric_list_disks(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -166,7 +166,7 @@ pub async fn fabric_list_interfaces(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 

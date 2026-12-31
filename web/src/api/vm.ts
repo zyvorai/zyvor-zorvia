@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { apiGet, apiPost, apiPostVoid, apiPut, apiPutVoid, apiDelete, apiDeleteForHeaders } from './client'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface PortForwardSpec {
   host_port: number
@@ -13,6 +14,9 @@ export interface PortForwardSpec {
 
 export interface VM {
   name: string
+  namespace?: string
+  /** False when the VM is outside the server's own namespace (set by list and get). */
+  local?: boolean
   state: 'running' | 'stopped' | 'paused' | 'starting' | 'stopping' | 'failed' | 'unknown'
   /** vCPUs the running guest has (the configured count when it is not running). */
   cpus: number
@@ -175,8 +179,8 @@ export async function listVMs(): Promise<VM[]> {
   return Array.isArray(data) ? data : data.items || []
 }
 
-export async function getVM(name: string): Promise<VM> {
-  return apiGet<VM>(`${API_BASE}/vms/${name}`)
+export async function getVM(name: VMKey): Promise<VM> {
+  return apiGet<VM>(vmApi(API_BASE, name))
 }
 
 /** A port the server could not expose after creating the VM (create still answers 201). */
@@ -199,9 +203,9 @@ export interface DeleteVMResult {
   disksFailed: string[]
 }
 
-export async function deleteVM(name: string, deleteDisks = false): Promise<DeleteVMResult> {
-  const query = deleteDisks ? '?delete_disks=true' : ''
-  const headers = await apiDeleteForHeaders(`${API_BASE}/vms/${name}${query}`)
+export async function deleteVM(name: VMKey, deleteDisks = false): Promise<DeleteVMResult> {
+  const query: Record<string, string> = deleteDisks ? { delete_disks: 'true' } : {}
+  const headers = await apiDeleteForHeaders(vmApi(API_BASE, name, '', query))
   const list = (header: string) => headers.get(header)?.split(',').filter(Boolean) ?? []
   return { disksKept: list('x-zorvia-disks-kept'), disksFailed: list('x-zorvia-disks-failed') }
 }
@@ -212,28 +216,28 @@ export function disksLeftNote(results: DeleteVMResult[]): string {
   return left.length ? ` Disks kept: ${left.join(', ')}.` : ''
 }
 
-export async function startVM(name: string): Promise<void> {
-  return apiPostVoid(`${API_BASE}/vms/${name}/start`)
+export async function startVM(name: VMKey): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE, name, '/start'))
 }
 
-export async function stopVM(name: string): Promise<void> {
-  return apiPostVoid(`${API_BASE}/vms/${name}/stop`)
+export async function stopVM(name: VMKey): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE, name, '/stop'))
 }
 
-export async function restartVM(name: string): Promise<void> {
-  return apiPostVoid(`${API_BASE}/vms/${name}/restart`)
+export async function restartVM(name: VMKey): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE, name, '/restart'))
 }
 
-export async function pauseVM(name: string): Promise<void> {
-  return apiPostVoid(`${API_BASE}/vms/${name}/pause`)
+export async function pauseVM(name: VMKey): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE, name, '/pause'))
 }
 
-export async function resumeVM(name: string): Promise<void> {
-  return apiPostVoid(`${API_BASE}/vms/${name}/resume`)
+export async function resumeVM(name: VMKey): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE, name, '/resume'))
 }
 
-export async function getMetrics(name: string): Promise<VMMetrics> {
-  return apiGet<VMMetrics>(`${API_BASE}/vms/${name}/metrics`)
+export async function getMetrics(name: VMKey): Promise<VMMetrics> {
+  return apiGet<VMMetrics>(vmApi(API_BASE, name, '/metrics'))
 }
 
 /** Mirrors crate::guest_insight::GuestAgentState (kebab-case on the wire). */
@@ -264,8 +268,8 @@ export interface GuestInsightReport {
   recommendations: string[]
 }
 
-export async function getGuestInsight(name: string): Promise<GuestInsightReport> {
-  return apiGet<GuestInsightReport>(`${API_BASE}/vms/${name}/guest-insight`)
+export async function getGuestInsight(name: VMKey): Promise<GuestInsightReport> {
+  return apiGet<GuestInsightReport>(vmApi(API_BASE, name, '/guest-insight'))
 }
 
 /** KubeVirt's real `spec.template.spec.evictionStrategy` values -- there is
@@ -278,12 +282,12 @@ export interface HaPolicy {
   eviction_strategy: EvictionStrategy | null
 }
 
-export async function getHaPolicy(name: string): Promise<HaPolicy> {
-  return apiGet<HaPolicy>(`${API_BASE}/vms/${name}/ha`)
+export async function getHaPolicy(name: VMKey): Promise<HaPolicy> {
+  return apiGet<HaPolicy>(vmApi(API_BASE, name, '/ha'))
 }
 
-export async function setHaPolicy(name: string, strategy: EvictionStrategy | null): Promise<HaPolicy> {
-  return apiPut<HaPolicy>(`${API_BASE}/vms/${name}/ha`, { eviction_strategy: strategy })
+export async function setHaPolicy(name: VMKey, strategy: EvictionStrategy | null): Promise<HaPolicy> {
+  return apiPut<HaPolicy>(vmApi(API_BASE, name, '/ha'), { eviction_strategy: strategy })
 }
 
 export interface VMLogEntry {
@@ -301,12 +305,11 @@ export interface VMLogResponse {
 
 /** Real boot/runtime console output for this VM (FluxVM's captured
     console log), not the audit trail of API actions taken against it. */
-export async function getVMLogs(name: string, opts?: { lines?: number; grep?: string }): Promise<VMLogResponse> {
-  const params = new URLSearchParams()
-  if (opts?.lines) params.set('lines', String(opts.lines))
-  if (opts?.grep) params.set('grep', opts.grep)
-  const qs = params.toString()
-  const raw = await apiGet<{ entries?: unknown[]; count?: number }>(`${API_BASE}/vms/${name}/logs${qs ? `?${qs}` : ''}`)
+export async function getVMLogs(name: VMKey, opts?: { lines?: number; grep?: string }): Promise<VMLogResponse> {
+  const params: Record<string, string> = {}
+  if (opts?.lines) params.lines = String(opts.lines)
+  if (opts?.grep) params.grep = opts.grep
+  const raw = await apiGet<{ entries?: unknown[]; count?: number }>(vmApi(API_BASE, name, '/logs', params))
   const entries = (Array.isArray(raw?.entries) ? raw.entries : []).map(normaliseLogEntry)
   return { entries, count: entries.length }
 }
@@ -341,10 +344,10 @@ export function normaliseLogEntry(raw: unknown): VMLogEntry {
  * never touched, running or not.
  */
 export async function addPortForward(
-  name: string,
+  name: VMKey,
   forward: { hostPort: number; guestPort: number; protocol?: 'tcp' | 'udp' },
 ): Promise<VM> {
-  return apiPost<VM>(`${API_BASE}/vms/${name}/port-forwards`, {
+  return apiPost<VM>(vmApi(API_BASE, name, '/port-forwards'), {
     host_port: forward.hostPort,
     guest_port: forward.guestPort,
     protocol: forward.protocol ?? 'tcp',
@@ -355,15 +358,15 @@ export async function addPortForward(
  * Stop exposing a previously-forwarded guest port by deleting its NodePort
  * Service. Same as addPortForward: no VM/VMI restart involved.
  */
-export async function removePortForward(name: string, hostPort: number): Promise<void> {
-  return apiDelete(`${API_BASE}/vms/${name}/port-forwards/${hostPort}`)
+export async function removePortForward(name: VMKey, hostPort: number): Promise<void> {
+  return apiDelete(vmApi(API_BASE, name, `/port-forwards/${hostPort}`))
 }
 
-export async function cloneVM(sourceName: string, targetName: string, options?: {
+export async function cloneVM(sourceName: VMKey, targetName: string, options?: {
   includeSnapshots?: boolean
   linkedClone?: boolean
 }): Promise<void> {
-  return apiPostVoid(`${API_BASE}/vms/${sourceName}/clone`, {
+  return apiPostVoid(vmApi(API_BASE, sourceName, '/clone'), {
     target_name: targetName,
     include_snapshots: options?.includeSnapshots ?? false,
     linked_clone: options?.linkedClone ?? false,
@@ -371,14 +374,14 @@ export async function cloneVM(sourceName: string, targetName: string, options?: 
 }
 
 // Tag Management
-export async function addTag(vmName: string, tag: string): Promise<void> {
-  return apiPostVoid(`${API_BASE}/vms/${vmName}/tags`, { tag })
+export async function addTag(vmName: VMKey, tag: string): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE, vmName, '/tags'), { tag })
 }
 
-export async function removeTag(vmName: string, tag: string): Promise<void> {
-  return apiDelete(`${API_BASE}/vms/${vmName}/tags/${tag}`)
+export async function removeTag(vmName: VMKey, tag: string): Promise<void> {
+  return apiDelete(vmApi(API_BASE, vmName, `/tags/${tag}`))
 }
 
-export async function updateTags(vmName: string, tags: string[]): Promise<void> {
-  return apiPutVoid(`${API_BASE}/vms/${vmName}/tags`, { tags })
+export async function updateTags(vmName: VMKey, tags: string[]): Promise<void> {
+  return apiPutVoid(vmApi(API_BASE, vmName, '/tags'), { tags })
 }

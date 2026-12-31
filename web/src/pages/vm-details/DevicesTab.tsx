@@ -20,6 +20,7 @@ import { toastFailure } from '../../utils/toastError'
 import { useToastContext } from '../../contexts/ToastContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { isNotImplemented } from '../../utils/notImplemented'
+import { vmKey } from '../../utils/vmRef'
 
 export default function DevicesTab({ vm }: { vm: VM }) {
   const toast = useToastContext()
@@ -54,7 +55,7 @@ export default function DevicesTab({ vm }: { vm: VM }) {
   const attachUsb = async (dev: USBDevice) => {
     setBusy(`usb-${dev.vendor_id}:${dev.product_id}`)
     try {
-      await attachUSB(vm.name, { vendor_id: dev.vendor_id, product_id: dev.product_id })
+      await attachUSB(vmKey(vm), { vendor_id: dev.vendor_id, product_id: dev.product_id })
       toast.success('USB device attached')
       await load()
     } catch (e) {
@@ -67,7 +68,7 @@ export default function DevicesTab({ vm }: { vm: VM }) {
   const detachUsb = async (dev: USBDevice) => {
     setBusy(`usb-rm-${dev.vendor_id}:${dev.product_id}`)
     try {
-      await detachUSB(vm.name, dev.vendor_id, dev.product_id)
+      await detachUSB(vmKey(vm), dev.vendor_id, dev.product_id)
       toast.success('USB device detached')
       await load()
     } catch (e) {
@@ -80,7 +81,7 @@ export default function DevicesTab({ vm }: { vm: VM }) {
   const attachPci = async (dev: PCIDevice) => {
     setBusy(`pci-${dev.address}`)
     try {
-      await attachPCI(vm.name, { address: dev.address })
+      await attachPCI(vmKey(vm), { address: dev.address })
       toast.success('PCI device attached')
       await load()
     } catch (e) {
@@ -93,7 +94,7 @@ export default function DevicesTab({ vm }: { vm: VM }) {
   const detachPci = async (dev: PCIDevice) => {
     setBusy(`pci-rm-${dev.address}`)
     try {
-      await detachPCI(vm.name, dev.address)
+      await detachPCI(vmKey(vm), dev.address)
       toast.success('PCI device detached')
       await load()
     } catch (e) {

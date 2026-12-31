@@ -3,19 +3,19 @@
 
 import { useCallback } from 'react'
 import { startVM, stopVM, restartVM, pauseVM, resumeVM, deleteVM, disksLeftNote } from '../api/vm'
-import { createBackup } from '../api/backup'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
 import { usePermissions } from './usePermissions'
 import { useStopConfirm } from './useStopConfirm'
+import { type VMKey } from '../utils/vmRef'
 
-export function useVMActions(vmName: string, onSuccess?: () => void) {
+export function useVMActions(vmName: VMKey, onSuccess?: () => void) {
   const toast = useToastContext()
   const { canWrite } = usePermissions()
   const { confirmStop, confirmRestart, stopDialog } = useStopConfirm()
 
   const performAction = useCallback(async (
-    action: (name: string) => Promise<unknown>,
+    action: (name: VMKey) => Promise<unknown>,
     actionName: string,
   ) => {
     if (!canWrite) {
@@ -28,20 +28,6 @@ export function useVMActions(vmName: string, onSuccess?: () => void) {
       onSuccess?.()
     } catch (error) {
       toastFailure(toast, `Failed to ${actionName} VM '${vmName}'`, error)
-    }
-  }, [vmName, onSuccess, toast, canWrite])
-
-  const handleBackup = useCallback(async () => {
-    if (!canWrite) {
-      toast.error('You do not have permission to perform this action')
-      return
-    }
-    try {
-      await createBackup({ vm_name: vmName, backup_type: 'full' })
-      toast.success(`Backup started for VM '${vmName}'`)
-      onSuccess?.()
-    } catch (error) {
-      toastFailure(toast, `Failed to backup VM '${vmName}'`, error)
     }
   }, [vmName, onSuccess, toast, canWrite])
 
@@ -66,6 +52,5 @@ export function useVMActions(vmName: string, onSuccess?: () => void) {
         }, 'deleted'),
       [performAction, toast],
     ),
-    handleBackup,
   }
 }

@@ -16,6 +16,7 @@ import { hintsForError } from '../utils/daemonHints'
 import CopyButton from '../components/CopyButton'
 import RelativeTime from '../components/RelativeTime'
 import { backupBadge, isEmptyBackup } from '../utils/backupState'
+import { isLocalVM } from '../utils/vmRef'
 
 function fmtBytes(n: number): string {
   if (!n) return '—'
@@ -44,7 +45,7 @@ export default function Backups() {
     setLoading(true)
     setLoadError(null)
     try {
-      const [backupList, vmList] = await Promise.all([listBackups(), listVMs()])
+      const [backupList, vmList] = await Promise.all([listBackups(), listVMs().then((all) => all.filter(isLocalVM))])
       setBackups(backupList)
       setVms(vmList)
       if (!vmName && vmList[0]) setVmName(vmList[0].name)

@@ -17,6 +17,7 @@ import { useToastContext } from '../../contexts/ToastContext'
 import { toastFailure } from '../../utils/toastError'
 import { usePermissions } from '../../hooks/usePermissions'
 import NicReadiness from './NicReadiness'
+import { vmKey } from '../../utils/vmRef'
 
 export default function HotplugTab({ vm }: { vm: VM }) {
   const toast = useToastContext()
@@ -111,7 +112,7 @@ export default function HotplugTab({ vm }: { vm: VM }) {
               onClick={() =>
                 runHotplugApply(
                   'cpu',
-                  () => hotplugCpu(vm.name, { count: cpuCount }),
+                  () => hotplugCpu(vmKey(vm), { count: cpuCount }),
                   `CPU count set to ${cpuCount}`,
                   `CPU change to ${cpuCount}`,
                 )
@@ -141,7 +142,7 @@ export default function HotplugTab({ vm }: { vm: VM }) {
               onClick={() =>
                 runHotplugApply(
                   'mem',
-                  () => hotplugMemory(vm.name, { size_mb: memMb }),
+                  () => hotplugMemory(vmKey(vm), { size_mb: memMb }),
                   `Added ${memMb} MB memory`,
                   `Memory increase of ${memMb} MB`,
                 )
@@ -164,7 +165,7 @@ export default function HotplugTab({ vm }: { vm: VM }) {
             <ActionButton
               disabled={!canWrite || busy !== null || !diskPath.trim()}
               loading={busy === 'disk'}
-              onClick={() => run('disk', () => hotplugDisk(vm.name, { path: diskPath.trim() }), 'Disk attached')}
+              onClick={() => run('disk', () => hotplugDisk(vmKey(vm), { path: diskPath.trim() }), 'Disk attached')}
               label="Attach disk"
             />
             <div className="flex gap-2 items-end pt-1">
@@ -179,7 +180,7 @@ export default function HotplugTab({ vm }: { vm: VM }) {
               <ActionButton
                 disabled={!canWrite || busy !== null || !diskDeviceId.trim()}
                 loading={busy === 'disk-rm'}
-                onClick={() => run('disk-rm', () => hotremoveDisk(vm.name, diskDeviceId.trim()), 'Disk removed')}
+                onClick={() => run('disk-rm', () => hotremoveDisk(vmKey(vm), diskDeviceId.trim()), 'Disk removed')}
                 label="Remove"
                 variant="danger"
               />
@@ -201,7 +202,7 @@ export default function HotplugTab({ vm }: { vm: VM }) {
             <ActionButton
               disabled={!canWrite || busy !== null || !nicBridge.trim()}
               loading={busy === 'nic'}
-              onClick={() => run('nic', () => hotplugNic(vm.name, { bridge: nicBridge.trim() }), 'NIC attached')}
+              onClick={() => run('nic', () => hotplugNic(vmKey(vm), { bridge: nicBridge.trim() }), 'NIC attached')}
               label="Attach NIC"
             />
             <div className="flex gap-2 items-end pt-1">
@@ -216,7 +217,7 @@ export default function HotplugTab({ vm }: { vm: VM }) {
               <ActionButton
                 disabled={!canWrite || busy !== null || !nicDeviceId.trim()}
                 loading={busy === 'nic-rm'}
-                onClick={() => run('nic-rm', () => hotremoveNic(vm.name, nicDeviceId.trim()), 'NIC removed')}
+                onClick={() => run('nic-rm', () => hotremoveNic(vmKey(vm), nicDeviceId.trim()), 'NIC removed')}
                 label="Remove"
                 variant="danger"
               />

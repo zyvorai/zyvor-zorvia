@@ -3,6 +3,7 @@
 
 import { apiGet, apiPost } from './client'
 import { API_BASE_URL } from './config'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface VmInterface {
   name: string
@@ -15,8 +16,8 @@ export interface VmInterface {
   interface_name: string | null
 }
 
-export async function listInterfaces(vmName: string): Promise<VmInterface[]> {
-  return apiGet<VmInterface[]>(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/interfaces`)
+export async function listInterfaces(vmName: VMKey): Promise<VmInterface[]> {
+  return apiGet<VmInterface[]>(vmApi(API_BASE_URL, vmName, '/interfaces'))
 }
 
 export interface VmDisk {
@@ -29,8 +30,8 @@ export interface VmDisk {
   resizable: boolean
 }
 
-export async function listDisks(vmName: string): Promise<VmDisk[]> {
-  return apiGet<VmDisk[]>(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/disks`)
+export async function listDisks(vmName: VMKey): Promise<VmDisk[]> {
+  return apiGet<VmDisk[]>(vmApi(API_BASE_URL, vmName, '/disks'))
 }
 
 export interface ResizeDiskResponse {
@@ -38,9 +39,9 @@ export interface ResizeDiskResponse {
   size?: string
 }
 
-export async function resizeDisk(vmName: string, diskName: string, size: string): Promise<ResizeDiskResponse> {
+export async function resizeDisk(vmName: VMKey, diskName: string, size: string): Promise<ResizeDiskResponse> {
   return apiPost<ResizeDiskResponse>(
-    `${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/disks/${encodeURIComponent(diskName)}/resize`,
+    vmApi(API_BASE_URL, vmName, `/disks/${encodeURIComponent(diskName)}/resize`),
     { size },
   )
 }

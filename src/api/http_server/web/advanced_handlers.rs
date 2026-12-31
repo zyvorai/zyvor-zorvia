@@ -92,7 +92,7 @@ pub async fn fabric_get_boot(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.get_vm(&namespace, &name).await {
@@ -110,7 +110,7 @@ pub async fn fabric_set_boot(
     AxumJson(body): AxumJson<SetBootBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -209,7 +209,7 @@ pub async fn fabric_get_display(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.get_vm(&namespace, &name).await {
@@ -299,7 +299,7 @@ pub async fn fabric_get_cpu_model(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.get_vm(&namespace, &name).await {
@@ -317,7 +317,7 @@ pub async fn fabric_set_cpu_model(
     AxumJson(body): AxumJson<SetCpuModelBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -408,7 +408,7 @@ pub async fn fabric_get_watchdog(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.get_vm(&namespace, &name).await {
@@ -459,7 +459,7 @@ pub async fn fabric_set_watchdog(
     }
 
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -488,7 +488,7 @@ pub async fn fabric_get_serials(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     if let Err(e) = client.get_vm(&namespace, &name).await {
@@ -552,7 +552,7 @@ pub async fn fabric_get_firmware_status(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.get_vm(&namespace, &name).await {
@@ -616,7 +616,7 @@ pub async fn fabric_enable_uefi(
     AxumJson(body): AxumJson<EnableUefiBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -640,7 +640,7 @@ async fn set_secure_boot(
     enabled: bool,
 ) -> axum::response::Response {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -699,7 +699,7 @@ pub async fn fabric_reset_nvram(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -749,7 +749,7 @@ pub async fn fabric_get_cpu_affinity(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     if let Err(e) = client.get_vm(&namespace, &name).await {

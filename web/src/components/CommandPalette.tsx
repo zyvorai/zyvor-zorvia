@@ -19,6 +19,7 @@ import { rankCommands } from './commandPaletteRank'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useTheme } from '../contexts/ThemeContext'
 import type { HelpTab } from './HelpDialog'
+import { vmKey, vmLabel, vmPath, type VMKey } from '../utils/vmRef'
 
 interface Command {
   id: string
@@ -88,7 +89,7 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
   }
 
   const vmAction = useCallback(
-    async (name: string, fn: (n: string) => Promise<void>, label: string) => {
+    async (name: VMKey, fn: (n: VMKey) => Promise<void>, label: string) => {
       close()
       try {
         await fn(name)
@@ -190,45 +191,48 @@ export default function CommandPalette({ onOpenHelp }: CommandPaletteProps) {
 
   // Dynamic VM commands
   const vmCommands: Command[] = vms.flatMap((vm) => {
+    const key = vmKey(vm)
+    const label = vmLabel(vm)
+    const words = [vm.name, vm.namespace ?? '']
     const cmds: Command[] = [
       {
-        id: `vm-view-${vm.name}`,
-        label: `View ${vm.name}`,
+        id: `vm-view-${key}`,
+        label: `View ${label}`,
         description: `${vm.state} - ${vm.cpus} vCPUs, ${vm.memory} MB`,
         icon: <Server className="w-4 h-4" />,
-        action: () => go(`/app/vms/${vm.name}`),
+        action: () => go(vmPath(vm)),
         category: 'Virtual Machines',
-        keywords: [vm.name, 'details'],
+        keywords: [...words, 'details'],
       },
       {
-        id: `vm-console-${vm.name}`,
-        label: `Console: ${vm.name}`,
+        id: `vm-console-${key}`,
+        label: `Console: ${label}`,
         icon: <Terminal className="w-4 h-4" />,
-        action: () => go(`/app/vms/${vm.name}/console`),
+        action: () => go(vmPath(vm, '/console')),
         category: 'Virtual Machines',
-        keywords: [vm.name, 'terminal', 'shell'],
+        keywords: [...words, 'terminal', 'shell'],
       },
     ]
 
     if (vm.state === 'stopped') {
       cmds.push({
-        id: `vm-start-${vm.name}`,
-        label: `Start ${vm.name}`,
+        id: `vm-start-${key}`,
+        label: `Start ${label}`,
         icon: <Play className="w-4 h-4" />,
-        action: () => { void vmAction(vm.name, startVM, 'Start') },
+        action: () => { void vmAction(key, startVM, 'Start') },
         category: 'VM Actions',
-        keywords: [vm.name, 'boot', 'power on'],
+        keywords: [...words, 'boot', 'power on'],
       })
     }
 
     if (vm.state === 'running') {
       cmds.push({
-        id: `vm-stop-${vm.name}`,
-        label: `Stop ${vm.name}`,
+        id: `vm-stop-${key}`,
+        label: `Stop ${label}`,
         icon: <Square className="w-4 h-4" />,
-        action: () => { close(); void confirmStop([vm.name]).then((ok) => { if (ok) void vmAction(vm.name, stopVM, 'Stop') }) },
+        action: () => { close(); void confirmStop([label]).then((ok) => { if (ok) void vmAction(key, stopVM, 'Stop') }) },
         category: 'VM Actions',
-        keywords: [vm.name, 'shutdown', 'power off'],
+        keywords: [...words, 'shutdown', 'power off'],
       })
     }
 

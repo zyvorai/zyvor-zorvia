@@ -3,6 +3,7 @@
 
 import { apiFetch, apiGet, apiPost } from './client'
 import { formatHttpErrorBody } from '../utils/apiError'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 const API_BASE = '/api'
 
@@ -38,16 +39,16 @@ export interface RescueJobStatus {
     network needed. The VM must be stopped first (a running VM's PVC is
     already attached to virt-launcher). Returns immediately with a job to
     poll via `getRescueJob`/`pollRescueJob`, not a finished result. */
-export async function rescueVM(vmName: string, req: SupportedRescueRequest): Promise<RescueJobEnvelope> {
-  return apiPost<RescueJobEnvelope>(`${API_BASE}/vms/${encodeURIComponent(vmName)}/rescue`, req)
+export async function rescueVM(vmName: VMKey, req: SupportedRescueRequest): Promise<RescueJobEnvelope> {
+  return apiPost<RescueJobEnvelope>(vmApi(API_BASE, vmName, '/rescue'), req)
 }
 
-export async function getRescueJob(vmName: string, jobName: string): Promise<RescueJobStatus> {
-  return apiGet<RescueJobStatus>(`${API_BASE}/vms/${encodeURIComponent(vmName)}/rescue/${encodeURIComponent(jobName)}`)
+export async function getRescueJob(vmName: VMKey, jobName: string): Promise<RescueJobStatus> {
+  return apiGet<RescueJobStatus>(vmApi(API_BASE, vmName, `/rescue/${encodeURIComponent(jobName)}`))
 }
 
-export async function deleteRescueJob(vmName: string, jobName: string): Promise<void> {
-  const res = await apiFetch(`${API_BASE}/vms/${encodeURIComponent(vmName)}/rescue/${encodeURIComponent(jobName)}`, {
+export async function deleteRescueJob(vmName: VMKey, jobName: string): Promise<void> {
+  const res = await apiFetch(vmApi(API_BASE, vmName, `/rescue/${encodeURIComponent(jobName)}`), {
     method: 'DELETE',
   })
   if (!res.ok) {
@@ -59,7 +60,7 @@ export async function deleteRescueJob(vmName: string, jobName: string): Promise<
 /** Polls a rescue Job to a terminal state (or gives up after `timeoutMs`,
     returning the last-seen status) -- same shape as `pollAtlasJob`. */
 export async function pollRescueJob(
-  vmName: string,
+  vmName: VMKey,
   jobName: string,
   opts?: { intervalMs?: number; timeoutMs?: number },
 ): Promise<RescueJobStatus> {

@@ -9,9 +9,10 @@ import { getToken } from '../api/client'
 import { RotateCw } from 'lucide-react'
 import { AppleTerminalFrame } from './AppleTerminalFrame'
 import { MAC_TERMINAL_OPTIONS } from './terminalTheme'
+import { vmSocketPath, type VMKey } from '../utils/vmRef'
 
 interface TerminalProps {
-  vmName: string
+  vmName: VMKey
 }
 
 type Status = 'connecting' | 'connected' | 'disconnected'
@@ -50,7 +51,7 @@ export default function Terminal({ vmName }: TerminalProps) {
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const token = getToken()
-    const wsUrl = `${protocol}//${window.location.host}/ws/console/${vmName}${token ? `?token=${encodeURIComponent(token)}` : ''}`
+    const wsUrl = `${protocol}//${window.location.host}${vmSocketPath('console', vmName, token ? { token } : {})}`
     const ws = new WebSocket(wsUrl, 'plain.kubevirt.io')
     ws.binaryType = 'arraybuffer'
 

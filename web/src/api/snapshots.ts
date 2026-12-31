@@ -5,6 +5,7 @@ import { apiGet, apiPost, apiPostVoid, apiDelete, apiFetch } from './client'
 import { API_BASE_URL } from './config'
 import { formatHttpErrorBody } from '../utils/apiError'
 import { parseJsonResponse } from '../utils/parseJsonResponse'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface VMSnapshot {
   id: string
@@ -26,8 +27,8 @@ export interface CreateSnapshotRequest {
   snapshot_type?: 'Disk' | 'Full'
 }
 
-export async function listSnapshots(vmName: string): Promise<VMSnapshot[]> {
-  return apiGet<VMSnapshot[]>(`${API_BASE_URL}/vms/${vmName}/snapshots`)
+export async function listSnapshots(vmName: VMKey): Promise<VMSnapshot[]> {
+  return apiGet<VMSnapshot[]>(vmApi(API_BASE_URL, vmName, '/snapshots'))
 }
 
 /** Every VM's snapshots in the server's namespace, in one request. */
@@ -35,8 +36,8 @@ export async function listAllSnapshots(): Promise<VMSnapshot[]> {
   return apiGet<VMSnapshot[]>(`${API_BASE_URL}/snapshots`)
 }
 
-export async function createSnapshot(vmName: string, req: CreateSnapshotRequest): Promise<VMSnapshot> {
-  return apiPost<VMSnapshot>(`${API_BASE_URL}/vms/${vmName}/snapshots`, req)
+export async function createSnapshot(vmName: VMKey, req: CreateSnapshotRequest): Promise<VMSnapshot> {
+  return apiPost<VMSnapshot>(vmApi(API_BASE_URL, vmName, '/snapshots'), req)
 }
 
 /**
@@ -44,7 +45,7 @@ export async function createSnapshot(vmName: string, req: CreateSnapshotRequest)
  * Full snapshots can take minutes — callers should show progress messaging.
  */
 export async function createSnapshotWithRetry(
-  vmName: string,
+  vmName: VMKey,
   req: CreateSnapshotRequest,
   opts?: { retries?: number; delayMs?: number; onRetry?: (attempt: number, message: string) => void },
 ): Promise<VMSnapshot> {
@@ -53,7 +54,7 @@ export async function createSnapshotWithRetry(
   let lastErr: Error | null = null
 
   for (let attempt = 0; attempt <= retries; attempt++) {
-    const res = await apiFetch(`${API_BASE_URL}/vms/${vmName}/snapshots`, {
+    const res = await apiFetch(vmApi(API_BASE_URL, vmName, '/snapshots'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(req),
@@ -76,16 +77,16 @@ export async function createSnapshotWithRetry(
   throw lastErr ?? new Error('Failed to create snapshot')
 }
 
-export async function getSnapshot(vmName: string, id: string): Promise<VMSnapshot> {
-  return apiGet<VMSnapshot>(`${API_BASE_URL}/vms/${vmName}/snapshots/${id}`)
+export async function getSnapshot(vmName: VMKey, id: string): Promise<VMSnapshot> {
+  return apiGet<VMSnapshot>(vmApi(API_BASE_URL, vmName, `/snapshots/${id}`))
 }
 
-export async function deleteSnapshot(vmName: string, id: string): Promise<void> {
-  return apiDelete(`${API_BASE_URL}/vms/${vmName}/snapshots/${id}`)
+export async function deleteSnapshot(vmName: VMKey, id: string): Promise<void> {
+  return apiDelete(vmApi(API_BASE_URL, vmName, `/snapshots/${id}`))
 }
 
-export async function revertSnapshot(vmName: string, id: string): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/snapshots/${id}/revert`)
+export async function revertSnapshot(vmName: VMKey, id: string): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, `/snapshots/${id}/revert`))
 }
 
 // ─── Scheduled snapshots ────────────────────────────────────────────────────────
@@ -126,8 +127,8 @@ export interface CreateSnapshotScheduleRequest {
   enabled?: boolean
 }
 
-export async function listVMSnapshotSchedules(vmName: string): Promise<SnapshotSchedule[]> {
-  return apiGet<SnapshotSchedule[]>(`${API_BASE_URL}/vms/${vmName}/snapshot-schedules`)
+export async function listVMSnapshotSchedules(vmName: VMKey): Promise<SnapshotSchedule[]> {
+  return apiGet<SnapshotSchedule[]>(vmApi(API_BASE_URL, vmName, '/snapshot-schedules'))
 }
 
 export async function createSnapshotSchedule(req: CreateSnapshotScheduleRequest): Promise<SnapshotSchedule> {

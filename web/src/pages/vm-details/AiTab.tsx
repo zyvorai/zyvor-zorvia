@@ -7,6 +7,7 @@ import type { VM } from '../../api/vm'
 import { diagnoseVm, type AiDiagnosis } from '../../api/ai'
 import ErrorBanner from '../../components/ErrorBanner'
 import { formatUserError } from '../../utils/apiError'
+import { vmKey } from '../../utils/vmRef'
 
 /** On-demand AI diagnosis. Read-only: the model never changes the VM. */
 export default function AiTab({ vm }: { vm: VM }) {
@@ -18,7 +19,7 @@ export default function AiTab({ vm }: { vm: VM }) {
     setLoading(true)
     setError(null)
     try {
-      setResult(await diagnoseVm(vm.name))
+      setResult(await diagnoseVm(vmKey(vm)))
     } catch (e) {
       setResult(null)
       setError(formatUserError(e))

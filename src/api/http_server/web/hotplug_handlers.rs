@@ -113,7 +113,7 @@ pub async fn fabric_hotplug_cpu(
     AxumJson(body): AxumJson<HotplugCpuBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let result = client.hotplug_cpu(&namespace, &name, body.count).await;
@@ -134,7 +134,7 @@ pub async fn fabric_hotplug_memory(
     AxumJson(body): AxumJson<HotplugMemoryBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -177,7 +177,7 @@ pub async fn fabric_hotplug_disk(
     AxumJson(body): AxumJson<HotplugDiskBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -208,7 +208,7 @@ pub async fn fabric_hotunplug_disk(
     Path((name, device_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let result = client.remove_volume(&namespace, &name, &device_id).await;
@@ -226,7 +226,7 @@ pub async fn fabric_hotplug_nic(
     AxumJson(body): AxumJson<HotplugNicBody>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -247,7 +247,7 @@ pub async fn fabric_hotunplug_nic(
     Path((name, device_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let result = client.remove_interface(&namespace, &name, &device_id).await;

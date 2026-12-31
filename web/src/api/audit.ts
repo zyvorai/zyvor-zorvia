@@ -10,6 +10,7 @@ export interface AuditLog {
   action: string
   resource_type: string
   resource_name: string
+  namespace?: string
   status: 'success' | 'failed'
   ip_address?: string
   details?: string

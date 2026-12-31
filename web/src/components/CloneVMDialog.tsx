@@ -6,16 +6,17 @@ import { Copy } from 'lucide-react'
 import { cloneVM } from '../api/vm'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
+import { parseVmKey, type VMKey } from '../utils/vmRef'
 
 interface CloneVMDialogProps {
-  vmName: string
+  vmName: VMKey
   onClose: () => void
   onSuccess: () => void
 }
 
 export default function CloneVMDialog({ vmName, onClose, onSuccess }: CloneVMDialogProps) {
   const toast = useToastContext()
-  const [targetName, setTargetName] = useState(`${vmName}-clone`)
+  const [targetName, setTargetName] = useState(`${parseVmKey(vmName).name}-clone`)
   const [includeSnapshots, setIncludeSnapshots] = useState(false)
   const [linkedClone, setLinkedClone] = useState(false)
   const [isCloning, setIsCloning] = useState(false)

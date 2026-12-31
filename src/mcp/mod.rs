@@ -151,6 +151,7 @@ impl McpContext<'_> {
 
 /// Would a credential holding `perms` pass the REST permission gate for this call? (`None`: unknown.)
 fn permitted(method: &str, path: &str, perms: Option<&[ApiPermission]>) -> bool {
+    let path = path.split('?').next().unwrap_or(path);
     match (required_permission(method, path), perms) {
         (None, _) | (_, None) => true,
         (Some(p), Some(perms)) => perms.contains(&p),
@@ -182,6 +183,12 @@ fn vm_name_prop() -> Value {
     string_prop("VM name (Kubernetes name: letters, digits, '-', '.', '_').")
 }
 
+fn namespace_prop() -> Value {
+    string_prop(
+        "Namespace of the VM, as list_vms reports it. Omit only for the server's own namespace.",
+    )
+}
+
 fn approval_token_prop() -> Value {
     string_prop("Single-use token from plan_change for exactly these arguments (valid about 5 minutes). Preferred over confirm.")
 }
@@ -197,7 +204,7 @@ fn schema_none() -> Value {
 fn schema_vm() -> Value {
     json!({
         "type": "object",
-        "properties": { "name": vm_name_prop() },
+        "properties": { "name": vm_name_prop(), "namespace": namespace_prop() },
         "required": ["name"],
         "additionalProperties": false
     })
@@ -207,7 +214,7 @@ fn schema_vm_confirm() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "name": vm_name_prop(),
+            "name": vm_name_prop(), "namespace": namespace_prop(),
             "approval_token": approval_token_prop(),
             "confirm": confirm_prop()
         },
@@ -267,7 +274,7 @@ fn schema_create_snapshot() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "name": vm_name_prop(),
+            "name": vm_name_prop(), "namespace": namespace_prop(),
             "snapshot_name": string_prop("Name for the new snapshot."),
             "description": string_prop("Optional description."),
             "snapshot_type": { "type": "string", "enum": ["Disk", "Memory"], "description": "Snapshot type (default Disk)." }
@@ -281,7 +288,7 @@ fn schema_snapshot_confirm() -> Value {
     json!({
         "type": "object",
         "properties": {
-            "name": vm_name_prop(),
+            "name": vm_name_prop(), "namespace": namespace_prop(),
             "id": string_prop("Snapshot id or name, as returned by list_snapshots."),
             "approval_token": approval_token_prop(),
             "confirm": confirm_prop()
@@ -572,6 +579,14 @@ pub fn valid_segment(s: &str) -> bool {
 }
 
 /// Build the REST path and body for a tool call, or explain what is wrong with the arguments.
+fn namespace_arg(args: &Map<String, Value>) -> Result<Option<&str>, String> {
+    match args.get("namespace") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(v)) if valid_segment(v) => Ok(Some(v)),
+        Some(_) => Err("argument 'namespace' must be a plain namespace name".to_string()),
+    }
+}
+
 pub fn build_request(
     tool: &Tool,
     args: &Map<String, Value>,
@@ -606,6 +621,12 @@ pub fn build_request(
                     "argument '{key}' must be a string of at most 200 characters"
                 ))
             }
+        }
+    }
+    // A VM tool acts in the namespace it is given; without one, in the server's own.
+    if tool.path.starts_with("/vms/{name}") {
+        if let Some(namespace) = namespace_arg(args)? {
+            query.push(format!("namespace={namespace}"));
         }
     }
     if !query.is_empty() {
@@ -831,7 +852,8 @@ async fn plan_change(
         Err(msg) => return err(format!("Invalid arguments: {msg}")),
     };
     if !ctx.can(target.method, &path) {
-        let need = required_permission(target.method, &path)
+        let route = path.split('?').next().unwrap_or(&path);
+        let need = required_permission(target.method, route)
             .map(|p| p.as_str())
             .unwrap_or("a permission");
         return err(format!(
@@ -854,7 +876,12 @@ async fn plan_change(
     // Current state of the target VM (and snapshots, for snapshot tools), read as the caller.
     if let Some(vm) = target_args.get("name").and_then(Value::as_str) {
         if target.name != "create_vm" {
-            let vm_path = format!("/vms/{vm}");
+            // `build_request` above has already refused a malformed namespace.
+            let suffix = match namespace_arg(target_args) {
+                Ok(Some(ns)) => format!("?namespace={ns}"),
+                _ => String::new(),
+            };
+            let vm_path = format!("/vms/{vm}{suffix}");
             let res = disp.dispatch("GET", vm_path, None, via.clone()).await;
             if !(200..300).contains(&res.status) {
                 return err(format!(
@@ -865,7 +892,12 @@ async fn plan_change(
             out["current_state"] = res.body;
             if target_args.contains_key("id") {
                 let res = disp
-                    .dispatch("GET", format!("/vms/{vm}/snapshots"), None, via.clone())
+                    .dispatch(
+                        "GET",
+                        format!("/vms/{vm}/snapshots{suffix}"),
+                        None,
+                        via.clone(),
+                    )
                     .await;
                 out["snapshots"] = if (200..300).contains(&res.status) {
                     res.body
@@ -877,7 +909,7 @@ async fn plan_change(
                 let res = disp
                     .dispatch(
                         "POST",
-                        format!("/vms/{vm}/plan"),
+                        format!("/vms/{vm}/plan{suffix}"),
                         Some(json!({ "desired": desired })),
                         via.clone(),
                     )

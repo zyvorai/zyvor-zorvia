@@ -56,7 +56,7 @@ async fn connected_client(
         return Err(Box::new((st, j).into_response()));
     }
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.guest_ready_report(&namespace, name).await {

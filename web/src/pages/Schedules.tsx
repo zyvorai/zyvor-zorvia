@@ -20,6 +20,7 @@ import { PageHeader, EmptyState, DataTable } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
+import { isLocalVM } from '../utils/vmRef'
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
@@ -48,7 +49,7 @@ export default function Schedules() {
     setLoading(true)
     setLoadError(null)
     try {
-      const [scheduleList, vmList] = await Promise.all([listPowerSchedules(), listVMs()])
+      const [scheduleList, vmList] = await Promise.all([listPowerSchedules(), listVMs().then((all) => all.filter(isLocalVM))])
       setSchedules(scheduleList)
       setVms(vmList)
       if (!vmName && vmList[0]) setVmName(vmList[0].name)

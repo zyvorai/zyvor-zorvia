@@ -31,7 +31,7 @@ pub async fn ai_diagnose_vm_handler(
 
     let (namespace, client, kube_client) = {
         let s = state.read().await;
-        (s.namespace.clone(), s.client(), s.kube_client.client())
+        (s.vm_namespace(), s.client(), s.kube_client.client())
     };
 
     let vm = match client.get_vm(&namespace, &name).await {

@@ -28,6 +28,7 @@ import { hintsForError } from '../utils/daemonHints'
 import { GettingStarted } from '../components/GettingStarted'
 import OnboardingChecklist from '../components/OnboardingChecklist'
 import '../styles/dashboard.css'
+import { isLocalVM, vmKey, vmLabel, vmPath } from '../utils/vmRef'
 
 type Resource = 'memory' | 'cpu'
 
@@ -102,7 +103,8 @@ export default function Dashboard() {
     if (vmUpdates.size > 0) {
       setVMs((prev) =>
         prev.map((vm) => {
-          const u = vmUpdates.get(vm.name)
+          // Live events come from the server's own namespace only.
+          const u = isLocalVM(vm) ? vmUpdates.get(vm.name) : undefined
           return u ? { ...vm, ...u } : vm
         }),
       )
@@ -134,8 +136,8 @@ export default function Dashboard() {
             Create VM
           </Link>
           {worst ? (
-            <Link to={`/app/vms/${worst.name}`} className="zb-link">
-              Review {worst.name} ›
+            <Link to={vmPath(worst)} className="zb-link">
+              Review {vmLabel(worst)} ›
             </Link>
           ) : (
             <button type="button" className="zb-link" onClick={() => void loadVMs()}>
@@ -159,9 +161,9 @@ export default function Dashboard() {
             </div>
             <ul className="zb-vmgrid">
               {vms.slice(0, 6).map((v) => (
-                <li key={v.name}>
-                  <Link to={`/app/vms/${v.name}`} className="zb-vm">
-                    <span className="zb-vm-name">{v.name}</span>
+                <li key={vmKey(v)}>
+                  <Link to={vmPath(v)} className="zb-vm">
+                    <span className="zb-vm-name">{vmLabel(v)}</span>
                     <span className="zb-vm-spec">
                       {cpuCount(v)} vCPU · {memoryLabel(v)}
                     </span>
@@ -213,11 +215,11 @@ export default function Dashboard() {
             {worst ? (
               <>
                 <p className="zb-note">
-                  {worst.name} is {STATE_LABEL[worst.state].toLowerCase()}
+                  {vmLabel(worst)} is {STATE_LABEL[worst.state].toLowerCase()}
                   {worst.last_error ? `: ${worst.last_error}` : '.'}
                 </p>
-                <Link to={`/app/vms/${worst.name}`} className="zb-act">
-                  Open {worst.name} ›
+                <Link to={vmPath(worst)} className="zb-act">
+                  Open {vmLabel(worst)} ›
                 </Link>
               </>
             ) : (
