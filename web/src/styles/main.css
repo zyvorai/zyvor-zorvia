@@ -1627,6 +1627,11 @@ textarea.input-field {
   border-color: var(--zf-cta);
   box-shadow: var(--zf-focus-ring);
 }
+/* The rule above is unlayered, so it beats Tailwind's padding utilities and a
+   field's icon sat on its text. Keep the room an input asked for. */
+input.pl-9 { padding-left: 2.25rem; }
+input.pl-10 { padding-left: 2.5rem; }
+input.pr-8 { padding-right: 2rem; }
 :where(textarea) {
   min-height: 0;
 }
