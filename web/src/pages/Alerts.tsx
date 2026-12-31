@@ -25,6 +25,7 @@ import { PageHeader, EmptyState, DataTable } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
+import { isLocalVM } from '../utils/vmRef'
 
 function severityBadge(s: string): string {
   switch (s) {
@@ -61,7 +62,7 @@ export default function Alerts() {
     setLoading(true)
     setLoadError(null)
     try {
-      const [alertList, ruleList, vmList] = await Promise.all([listActiveAlerts(), listAlertRules(), listVMs()])
+      const [alertList, ruleList, vmList] = await Promise.all([listActiveAlerts(), listAlertRules(), listVMs().then((all) => all.filter(isLocalVM))])
       setAlerts(alertList)
       setRules(ruleList)
       setVms(vmList)

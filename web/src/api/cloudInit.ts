@@ -3,6 +3,7 @@
 
 import { apiPostVoid } from './client'
 import { API_BASE_URL } from './config'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface CloudInitConfig {
   instance_id: string
@@ -12,6 +13,6 @@ export interface CloudInitConfig {
   network_config?: Record<string, unknown> | null
 }
 
-export async function configureCloudInit(vmName: string, config: CloudInitConfig): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/cloud-init`, config)
+export async function configureCloudInit(vmName: VMKey, config: CloudInitConfig): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/cloud-init'), config)
 }

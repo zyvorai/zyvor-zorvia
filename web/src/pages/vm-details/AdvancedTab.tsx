@@ -47,6 +47,7 @@ import { formatUserError } from '../../utils/apiError'
 import { toastFailure } from '../../utils/toastError'
 import { useToastContext } from '../../contexts/ToastContext'
 import { usePermissions } from '../../hooks/usePermissions'
+import { vmKey } from '../../utils/vmRef'
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -63,6 +64,7 @@ const inputCls = 'w-full bg-[var(--zf-surface)] border border-[var(--zf-hairline
 const labelCls = 'block text-xs font-medium text-[var(--zf-muted)] mb-1'
 
 export default function AdvancedTab({ vm }: { vm: VM }) {
+  const vmId = vmKey(vm)
   const toast = useToastContext()
   const { canWrite } = usePermissions()
   const [loading, setLoading] = useState(true)
@@ -97,16 +99,16 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
     setLoadError(null)
     try {
       const [b, d, c, models, w, s, f, cpuTopo, numaTopo, affinity] = await Promise.all([
-        getBootConfig(vm.name),
-        getDisplay(vm.name),
-        getCPUConfig(vm.name),
+        getBootConfig(vmId),
+        getDisplay(vmId),
+        getCPUConfig(vmId),
         listCPUModels().catch(() => []),
-        getWatchdog(vm.name).catch(() => null),
-        listSerials(vm.name).catch(() => []),
-        getFirmwareStatus(vm.name).catch(() => null),
+        getWatchdog(vmId).catch(() => null),
+        listSerials(vmId).catch(() => []),
+        getFirmwareStatus(vmId).catch(() => null),
         getCpuTopology().catch(() => null),
         getNumaTopology().catch(() => null),
-        getCpuAffinity(vm.name).catch(() => null),
+        getCpuAffinity(vmId).catch(() => null),
       ])
       setBoot(b)
       setDisplay(d)
@@ -123,7 +125,7 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
     } finally {
       setLoading(false)
     }
-  }, [vm.name])
+  }, [vmId])
 
   useEffect(() => {
     void load()
@@ -133,7 +135,7 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
     if (!boot) return
     setSavingBoot(true)
     try {
-      await updateBootConfig(vm.name, boot)
+      await updateBootConfig(vmId, boot)
       toast.success('Boot configuration saved')
     } catch (e) {
       toastFailure(toast, 'Failed to save boot configuration', e)
@@ -146,7 +148,7 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
     if (!display) return
     setSavingDisplay(true)
     try {
-      await updateDisplay(vm.name, display)
+      await updateDisplay(vmId, display)
       toast.success('Display configuration saved')
     } catch (e) {
       toastFailure(toast, 'Failed to save display configuration', e)
@@ -159,7 +161,7 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
     if (!cpuConfig) return
     setSavingCpu(true)
     try {
-      await updateCPUConfig(vm.name, cpuConfig)
+      await updateCPUConfig(vmId, cpuConfig)
       toast.success('CPU configuration saved')
     } catch (e) {
       toastFailure(toast, 'Failed to save CPU configuration', e)
@@ -171,7 +173,7 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
   const saveWatchdog = async (model: WatchdogConfig['model'], action: WatchdogConfig['action']) => {
     setSavingWatchdog(true)
     try {
-      await setWatchdog(vm.name, { model, action })
+      await setWatchdog(vmId, { model, action })
       setWatchdogState({ model, action })
       toast.success('Watchdog configured')
     } catch (e) {
@@ -191,20 +193,20 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
           return
         }
         const pins = cpus.map((physical_cpu, i) => ({ vcpu_id: i, physical_cpu }))
-        await setCpuPinning(vm.name, { pinning: { type: 'Explicit', value: pins } })
+        await setCpuPinning(vmId, { pinning: { type: 'Explicit', value: pins } })
       } else if (pinMode === 'NumaNode') {
-        await setCpuPinning(vm.name, { pinning: { type: 'NumaNode', value: pinNumaNode } })
+        await setCpuPinning(vmId, { pinning: { type: 'NumaNode', value: pinNumaNode } })
       } else if (pinMode === 'Socket') {
-        await setCpuPinning(vm.name, { pinning: { type: 'Socket', value: pinSocket } })
+        await setCpuPinning(vmId, { pinning: { type: 'Socket', value: pinSocket } })
       } else {
-        await setCpuPinning(vm.name, { pinning: { type: 'Auto' } })
+        await setCpuPinning(vmId, { pinning: { type: 'Auto' } })
       }
       toast.success(
         vm.state === 'running'
           ? 'CPU pinning applied'
           : 'CPU pinning saved — will apply on next start',
       )
-      setCpuAffinity(await getCpuAffinity(vm.name).catch(() => null))
+      setCpuAffinity(await getCpuAffinity(vmId).catch(() => null))
     } catch (e) {
       toastFailure(toast, 'Failed to apply CPU pinning', e)
     } finally {
@@ -215,9 +217,9 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
   const clearPinning = async () => {
     setSavingPinning(true)
     try {
-      await removeCpuPinning(vm.name)
+      await removeCpuPinning(vmId)
       toast.success('CPU pinning removed')
-      setCpuAffinity(await getCpuAffinity(vm.name).catch(() => null))
+      setCpuAffinity(await getCpuAffinity(vmId).catch(() => null))
     } catch (e) {
       toastFailure(toast, 'Failed to remove CPU pinning', e)
     } finally {
@@ -239,9 +241,9 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
   const submitSerial = async () => {
     setAddingSerial(true)
     try {
-      await addSerial(vm.name, { type: newSerialType })
+      await addSerial(vmId, { type: newSerialType })
       toast.success('Serial console added')
-      const s = await listSerials(vm.name)
+      const s = await listSerials(vmId)
       setSerialsState(s)
     } catch (e) {
       toastFailure(toast, 'Failed to add serial console', e)
@@ -251,13 +253,13 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
   }
 
   const refreshFirmware = async () => {
-    setFirmware(await getFirmwareStatus(vm.name).catch(() => null))
+    setFirmware(await getFirmwareStatus(vmId).catch(() => null))
   }
 
   const handleEnableUefi = async () => {
     setFirmwareBusy(true)
     try {
-      await enableUefi(vm.name, { secure_boot: false })
+      await enableUefi(vmId, { secure_boot: false })
       toast.success('UEFI enabled')
       await refreshFirmware()
     } catch (e) {
@@ -271,10 +273,10 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
     setFirmwareBusy(true)
     try {
       if (firmware?.secure_boot_enabled) {
-        await disableSecureBoot(vm.name)
+        await disableSecureBoot(vmId)
         toast.success('Secure Boot disabled')
       } else {
-        await enableSecureBoot(vm.name)
+        await enableSecureBoot(vmId)
         toast.success('Secure Boot enabled')
       }
       await refreshFirmware()
@@ -288,7 +290,7 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
   const handleResetNvram = async () => {
     setFirmwareBusy(true)
     try {
-      await resetNvram(vm.name)
+      await resetNvram(vmId)
       toast.success('NVRAM reset to defaults')
       await refreshFirmware()
     } catch (e) {

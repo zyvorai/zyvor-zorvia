@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 import RFB from '@novnc/novnc'
 import { getToken } from '../api/client'
 import { Loader2, WifiOff, AlertTriangle, Keyboard, Maximize, Minimize, RotateCw, Monitor } from 'lucide-react'
+import { vmSocketPath, type VMKey } from '../utils/vmRef'
 
 interface VNCViewerProps {
-  vmName: string
+  vmName: VMKey
 }
 
 type Status = 'connecting' | 'connected' | 'disconnected' | 'error'
@@ -26,7 +27,7 @@ export default function VNCViewer({ vmName }: VNCViewerProps) {
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const token = getToken()
-    const wsUrl = `${protocol}//${window.location.host}/ws/vnc/${vmName}${token ? `?token=${encodeURIComponent(token)}` : ''}`
+    const wsUrl = `${protocol}//${window.location.host}${vmSocketPath('vnc', vmName, token ? { token } : {})}`
 
     setStatus('connecting')
     setErrorMsg(null)

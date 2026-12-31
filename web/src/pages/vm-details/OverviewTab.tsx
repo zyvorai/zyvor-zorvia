@@ -9,6 +9,8 @@ import { listAuditLogs, type AuditLog } from '../../api/audit'
 import { hasUsageData } from '../../lib/metricsSource'
 import { cpuCount, memoryLabel } from '../../utils/vmSize'
 import { nextStep, type NextStep } from './nextStep'
+import { vmKey } from '../../utils/vmRef'
+import { sameNamespace, vmPath } from '../../utils/vmRef'
 
 type OtherTab = 'metrics' | 'snapshots' | 'network' | 'ai'
 
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab }: Props) {
+  const vmId = vmKey(vm)
   const [metrics, setMetrics] = useState<VMMetrics | null>(null)
   const [snapshots, setSnapshots] = useState<VMSnapshot[] | null>(null)
   // null until the audit trail has been read; it stays null for users who may not read it.
@@ -30,28 +33,29 @@ export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab
   useEffect(() => {
     if (!running) return
     let live = true
-    const load = () => getMetrics(vm.name).then((m) => live && setMetrics(m)).catch(() => {})
+    const load = () => getMetrics(vmId).then((m) => live && setMetrics(m)).catch(() => {})
     load()
     const timer = setInterval(load, 5000)
     return () => {
       live = false
       clearInterval(timer)
     }
-  }, [vm.name, running])
+  }, [vmId, vm.name, vm.namespace, running])
 
   useEffect(() => {
     let live = true
-    listSnapshots(vm.name)
+    listSnapshots(vmId)
       .then((list) => live && setSnapshots(Array.isArray(list) ? list : null))
       .catch(() => {})
     return () => {
       live = false
     }
-  }, [vm.name])
+  }, [vmId, vm.name, vm.namespace])
 
   useEffect(() => {
     let live = true
     listAuditLogs({ resource_type: 'vm', resource_name: vm.name })
+      .then((all) => all.filter((l) => sameNamespace(l, { namespace: vm.namespace })))
       .then((list) => {
         if (!live || !Array.isArray(list)) return
         setChanges([...list].sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, 4))
@@ -60,7 +64,7 @@ export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab
     return () => {
       live = false
     }
-  }, [vm.name, vm.state])
+  }, [vmId, vm.name, vm.namespace, vm.state])
 
   // A reply without the numbers counts as "not measured", never as a crash.
   const measured = typeof metrics?.cpu_usage === 'number' && typeof metrics.memory_usage === 'number'
@@ -80,7 +84,7 @@ export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab
   return (
     <div className="vm-overview">
       {running ? (
-        <Link to={`/app/vms/${vm.name}/console`} className="vm-display">
+        <Link to={vmPath(vm, '/console')} className="vm-display">
           <span>Open the live guest display</span>
         </Link>
       ) : (
@@ -162,6 +166,7 @@ export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab
         <h2>Details</h2>
         <dl>
           <Row label="Name" value={vm.name} />
+          {vm.namespace && <Row label="Namespace" value={vm.namespace} />}
           <Row label="State" value={vm.state} />
           <Row label="Image" value={vm.image} />
           <Row label="vCPUs" value={cpuCount(vm)} />

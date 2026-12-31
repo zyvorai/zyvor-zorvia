@@ -31,6 +31,8 @@ pub mod web {
     #[path = "fabric_vm_handlers.rs"]
     mod fabric_vm_handlers;
     mod guest_agent_handlers;
+    #[cfg(test)]
+    mod namespace_tests;
     use fabric_vm_handlers::*;
     use guest_agent_handlers::*;
 
@@ -438,6 +440,97 @@ pub mod web {
 
     pub type SharedState = Arc<RwLock<WebState>>;
 
+    // ── Which namespace a per-VM request acts in ─────────────────
+
+    tokio::task_local! {
+        /// Set by `scope_vm_namespace` when a VM route names a namespace.
+        static VM_NAMESPACE: String;
+    }
+
+    impl WebState {
+        /// Namespace of the VM this request names: `?namespace=` on a VM route, else the
+        /// server's own. Every handler that acts on one VM must use this, not `namespace`.
+        fn vm_namespace(&self) -> String {
+            VM_NAMESPACE
+                .try_with(Clone::clone)
+                .unwrap_or_else(|_| self.namespace.clone())
+        }
+    }
+
+    /// The namespace a VM route named, or empty when it named none (for audit entries).
+    fn request_namespace() -> String {
+        VM_NAMESPACE.try_with(Clone::clone).unwrap_or_default()
+    }
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum NamespaceScope {
+        /// Acts on the VM in the namespace the request names.
+        Selectable,
+        /// Only ever acts in the server's namespace; naming another one is refused.
+        ServerOnly,
+        /// Handles `namespace` itself, or has nothing to do with VMs.
+        Other,
+    }
+
+    fn namespace_scope(method: &str, route: &str) -> NamespaceScope {
+        match route.strip_prefix("/api").unwrap_or(route) {
+            "/vms/{name}/snapshot-schedules"
+            | "/templates/{name}/deploy"
+            | "/images/from-vm/{vm_name}"
+            | "/images/cloud/download"
+            | "/snapshots" => NamespaceScope::ServerOnly,
+            "/vms" if method != "GET" && method != "HEAD" => NamespaceScope::ServerOnly,
+            "/vms/{name}" | "/migrations/{id}" | "/migrations/{id}/cancel" => {
+                NamespaceScope::Selectable
+            }
+            r if r.starts_with("/vms/{name}/") => NamespaceScope::Selectable,
+            _ => NamespaceScope::Other,
+        }
+    }
+
+    /// Makes `?namespace=` on a VM route the namespace its handler acts in.
+    async fn scope_vm_namespace(
+        State(state): State<SharedState>,
+        matched: MatchedPath,
+        request: axum::extract::Request,
+        next: middleware::Next,
+    ) -> axum::response::Response {
+        let scope = namespace_scope(request.method().as_str(), matched.as_str());
+        if scope == NamespaceScope::Other {
+            return next.run(request).await;
+        }
+        let refuse = |code: &str, message: &str| err_json(400, code, message).into_response();
+        let Ok(Query(pairs)) = Query::<Vec<(String, String)>>::try_from_uri(request.uri()) else {
+            return refuse("INVALID_PARAMETER", "invalid query string");
+        };
+        // These routes take `namespace`, not `ns`.
+        if pairs.iter().any(|(k, _)| k == "ns") {
+            return refuse("INVALID_PARAMETER", "use 'namespace', not 'ns'");
+        }
+        let mut named = pairs.iter().filter(|(k, _)| k == "namespace");
+        let Some((_, namespace)) = named.next() else {
+            return next.run(request).await;
+        };
+        if named.next().is_some() || !is_valid_k8s_name(namespace) {
+            return refuse(
+                "INVALID_PARAMETER",
+                "'namespace' is not a valid Kubernetes name",
+            );
+        }
+        if scope == NamespaceScope::ServerOnly {
+            if *namespace != state.read().await.namespace {
+                return refuse(
+                    "NAMESPACE_NOT_SUPPORTED",
+                    "This action is only available in the server's own namespace",
+                );
+            }
+            return next.run(request).await;
+        }
+        VM_NAMESPACE
+            .scope(namespace.clone(), next.run(request))
+            .await
+    }
+
     // ── Kubernetes name validation (RFC 1123 DNS label) ──────────
 
     /// Validate that a string is a valid Kubernetes name (RFC 1123 DNS label).
@@ -596,12 +689,18 @@ pub mod web {
 
         if let Some(allowed) = identity.namespaces.as_deref() {
             let default_ns = state.read().await.namespace.clone();
-            if let Err(msg) = crate::api::auth::tenancy::check_namespace_access(
-                allowed,
-                &default_ns,
-                api_path,
-                request.uri().query(),
-            ) {
+            // The same decoding the handlers use.
+            let checked = match Query::<Vec<(String, String)>>::try_from_uri(request.uri()) {
+                Ok(Query(query)) => crate::api::auth::tenancy::check_namespace_access(
+                    allowed,
+                    &default_ns,
+                    method.as_str(),
+                    api_path,
+                    &query,
+                ),
+                Err(_) => Err("Invalid query string".to_string()),
+            };
+            if let Err(msg) = checked {
                 let (status, json) = err_json(403, "FORBIDDEN", &msg);
                 return (status, json).into_response();
             }
@@ -2191,6 +2290,10 @@ pub mod web {
                 post(billing_admin_invoice_void),
             )
             .route_layer(middleware::from_fn(validate_vm_path_name))
+            .route_layer(middleware::from_fn_with_state(
+                state.clone(),
+                scope_vm_namespace,
+            ))
             .fallback(fabric_not_implemented)
             .layer(TimeoutLayer::with_status_code(
                 StatusCode::REQUEST_TIMEOUT,
@@ -3016,6 +3119,7 @@ pub mod web {
         fn info() -> VmInfo {
             VmInfo {
                 name: "vm".into(),
+                namespace: "default".into(),
                 status: "Running".into(),
                 cpu: "2 cores".into(),
                 memory: "1Gi".into(),
@@ -3097,6 +3201,7 @@ pub mod web {
         };
         serde_json::json!({
             "name": info.name,
+            "namespace": info.namespace,
             "state": fabric_map_state(&info.status),
             "cpus": cpus,
             "memory": memory,
@@ -3106,23 +3211,65 @@ pub mod web {
         })
     }
 
-    async fn fabric_list_vms(State(state): State<SharedState>) -> impl IntoResponse {
+    struct ListedVm {
+        vm: crate::kube::types::VirtualMachine,
+        vmi: Option<crate::kube::types::VirtualMachineInstance>,
+    }
+
+    /// VMs this caller may see (every namespace unless one is named), each with its instance.
+    async fn listed_vms(
+        state: &SharedState,
+        identity: &crate::api::auth::AuthIdentity,
+        requested: Option<&str>,
+    ) -> anyhow::Result<(String, Vec<ListedVm>)> {
+        use futures_util::stream::{self, StreamExt};
+
         let s = state.read().await;
-        let namespace = s.namespace.clone();
+        let own = s.namespace.clone();
         let client = s.client();
-        match client.list_vms(&namespace).await {
-            Ok(vms) => {
-                let mut out = Vec::new();
-                for vm in &vms {
+        drop(s);
+        let requested = requested.filter(|n| !n.is_empty());
+        let vms = client
+            .list_visible_vms(&own, identity.namespaces.as_deref(), requested)
+            .await?;
+        let listed = stream::iter(vms)
+            .map(|mut vm| {
+                let client = client.clone();
+                let fallback = requested.unwrap_or(&own).to_string();
+                async move {
+                    let namespace = vm.metadata.namespace.get_or_insert(fallback).clone();
                     let name = vm.metadata.name.clone().unwrap_or_default();
                     let vmi = client.get_vmi(&namespace, &name).await.ok();
-                    let ip = vmi.as_ref().and_then(vmi_first_ip);
-                    out.push(fabric_vm_json_live(
-                        &VmInfo::from_vm_with_ip(vm, ip),
-                        vmi.as_ref().map(live_size),
-                        spec_guest_memory_mib(vm),
-                    ));
+                    ListedVm { vm, vmi }
                 }
+            })
+            .buffered(16)
+            .collect()
+            .await;
+        Ok((own, listed))
+    }
+
+    async fn fabric_list_vms(
+        State(state): State<SharedState>,
+        axum::Extension(identity): axum::Extension<crate::api::auth::AuthIdentity>,
+        Query(query): Query<VmQuery>,
+    ) -> impl IntoResponse {
+        match listed_vms(&state, &identity, query.namespace.as_deref()).await {
+            Ok((own, vms)) => {
+                let out: Vec<_> = vms
+                    .iter()
+                    .map(|ListedVm { vm, vmi }| {
+                        let ip = vmi.as_ref().and_then(vmi_first_ip);
+                        let info = VmInfo::from_vm_with_ip(vm, ip);
+                        let mut body = fabric_vm_json_live(
+                            &info,
+                            vmi.as_ref().map(live_size),
+                            spec_guest_memory_mib(vm),
+                        );
+                        body["local"] = serde_json::json!(info.namespace == own);
+                        body
+                    })
+                    .collect();
                 Json(out).into_response()
             }
             Err(e) => {
@@ -3137,7 +3284,8 @@ pub mod web {
         Path(name): Path<String>,
     ) -> impl IntoResponse {
         let s = state.read().await;
-        let namespace = s.namespace.clone();
+        let namespace = s.vm_namespace();
+        let own = s.namespace.clone();
         let client = s.client();
         match client.get_vm(&namespace, &name).await {
             Ok(vm) => {
@@ -3148,6 +3296,7 @@ pub mod web {
                     vmi.as_ref().map(live_size),
                     spec_guest_memory_mib(&vm),
                 );
+                body["local"] = serde_json::json!(namespace == own);
                 if let Ok(pfs) = client.list_port_forwards(&namespace, &name).await {
                     if let Some(obj) = body.as_object_mut() {
                         obj.insert(
@@ -3179,7 +3328,7 @@ pub mod web {
         Path(name): Path<String>,
     ) -> impl IntoResponse {
         let s = state.read().await;
-        let namespace = s.namespace.clone();
+        let namespace = s.vm_namespace();
         let client = s.client();
         drop(s);
         let result = client.start_vm(&namespace, &name).await;
@@ -3210,7 +3359,7 @@ pub mod web {
         Path(name): Path<String>,
     ) -> impl IntoResponse {
         let s = state.read().await;
-        let namespace = s.namespace.clone();
+        let namespace = s.vm_namespace();
         let client = s.client();
         drop(s);
         let result = client.stop_vm(&namespace, &name).await;
@@ -3241,7 +3390,7 @@ pub mod web {
         Path(name): Path<String>,
     ) -> impl IntoResponse {
         let s = state.read().await;
-        let namespace = s.namespace.clone();
+        let namespace = s.vm_namespace();
         let client = s.client();
         drop(s);
         let result = client.restart_vm(&namespace, &name).await;
@@ -3273,7 +3422,7 @@ pub mod web {
         Query(opts): Query<DeleteVmQuery>,
     ) -> impl IntoResponse {
         let s = state.read().await;
-        let namespace = s.namespace.clone();
+        let namespace = s.vm_namespace();
         let client = s.client();
         let kube = s.kube_client.client();
         drop(s);
@@ -3389,12 +3538,13 @@ pub mod web {
         Path(vm): Path<String>,
     ) -> impl IntoResponse {
         let s = state.read().await;
-        let namespace = s.namespace.clone();
+        let namespace = s.vm_namespace();
+        let client = s.kube_client.client();
         drop(s);
-        match crate::snapshots::SnapshotManager::new(&namespace).await {
-            Ok(manager) => match manager.list_snapshots_for_vm(&vm).await {
-                Ok(snapshots) => {
-                    let items: Vec<_> = snapshots
+        let manager = crate::snapshots::SnapshotManager::from_client(client, &namespace);
+        match manager.list_snapshots_for_vm(&vm).await {
+            Ok(snapshots) => {
+                let items: Vec<_> = snapshots
                         .into_iter()
                         .map(|s| {
                             let warning = s.captured_no_volumes().then(|| format!(
@@ -3414,15 +3564,10 @@ pub mod web {
                             })
                         })
                         .collect();
-                    Json(items).into_response()
-                }
-                Err(e) => {
-                    let (st, j) = err_json(500, "LIST_FAILED", &sanitize_error(&e));
-                    (st, j).into_response()
-                }
-            },
+                Json(items).into_response()
+            }
             Err(e) => {
-                let (st, j) = err_json(503, "SERVICE_UNAVAILABLE", &sanitize_error(&e));
+                let (st, j) = err_json(500, "LIST_FAILED", &sanitize_error(&e));
                 (st, j).into_response()
             }
         }
@@ -3748,23 +3893,17 @@ pub mod web {
 
     async fn list_vms_handler(
         State(state): State<SharedState>,
+        axum::Extension(identity): axum::Extension<crate::api::auth::AuthIdentity>,
         Query(query): Query<VmQuery>,
     ) -> impl IntoResponse {
-        let s = state.read().await;
-        let namespace = query
-            .namespace
-            .clone()
-            .unwrap_or_else(|| s.namespace.clone());
-        let client = s.client();
-
-        match client.list_vms(&namespace).await {
-            Ok(vms) => {
-                let mut vm_infos = Vec::with_capacity(vms.len());
-                for vm in &vms {
-                    let name = vm.metadata.name.clone().unwrap_or_default();
-                    let ip = client.get_vm_ip(&namespace, &name).await.unwrap_or(None);
-                    vm_infos.push(VmInfo::from_vm_with_ip(vm, ip));
-                }
+        match listed_vms(&state, &identity, query.namespace.as_deref()).await {
+            Ok((_, vms)) => {
+                let vm_infos: Vec<_> = vms
+                    .iter()
+                    .map(|ListedVm { vm, vmi }| {
+                        VmInfo::from_vm_with_ip(vm, vmi.as_ref().and_then(vmi_first_ip))
+                    })
+                    .collect();
                 let ctx = req_ctx(HttpMethod::GET, "/api/v1/vms");
                 ok_json(&ApiResponse::success(&vm_infos, &ctx.request_id))
             }
@@ -4677,7 +4816,7 @@ pub mod web {
     ) {
         let s = state.read().await;
         let user = audit_username(headers, &s.auth);
-        let namespace = s.namespace.clone();
+        let namespace = s.vm_namespace();
         drop(s);
         let message = with_via_marker(message, headers);
         record_audit_as(

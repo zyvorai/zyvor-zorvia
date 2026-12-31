@@ -9,9 +9,10 @@ import { getToken } from '../api/client'
 import { RotateCw } from 'lucide-react'
 import { AppleTerminalFrame } from './AppleTerminalFrame'
 import { MAC_TERMINAL_OPTIONS } from './terminalTheme'
+import { vmSocketPath, type VMKey } from '../utils/vmRef'
 
 interface SshTerminalProps {
-  vmName: string
+  vmName: VMKey
   user?: string
 }
 
@@ -46,10 +47,8 @@ export default function SshTerminal({ vmName, user = 'zorvia' }: SshTerminalProp
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const token = getToken()
-    const params = new URLSearchParams()
-    if (token) params.set('token', token)
-    params.set('user', sshUser)
-    const wsUrl = `${protocol}//${window.location.host}/ws/ssh/${vmName}?${params.toString()}`
+    const params: Record<string, string> = token ? { token, user: sshUser } : { user: sshUser }
+    const wsUrl = `${protocol}//${window.location.host}${vmSocketPath('ssh', vmName, params)}`
     const ws = new WebSocket(wsUrl)
     ws.binaryType = 'arraybuffer'
 

@@ -3,6 +3,10 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+import type { VMKey } from '../../utils/vmRef'
+
+const k = (name: string) => name as VMKey
+
 // ─── Mock client helpers ────────────────────────────────────────────────────────
 
 vi.mock('../client', () => ({
@@ -193,7 +197,7 @@ describe('backup', () => {
 
   it('snapshot schedule calls hit the /snapshot-schedules routes', async () => {
     const m = await import('../snapshots')
-    await m.listVMSnapshotSchedules('web1')
+    await m.listVMSnapshotSchedules(k('web1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/web1/snapshot-schedules')
     const req = { name: 'nightly', schedule_type: 'daily' as const, vm_names: ['web1'] }
     await m.createSnapshotSchedule(req)
@@ -219,31 +223,31 @@ describe('backup', () => {
 describe('firmware', () => {
   it('getFirmwareStatus calls apiGet', async () => {
     const { getFirmwareStatus } = await import('../firmware')
-    await getFirmwareStatus('vm1')
+    await getFirmwareStatus(k('vm1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/firmware/status')
   })
 
   it('enableUefi calls apiPostVoid', async () => {
     const { enableUefi } = await import('../firmware')
-    await enableUefi('vm1', { secure_boot: true })
+    await enableUefi(k('vm1'), { secure_boot: true })
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/firmware/uefi', { secure_boot: true })
   })
 
   it('enableSecureBoot calls apiPostVoid', async () => {
     const { enableSecureBoot } = await import('../firmware')
-    await enableSecureBoot('vm1')
+    await enableSecureBoot(k('vm1'))
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/firmware/secureboot')
   })
 
   it('disableSecureBoot calls apiDelete', async () => {
     const { disableSecureBoot } = await import('../firmware')
-    await disableSecureBoot('vm1')
+    await disableSecureBoot(k('vm1'))
     expect(mockApiDelete).toHaveBeenCalledWith('/api/vms/vm1/firmware/secureboot')
   })
 
   it('resetNvram calls apiPostVoid', async () => {
     const { resetNvram } = await import('../firmware')
-    await resetNvram('vm1')
+    await resetNvram(k('vm1'))
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/firmware/reset')
   })
 
@@ -259,19 +263,19 @@ describe('firmware', () => {
 describe('hotplug', () => {
   it('hotplugCpu calls apiPost', async () => {
     const { hotplugCpu } = await import('../hotplug')
-    await hotplugCpu('vm1', { count: 4 })
+    await hotplugCpu(k('vm1'), { count: 4 })
     expect(mockApiPost).toHaveBeenCalledWith('/api/vms/vm1/hotplug/cpu', { count: 4 })
   })
 
   it('hotplugMemory calls apiPost', async () => {
     const { hotplugMemory } = await import('../hotplug')
-    await hotplugMemory('vm1', { size_mb: 2048 })
+    await hotplugMemory(k('vm1'), { size_mb: 2048 })
     expect(mockApiPost).toHaveBeenCalledWith('/api/vms/vm1/hotplug/memory', { size_mb: 2048 })
   })
 
   it('hotplugDisk calls apiPost', async () => {
     const { hotplugDisk } = await import('../hotplug')
-    await hotplugDisk('vm1', { path: '/dev/sdb' })
+    await hotplugDisk(k('vm1'), { path: '/dev/sdb' })
     expect(mockApiPost).toHaveBeenCalledWith('/api/vms/vm1/hotplug/disk', { path: '/dev/sdb' })
   })
 
@@ -279,19 +283,19 @@ describe('hotplug', () => {
     const { hotremoveDisk } = await import('../hotplug')
     mockApiFetch.mockResolvedValue({ ok: true } as Response)
 
-    await hotremoveDisk('vm1', 'disk1')
+    await hotremoveDisk(k('vm1'), 'disk1')
     expect(mockApiFetch).toHaveBeenCalledWith('/api/vms/vm1/hotplug/disk/disk1', { method: 'DELETE' })
   })
 
   it('hotremoveDisk throws on failure', async () => {
     const { hotremoveDisk } = await import('../hotplug')
     mockApiFetch.mockResolvedValue({ ok: false } as Response)
-    await expect(hotremoveDisk('vm1', 'disk1')).rejects.toThrow('Failed to hot-remove disk')
+    await expect(hotremoveDisk(k('vm1'), 'disk1')).rejects.toThrow('Failed to hot-remove disk')
   })
 
   it('hotplugNic calls apiPost', async () => {
     const { hotplugNic } = await import('../hotplug')
-    await hotplugNic('vm1', { bridge: 'br0' })
+    await hotplugNic(k('vm1'), { bridge: 'br0' })
     expect(mockApiPost).toHaveBeenCalledWith('/api/vms/vm1/hotplug/nic', { bridge: 'br0' })
   })
 
@@ -299,14 +303,14 @@ describe('hotplug', () => {
     const { hotremoveNic } = await import('../hotplug')
     mockApiFetch.mockResolvedValue({ ok: true } as Response)
 
-    await hotremoveNic('vm1', 'nic1')
+    await hotremoveNic(k('vm1'), 'nic1')
     expect(mockApiFetch).toHaveBeenCalledWith('/api/vms/vm1/hotplug/nic/nic1', { method: 'DELETE' })
   })
 
   it('hotremoveNic throws on failure', async () => {
     const { hotremoveNic } = await import('../hotplug')
     mockApiFetch.mockResolvedValue({ ok: false } as Response)
-    await expect(hotremoveNic('vm1', 'nic1')).rejects.toThrow('Failed to hot-remove NIC')
+    await expect(hotremoveNic(k('vm1'), 'nic1')).rejects.toThrow('Failed to hot-remove NIC')
   })
 })
 
@@ -325,13 +329,13 @@ describe('images', () => {
 describe('migrations', () => {
   it('startMigration calls apiPost against the VM migrate route', async () => {
     const { startMigration } = await import('../migrations')
-    await startMigration('vm1')
+    await startMigration(k('vm1'))
     expect(mockApiPost).toHaveBeenCalledWith('/api/vms/vm1/migrate')
   })
 
   it('listVmMigrations calls apiGet', async () => {
     const { listVmMigrations } = await import('../migrations')
-    await listVmMigrations('vm1')
+    await listVmMigrations(k('vm1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/migrations')
   })
 
@@ -373,9 +377,9 @@ describe('passthrough', () => {
 describe('guestAgent', () => {
   it('getGuestAgent and getGuestInventory use the guest routes', async () => {
     const { getGuestAgent, getGuestInventory } = await import('../guestAgent')
-    await getGuestAgent('vm1')
+    await getGuestAgent(k('vm1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/guest/agent')
-    await getGuestInventory('vm1', 'packages')
+    await getGuestInventory(k('vm1'), 'packages')
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/guest/inventory/packages')
   })
 })
@@ -383,14 +387,14 @@ describe('guestAgent', () => {
 describe('snapshots', () => {
   it('listSnapshots calls apiGet', async () => {
     const { listSnapshots } = await import('../snapshots')
-    await listSnapshots('vm1')
+    await listSnapshots(k('vm1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/snapshots')
   })
 
   it('createSnapshot calls apiPost', async () => {
     const { createSnapshot } = await import('../snapshots')
     const req = { name: 'snap1' }
-    await createSnapshot('vm1', req)
+    await createSnapshot(k('vm1'), req)
     expect(mockApiPost).toHaveBeenCalledWith('/api/vms/vm1/snapshots', req)
   })
 
@@ -412,7 +416,7 @@ describe('snapshots', () => {
       headers: { get: () => 'application/json' },
       text: async () => body,
     } as unknown as Response)
-    const result = await createSnapshotWithRetry('vm1', { name: 'snap1' })
+    const result = await createSnapshotWithRetry(k('vm1'), { name: 'snap1' })
     expect(result.name).toBe('snap1')
   })
 
@@ -441,26 +445,26 @@ describe('snapshots', () => {
         headers: { get: () => 'application/json' },
         text: async () => body,
       } as unknown as Response)
-    const result = await createSnapshotWithRetry('vm1', { name: 'snap1' }, { delayMs: 1 })
+    const result = await createSnapshotWithRetry(k('vm1'), { name: 'snap1' }, { delayMs: 1 })
     expect(result.name).toBe('snap1')
     expect(mockApiFetch).toHaveBeenCalledTimes(2)
   })
 
   it('getSnapshot calls apiGet', async () => {
     const { getSnapshot } = await import('../snapshots')
-    await getSnapshot('vm1', 's1')
+    await getSnapshot(k('vm1'), 's1')
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/snapshots/s1')
   })
 
   it('deleteSnapshot calls apiDelete', async () => {
     const { deleteSnapshot } = await import('../snapshots')
-    await deleteSnapshot('vm1', 's1')
+    await deleteSnapshot(k('vm1'), 's1')
     expect(mockApiDelete).toHaveBeenCalledWith('/api/vms/vm1/snapshots/s1')
   })
 
   it('revertSnapshot calls apiPostVoid', async () => {
     const { revertSnapshot } = await import('../snapshots')
-    await revertSnapshot('vm1', 's1')
+    await revertSnapshot(k('vm1'), 's1')
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/snapshots/s1/revert')
   })
 
@@ -477,7 +481,7 @@ describe('vm', () => {
 
   it('getVM calls apiGet', async () => {
     const { getVM } = await import('../vm')
-    await getVM('vm1')
+    await getVM(k('vm1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1')
   })
 
@@ -490,52 +494,52 @@ describe('vm', () => {
 
   it('deleteVM keeps disks unless asked, and reports those left', async () => {
     const { deleteVM } = await import('../vm')
-    const result = await deleteVM('vm1')
+    const result = await deleteVM(k('vm1'))
     expect(apiDeleteForHeaders).toHaveBeenCalledWith('/api/vms/vm1')
     expect(result).toEqual({ disksKept: ['a', 'b'], disksFailed: [] })
-    await deleteVM('vm1', true)
+    await deleteVM(k('vm1'), true)
     expect(apiDeleteForHeaders).toHaveBeenCalledWith('/api/vms/vm1?delete_disks=true')
   })
 
   it('startVM calls apiPostVoid', async () => {
     const { startVM } = await import('../vm')
-    await startVM('vm1')
+    await startVM(k('vm1'))
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/start')
   })
 
   it('stopVM calls apiPostVoid', async () => {
     const { stopVM } = await import('../vm')
-    await stopVM('vm1')
+    await stopVM(k('vm1'))
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/stop')
   })
 
   it('restartVM calls apiPostVoid', async () => {
     const { restartVM } = await import('../vm')
-    await restartVM('vm1')
+    await restartVM(k('vm1'))
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/restart')
   })
 
   it('pauseVM calls apiPostVoid', async () => {
     const { pauseVM } = await import('../vm')
-    await pauseVM('vm1')
+    await pauseVM(k('vm1'))
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/pause')
   })
 
   it('resumeVM calls apiPostVoid', async () => {
     const { resumeVM } = await import('../vm')
-    await resumeVM('vm1')
+    await resumeVM(k('vm1'))
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/resume')
   })
 
   it('getMetrics calls apiGet', async () => {
     const { getMetrics } = await import('../vm')
-    await getMetrics('vm1')
+    await getMetrics(k('vm1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/metrics')
   })
 
   it('cloneVM calls apiPostVoid with defaults', async () => {
     const { cloneVM } = await import('../vm')
-    await cloneVM('vm1', 'vm1-clone')
+    await cloneVM(k('vm1'), 'vm1-clone')
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/clone', {
       target_name: 'vm1-clone',
       include_snapshots: false,
@@ -545,7 +549,7 @@ describe('vm', () => {
 
   it('cloneVM calls apiPostVoid with options', async () => {
     const { cloneVM } = await import('../vm')
-    await cloneVM('vm1', 'vm1-clone', { includeSnapshots: true, linkedClone: true })
+    await cloneVM(k('vm1'), 'vm1-clone', { includeSnapshots: true, linkedClone: true })
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/clone', {
       target_name: 'vm1-clone',
       include_snapshots: true,
@@ -555,19 +559,19 @@ describe('vm', () => {
 
   it('addTag calls apiPostVoid', async () => {
     const { addTag } = await import('../vm')
-    await addTag('vm1', 'prod')
+    await addTag(k('vm1'), 'prod')
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/tags', { tag: 'prod' })
   })
 
   it('removeTag calls apiDelete', async () => {
     const { removeTag } = await import('../vm')
-    await removeTag('vm1', 'prod')
+    await removeTag(k('vm1'), 'prod')
     expect(mockApiDelete).toHaveBeenCalledWith('/api/vms/vm1/tags/prod')
   })
 
   it('updateTags calls apiPutVoid', async () => {
     const { updateTags } = await import('../vm')
-    await updateTags('vm1', ['prod', 'web'])
+    await updateTags(k('vm1'), ['prod', 'web'])
     expect(mockApiPutVoid).toHaveBeenCalledWith('/api/vms/vm1/tags', { tags: ['prod', 'web'] })
   })
 })
@@ -601,37 +605,37 @@ describe('system', () => {
 
   it('setCpuPinning calls apiPostVoid', async () => {
     const { setCpuPinning } = await import('../system')
-    await setCpuPinning('vm1', { pinning: { type: 'Auto' } })
+    await setCpuPinning(k('vm1'), { pinning: { type: 'Auto' } })
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/cpu/pin', { pinning: { type: 'Auto' } })
   })
 
   it('removeCpuPinning calls apiDelete', async () => {
     const { removeCpuPinning } = await import('../system')
-    await removeCpuPinning('vm1')
+    await removeCpuPinning(k('vm1'))
     expect(mockApiDelete).toHaveBeenCalledWith('/api/vms/vm1/cpu/pin')
   })
 
   it('getCpuAffinity calls apiGet', async () => {
     const { getCpuAffinity } = await import('../system')
-    await getCpuAffinity('vm1')
+    await getCpuAffinity(k('vm1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/cpu/affinity')
   })
 
   it('setMemoryLimit calls apiPutVoid', async () => {
     const { setMemoryLimit } = await import('../system')
-    await setMemoryLimit('vm1', { limit_bytes: 4294967296 })
+    await setMemoryLimit(k('vm1'), { limit_bytes: 4294967296 })
     expect(mockApiPutVoid).toHaveBeenCalledWith('/api/vms/vm1/memory/limit', { limit_bytes: 4294967296 })
   })
 
   it('getMemoryUsage calls apiGet', async () => {
     const { getMemoryUsage } = await import('../system')
-    await getMemoryUsage('vm1')
+    await getMemoryUsage(k('vm1'))
     expect(mockApiGet).toHaveBeenCalledWith('/api/vms/vm1/memory/usage')
   })
 
   it('setMemoryBallooning calls apiPostVoid', async () => {
     const { setMemoryBallooning } = await import('../system')
-    await setMemoryBallooning('vm1', true)
+    await setMemoryBallooning(k('vm1'), true)
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/memory/balloon', { enabled: true })
   })
 
@@ -661,7 +665,7 @@ describe('system', () => {
 
   it('optimizeVM calls apiPost', async () => {
     const { optimizeVM } = await import('../system')
-    await optimizeVM('vm1')
+    await optimizeVM(k('vm1'))
     expect(mockApiPost).toHaveBeenCalledWith('/api/vms/vm1/optimize')
   })
 })

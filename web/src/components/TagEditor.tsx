@@ -6,9 +6,10 @@ import { X, Plus } from 'lucide-react'
 import { updateTags } from '../api/vm'
 import { useToastContext } from '../contexts/ToastContext'
 import { toastFailure } from '../utils/toastError'
+import { type VMKey } from '../utils/vmRef'
 
 interface TagEditorProps {
-  vmName: string
+  vmName: VMKey
   currentTags: string[]
   onClose: () => void
   onSuccess: () => void

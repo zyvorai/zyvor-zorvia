@@ -27,6 +27,7 @@ import { buildCloudConfig, cloudConfigHasNoLogin } from '../utils/cloudConfig'
 import SshKeyGenerator, { type GeneratedSshKey } from '../components/SshKeyGenerator'
 import { GenerateSecret, SuggestButton } from '../components/Generate'
 import { randomName, randomPassword } from '../utils/generate'
+import { isLocalVM } from '../utils/vmRef'
 
 interface DiskRow {
   name: string
@@ -1638,6 +1639,7 @@ function GoldenImageModal({ onClose, onCreated }: { onClose: () => void; onCreat
   useEffect(() => {
     let cancelled = false
     listVMs()
+      .then((all) => all.filter(isLocalVM))
       .then((data) => {
         if (cancelled) return
         setVms(data)

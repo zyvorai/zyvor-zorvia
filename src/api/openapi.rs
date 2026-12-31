@@ -322,7 +322,7 @@ pub fn generate_default_spec() -> OpenApiSpec {
         Operation {
             summary: "List virtual machines".to_string(),
             description: Some(
-                "Returns a list of all virtual machines in the namespace".to_string(),
+                "Returns the virtual machines of every namespace the caller may access, each with its namespace; ?namespace= limits the list to one".to_string(),
             ),
             operation_id: "listVMs".to_string(),
             tags: vec!["vms".to_string()],
@@ -330,7 +330,7 @@ pub fn generate_default_spec() -> OpenApiSpec {
                 name: "namespace".to_string(),
                 location: ParameterLocation::Query,
                 required: false,
-                description: "Filter by namespace".to_string(),
+                description: "Only this namespace (default: all namespaces)".to_string(),
                 schema_type: "string".to_string(),
             }],
             responses: {

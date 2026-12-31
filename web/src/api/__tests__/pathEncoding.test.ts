@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { hotremoveDisk } from '../hotplug'
 import { deleteUser } from '../users'
 import { getOperation } from '../operations'
+import type { VMKey } from '../../utils/vmRef'
 
 const storage = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', {
@@ -29,7 +30,7 @@ beforeEach(() => {
 
 describe('API path segments are URL-encoded', () => {
   it('encodes deviceId and vmName in hot-remove', async () => {
-    await hotremoveDisk('vm1', '../../users/x?y')
+    await hotremoveDisk('vm1' as VMKey, '../../users/x?y')
     expect(fetchMock.mock.calls[0][0]).toContain('/vms/vm1/hotplug/disk/..%2F..%2Fusers%2Fx%3Fy')
   })
 

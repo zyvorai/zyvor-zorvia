@@ -32,7 +32,7 @@ pub async fn fabric_migrate_vm(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     let result = client.migrate_vm(&namespace, &name).await;
@@ -72,7 +72,7 @@ pub async fn fabric_list_vm_migrations(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.list_migrations(&namespace, Some(&name)).await {
@@ -91,7 +91,7 @@ pub async fn fabric_get_migration(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.get_migration(&namespace, &id).await {
@@ -108,7 +108,7 @@ pub async fn fabric_cancel_migration(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
     match client.cancel_migration(&namespace, &id).await {

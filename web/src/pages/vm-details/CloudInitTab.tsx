@@ -12,6 +12,7 @@ import { toastFailure } from '../../utils/toastError'
 import { useToastContext } from '../../contexts/ToastContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { ZYVOR_AGENT_INSTALL } from '../../utils/guestAgentInstall'
+import { vmKey } from '../../utils/vmRef'
 
 // Installs the Zyvor guest agent, falling back to qemu-guest-agent. The guest downloads it
 // from the pinned GitHub release, so it needs outbound HTTPS.
@@ -43,7 +44,7 @@ export default function CloudInitTab({ vm }: { vm: VM }) {
     setSaving(true)
     setSubmitError(null)
     try {
-      await configureCloudInit(vm.name, {
+      await configureCloudInit(vmKey(vm), {
         instance_id: instanceId.trim(),
         hostname: hostname.trim(),
         user_data: userData.trim() || null,

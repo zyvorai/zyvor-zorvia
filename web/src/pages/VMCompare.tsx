@@ -9,6 +9,7 @@ import { PageHeader, EmptyState, DataTable } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { useToastContext } from '../contexts/ToastContext'
+import { vmKey, vmLabel, type VMKey } from '../utils/vmRef'
 
 interface CompareRow {
   label: string
@@ -41,8 +42,8 @@ function buildRows(source: VM, target: VM): CompareRow[] {
 export default function VMCompare() {
   const toast = useToastContext()
   const [vms, setVMs] = useState<VM[]>([])
-  const [sourceName, setSourceName] = useState('')
-  const [targetName, setTargetName] = useState('')
+  const [sourceName, setSourceName] = useState<VMKey | ''>('')
+  const [targetName, setTargetName] = useState<VMKey | ''>('')
   const [rows, setRows] = useState<CompareRow[] | null>(null)
   const [loadingVMs, setLoadingVMs] = useState(true)
   const [comparing, setComparing] = useState(false)
@@ -55,8 +56,8 @@ export default function VMCompare() {
     try {
       const list = await listVMs()
       setVMs(list)
-      if (!sourceName && list[0]) setSourceName(list[0].name)
-      if (!targetName && list[1]) setTargetName(list[1].name)
+      if (!sourceName && list[0]) setSourceName(vmKey(list[0]))
+      if (!targetName && list[1]) setTargetName(vmKey(list[1]))
     } catch (err) {
       setLoadError(formatUserError(err))
       toastFailure(toast, 'Failed to load VMs', err)
@@ -107,15 +108,15 @@ export default function VMCompare() {
             <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto] gap-4 items-end">
               <div>
                 <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Source VM</label>
-                <select aria-label="Source VM" value={sourceName} onChange={(e) => setSourceName(e.target.value)} className="input-field text-sm w-full">
-                  {vms.map(vm => <option key={vm.name} value={vm.name}>{vm.name}</option>)}
+                <select aria-label="Source VM" value={sourceName} onChange={(e) => setSourceName(e.target.value as VMKey)} className="input-field text-sm w-full">
+                  {vms.map(vm => <option key={vmKey(vm)} value={vmKey(vm)}>{vmLabel(vm)}</option>)}
                 </select>
               </div>
               <GitCompare className="hidden md:block w-5 h-5 text-[var(--zf-muted)] mb-2.5" />
               <div>
                 <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">Target VM</label>
-                <select aria-label="Target VM" value={targetName} onChange={(e) => setTargetName(e.target.value)} className="input-field text-sm w-full">
-                  {vms.map(vm => <option key={vm.name} value={vm.name}>{vm.name}</option>)}
+                <select aria-label="Target VM" value={targetName} onChange={(e) => setTargetName(e.target.value as VMKey)} className="input-field text-sm w-full">
+                  {vms.map(vm => <option key={vmKey(vm)} value={vmKey(vm)}>{vmLabel(vm)}</option>)}
                 </select>
               </div>
               <button

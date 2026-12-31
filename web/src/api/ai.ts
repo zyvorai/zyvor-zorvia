@@ -3,6 +3,7 @@
 
 import { apiPost } from './client'
 import { API_BASE_URL } from './config'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface AiDiagnosis {
   vm: string
@@ -13,6 +14,6 @@ export interface AiDiagnosis {
   evidence_sent: unknown
 }
 
-export async function diagnoseVm(name: string): Promise<AiDiagnosis> {
-  return apiPost<AiDiagnosis>(`${API_BASE_URL}/vms/${encodeURIComponent(name)}/ai/diagnose`)
+export async function diagnoseVm(name: VMKey): Promise<AiDiagnosis> {
+  return apiPost<AiDiagnosis>(vmApi(API_BASE_URL, name, '/ai/diagnose'))
 }

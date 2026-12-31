@@ -13,9 +13,19 @@ import { formatUserError } from '../utils/apiError'
 import { errorStatus, retryWithBackoff } from '../utils/retry'
 import { toastFailure } from '../utils/toastError'
 import { useToastContext } from '../contexts/ToastContext'
+import { inNamespace, vmKey, vmPath } from '../utils/vmRef'
 
 export default function Console() {
   const { name } = useParams<{ name: string }>()
+  const [searchParams] = useSearchParams()
+  if (!name) return null
+  const namespace = searchParams.get('namespace') ?? undefined
+  // Keyed, so no socket or state carries over to a same-named VM in another namespace.
+  return <VMConsole key={vmKey({ name, namespace })} name={name} namespace={namespace} />
+}
+
+function VMConsole({ name, namespace }: { name: string; namespace?: string }) {
+  const key = vmKey({ name, namespace })
   const navigate = useNavigate()
   const toast = useToastContext()
   const [searchParams] = useSearchParams()
@@ -29,12 +39,11 @@ export default function Console() {
   const [notFound, setNotFound] = useState(false)
 
   useEffect(() => {
-    if (!name) return
     const signal = { aborted: false }
     setLoadError(null)
     setNotFound(false)
     // Bounded backoff; a 404/4xx is final and is not retried.
-    retryWithBackoff(() => getVM(name), { attempts: 3, signal })
+    retryWithBackoff(() => getVM(key), { attempts: 3, signal })
       .catch((err) => {
         if (signal.aborted) return
         if (errorStatus(err) === 404) {
@@ -45,16 +54,14 @@ export default function Console() {
         toastFailure(toast, 'Could not open console', err)
       })
     return () => { signal.aborted = true }
-  }, [name, toast])
-
-  if (!name) return null
+  }, [key, toast])
 
   if (notFound) {
     return (
       <div role="alert" className="max-w-xl">
         <h1 className="text-2xl font-bold text-[var(--zf-ink)] mb-2">VM not found</h1>
         <p className="text-sm text-[var(--zf-muted)] mb-4">
-          There is no virtual machine named <strong>{name}</strong>.
+          There is no virtual machine named <strong>{name}</strong>{inNamespace({ name, namespace })}.
         </p>
         <button type="button" onClick={() => navigate('/app/vms')} className="zf-btn zf-btn-ghost">
           Back to virtual machines
@@ -72,7 +79,7 @@ export default function Console() {
         />
       )}
       <button
-        onClick={() => navigate(`/app/vms/${name}`)}
+        onClick={() => navigate(vmPath({ name, namespace }))}
         className="flex items-center gap-2 mb-6 text-[var(--zf-muted)] hover:text-[var(--zf-ink)] transition"
       >
         <ArrowLeft className="w-4 h-4" />
@@ -86,6 +93,7 @@ export default function Console() {
           </div>
           <div className="min-w-0">
             <h1 className="text-2xl font-bold text-[var(--zf-ink)] truncate">Console: {name}</h1>
+            {namespace && <p className="text-sm text-[var(--zf-muted)]">Namespace {namespace}</p>}
             <p className="text-sm text-[var(--zf-muted)] mt-1">Interactive access to this VM</p>
           </div>
         </div>
@@ -115,11 +123,11 @@ export default function Console() {
       </div>
 
       {mode === 'terminal' ? (
-        <Terminal vmName={name} />
+        <Terminal vmName={key} />
       ) : mode === 'vnc' ? (
-        <VNCViewer vmName={name} />
+        <VNCViewer vmName={key} />
       ) : (
-        <SshTerminal vmName={name} />
+        <SshTerminal vmName={key} />
       )}
     </div>
   )

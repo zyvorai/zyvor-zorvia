@@ -3,6 +3,7 @@
 
 import { API_BASE_URL } from './config'
 import { apiPost, apiFetch } from './client'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface HotplugCpuRequest {
   count: number
@@ -32,31 +33,31 @@ export interface HotplugApplyResult {
   restart_required?: boolean
 }
 
-export async function hotplugCpu(vmName: string, req: HotplugCpuRequest): Promise<HotplugApplyResult> {
-  return apiPost<HotplugApplyResult>(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/hotplug/cpu`, req)
+export async function hotplugCpu(vmName: VMKey, req: HotplugCpuRequest): Promise<HotplugApplyResult> {
+  return apiPost<HotplugApplyResult>(vmApi(API_BASE_URL, vmName, '/hotplug/cpu'), req)
 }
 
-export async function hotplugMemory(vmName: string, req: HotplugMemoryRequest): Promise<HotplugApplyResult> {
-  return apiPost<HotplugApplyResult>(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/hotplug/memory`, req)
+export async function hotplugMemory(vmName: VMKey, req: HotplugMemoryRequest): Promise<HotplugApplyResult> {
+  return apiPost<HotplugApplyResult>(vmApi(API_BASE_URL, vmName, '/hotplug/memory'), req)
 }
 
-export async function hotplugDisk(vmName: string, req: HotplugDiskRequest): Promise<unknown> {
-  return apiPost<unknown>(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/hotplug/disk`, req)
+export async function hotplugDisk(vmName: VMKey, req: HotplugDiskRequest): Promise<unknown> {
+  return apiPost<unknown>(vmApi(API_BASE_URL, vmName, '/hotplug/disk'), req)
 }
 
-export async function hotremoveDisk(vmName: string, deviceId: string): Promise<void> {
-  const res = await apiFetch(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/hotplug/disk/${encodeURIComponent(deviceId)}`, {
+export async function hotremoveDisk(vmName: VMKey, deviceId: string): Promise<void> {
+  const res = await apiFetch(vmApi(API_BASE_URL, vmName, `/hotplug/disk/${encodeURIComponent(deviceId)}`), {
     method: 'DELETE',
   })
   if (!res.ok) throw new Error('Failed to hot-remove disk')
 }
 
-export async function hotplugNic(vmName: string, req: HotplugNicRequest): Promise<unknown> {
-  return apiPost<unknown>(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/hotplug/nic`, req)
+export async function hotplugNic(vmName: VMKey, req: HotplugNicRequest): Promise<unknown> {
+  return apiPost<unknown>(vmApi(API_BASE_URL, vmName, '/hotplug/nic'), req)
 }
 
-export async function hotremoveNic(vmName: string, deviceId: string): Promise<void> {
-  const res = await apiFetch(`${API_BASE_URL}/vms/${encodeURIComponent(vmName)}/hotplug/nic/${encodeURIComponent(deviceId)}`, {
+export async function hotremoveNic(vmName: VMKey, deviceId: string): Promise<void> {
+  const res = await apiFetch(vmApi(API_BASE_URL, vmName, `/hotplug/nic/${encodeURIComponent(deviceId)}`), {
     method: 'DELETE',
   })
   if (!res.ok) throw new Error('Failed to hot-remove NIC')

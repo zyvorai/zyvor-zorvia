@@ -25,6 +25,7 @@ import {
   validateScheduleName,
 } from '../utils/snapshotSchedule'
 import ConfirmDialog from './ConfirmDialog'
+import { vmKey } from '../utils/vmRef'
 
 const FREQUENCIES: SnapshotScheduleFrequency[] = ['hourly', 'daily', 'weekly', 'monthly']
 
@@ -49,7 +50,7 @@ export default function SnapshotSchedules({ vmName, onChanged }: { vmName: strin
 
   const load = useCallback(async () => {
     try {
-      setSchedules(await listVMSnapshotSchedules(vmName))
+      setSchedules(await listVMSnapshotSchedules(vmKey({ name: vmName })))
       setError(null)
     } catch (err) {
       setError(formatUserError(err))

@@ -19,6 +19,7 @@ import { hintsForError } from '../utils/daemonHints'
 import { useConfirm } from '../hooks/useConfirm'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { PageHeader, EmptyState, DataTable, type DataTableColumn } from '../components/ui'
+import { vmKey, vmLabel, type VMKey } from '../utils/vmRef'
 
 const TERMINAL_PHASES: MigrationPhase[] = ['Succeeded', 'Failed']
 
@@ -43,7 +44,11 @@ export default function Migrations() {
       const vmList = await listVMs()
       setVms(vmList)
       const results = await Promise.all(
-        vmList.map((vm) => listVmMigrations(vm.name).catch(() => [] as MigrationStatus[])),
+        vmList.map((vm) =>
+          listVmMigrations(vmKey(vm))
+            .then((found) => found.map((m) => ({ ...m, namespace: vm.namespace })))
+            .catch(() => [] as MigrationStatus[]),
+        ),
       )
       setMigrations(results.flat())
       setLoadError(null)
@@ -58,10 +63,10 @@ export default function Migrations() {
     }
   }
 
-  const handleCancel = async (id: string) => {
+  const handleCancel = async (id: string, namespace?: string) => {
     if (!await confirm('Cancel Migration', 'Cancel this migration in progress? It may leave the VM in a partially-migrated state.', { variant: 'danger', confirmLabel: 'Cancel Migration' })) return
     try {
-      await cancelMigration(id)
+      await cancelMigration(id, namespace)
       toast.success('Migration cancelled')
       void loadAll(true)
     } catch (error) {
@@ -134,9 +139,9 @@ export default function Migrations() {
           <h2 className="text-xl font-semibold">Active Migrations</h2>
           {activeMigrations.map(migration => (
             <MigrationCard
-              key={migration.id}
+              key={`${migration.namespace ?? ''}/${migration.id}`}
               migration={migration}
-              onCancel={() => void handleCancel(migration.id)}
+              onCancel={() => void handleCancel(migration.id, migration.namespace)}
             />
           ))}
         </div>
@@ -158,7 +163,7 @@ export default function Migrations() {
               filterText={(m) => [m.vm_name, m.source_node, m.target_node, m.phase]}
               filterPlaceholder="Filter by VM or node…"
               rows={completedMigrations}
-              getRowKey={(migration) => migration.id}
+              getRowKey={(migration) => `${migration.namespace ?? ''}/${migration.id}`}
               bordered={false}
               emptyState={<EmptyState icon={<ArrowRightLeft className="w-10 h-10" />} title="No completed migrations yet" />}
             />
@@ -249,7 +254,7 @@ function StartMigrationDialog({
   onSuccess: () => void
 }) {
   const toast = useToastContext()
-  const [vmName, setVmName] = useState('')
+  const [vmName, setVmName] = useState<VMKey | ''>('')
   const [isStarting, setIsStarting] = useState(false)
 
   const handleStart = async () => {
@@ -276,12 +281,12 @@ function StartMigrationDialog({
         <label className="block text-xs font-medium text-[var(--zf-muted)] mb-1.5">VM</label>
         <select
           value={vmName}
-          onChange={(e) => setVmName(e.target.value)}
+          onChange={(e) => setVmName(e.target.value as VMKey)}
           className="input-field text-sm"
         >
           <option value="">Select a VM</option>
           {vms.map(vm => (
-            <option key={vm.name} value={vm.name}>{vm.name}</option>
+            <option key={vmKey(vm)} value={vmKey(vm)}>{vmLabel(vm)}</option>
           ))}
         </select>
       </div>

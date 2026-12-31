@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { apiGet, apiPost, apiPostVoid } from './client'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 const API_BASE = '/api'
 
@@ -20,6 +21,8 @@ export type MigrationPhase =
 export interface MigrationStatus {
   id: string
   vm_name: string
+  /** Set by the console, which asks VM by VM. */
+  namespace?: string
   phase: MigrationPhase
   source_node?: string
   target_node?: string
@@ -32,20 +35,22 @@ export interface MigrationStatus {
 
 /** Start a live migration for a VM. KubeVirt's scheduler selects the target
  * node automatically — there is no user-supplied host or URI. */
-export async function startMigration(vmName: string): Promise<MigrationStatus> {
-  return apiPost<MigrationStatus>(`${API_BASE}/vms/${encodeURIComponent(vmName)}/migrate`)
+export async function startMigration(vmName: VMKey): Promise<MigrationStatus> {
+  return apiPost<MigrationStatus>(vmApi(API_BASE, vmName, '/migrate'))
 }
 
-export async function listVmMigrations(vmName: string): Promise<MigrationStatus[]> {
-  return apiGet<MigrationStatus[]>(`${API_BASE}/vms/${encodeURIComponent(vmName)}/migrations`)
+export async function listVmMigrations(vmName: VMKey): Promise<MigrationStatus[]> {
+  return apiGet<MigrationStatus[]>(vmApi(API_BASE, vmName, '/migrations'))
 }
 
-export async function getMigration(id: string): Promise<MigrationStatus> {
-  return apiGet<MigrationStatus>(`${API_BASE}/migrations/${encodeURIComponent(id)}`)
+const inNamespace = (namespace?: string) => (namespace ? `?namespace=${encodeURIComponent(namespace)}` : '')
+
+export async function getMigration(id: string, namespace?: string): Promise<MigrationStatus> {
+  return apiGet<MigrationStatus>(`${API_BASE}/migrations/${encodeURIComponent(id)}${inNamespace(namespace)}`)
 }
 
-export async function cancelMigration(id: string): Promise<void> {
-  await apiPostVoid(`${API_BASE}/migrations/${encodeURIComponent(id)}/cancel`)
+export async function cancelMigration(id: string, namespace?: string): Promise<void> {
+  await apiPostVoid(`${API_BASE}/migrations/${encodeURIComponent(id)}/cancel${inNamespace(namespace)}`)
 }
 
 /** Mirrors crate::migration::assistant::{CheckType, CheckStatus, CheckSeverity, PreCheckResult} exactly (unit enums serialize as their variant name). */

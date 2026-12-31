@@ -10,6 +10,7 @@ import { useVMActions } from '../hooks/useVMActions'
 import { usePermissions } from '../hooks/usePermissions'
 import { getTagColor } from './TagEditor'
 import ConfirmDialog from './ConfirmDialog'
+import { inNamespace, vmKey, vmPath } from '../utils/vmRef'
 
 interface VMCardProps {
   vm: VM
@@ -23,12 +24,12 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const { canWrite } = usePermissions()
-  const { handleStart, handleStop, handleDelete, stopDialog } = useVMActions(vm.name, onUpdate)
+  const { handleStart, handleStop, handleDelete, stopDialog } = useVMActions(vmKey(vm), onUpdate)
   const navigate = useNavigate()
 
   const handleCardDoubleClick = (e: ReactMouseEvent) => {
     if ((e.target as HTMLElement).closest('a, button')) return
-    navigate(`/app/vms/${vm.name}/console`)
+    navigate(vmPath(vm, '/console'))
   }
 
   // Close menu on outside click
@@ -60,11 +61,11 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
           <i aria-hidden />
           {vm.state}
         </p>
-        <Link to={`/app/vms/${vm.name}`} className="zv-name">
+        <Link to={vmPath(vm)} className="zv-name">
           {vm.name}
         </Link>
         <p className="zv-spec">
-          {cpuCount(vm)} vCPU · {memoryLabel(vm)} · {vm.image}
+          {vm.namespace ? `${vm.namespace} · ` : ''}{cpuCount(vm)} vCPU · {memoryLabel(vm)} · {vm.image}
         </p>
         {vm.state === 'failed' && vm.last_error ? (
           <p className="zv-error" title={vm.last_error}>
@@ -91,7 +92,7 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
 
         <div className="zv-actions">
           {vm.state === 'running' && (
-            <Link to={`/app/vms/${vm.name}/console`} className="zf-btn zf-btn-ghost zv-pill">
+            <Link to={vmPath(vm, '/console')} className="zf-btn zf-btn-ghost zv-pill">
               Open console
             </Link>
           )}
@@ -120,14 +121,14 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
                 {showMenu && (
                   <div className="absolute right-0 bottom-full mb-1 w-44 bg-[var(--zf-surface)] border border-[var(--zf-hairline)] rounded-lg shadow-xl py-1 z-20">
                     <Link
-                      to={`/app/vms/${vm.name}`}
+                      to={vmPath(vm)}
                       className="flex items-center gap-2 px-3 py-2 text-sm text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       View Details
                     </Link>
                     <Link
-                      to={`/app/vms/${vm.name}/console`}
+                      to={vmPath(vm, '/console')}
                       className="flex items-center gap-2 px-3 py-2 text-sm text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] transition-colors"
                     >
                       <Terminal className="w-3.5 h-3.5" />
@@ -163,7 +164,7 @@ export default function VMCard({ vm, onUpdate, onManageTags }: VMCardProps) {
       {showDeleteConfirm && (
         <ConfirmDialog
           title="Delete Virtual Machine"
-          message={`Are you sure you want to delete VM '${vm.name}'? This action cannot be undone. Its snapshots that hold no disk data are deleted with it; snapshots with disk data are kept.`}
+          message={`Are you sure you want to delete VM '${vm.name}'${inNamespace(vm)}? This action cannot be undone. Its snapshots that hold no disk data are deleted with it; snapshots with disk data are kept.`}
           confirmLabel="Delete"
           variant="danger"
           requireText={vm.name}

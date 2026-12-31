@@ -17,7 +17,7 @@ pub async fn get_ha_policy_handler(
     Path(name): Path<String>,
 ) -> impl IntoResponse {
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 
@@ -60,7 +60,7 @@ pub async fn set_ha_policy_handler(
     }
 
     let s = state.read().await;
-    let namespace = s.namespace.clone();
+    let namespace = s.vm_namespace();
     let client = s.client();
     drop(s);
 

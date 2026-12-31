@@ -12,8 +12,10 @@ import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { useToastContext } from '../contexts/ToastContext'
+import { isLocalVM, vmKey, vmLabel, vmPath } from '../utils/vmRef'
 
-interface FavoriteVM { name: string; added_at: string }
+// `namespace` is absent on favorites saved before VMs from all namespaces were listed.
+interface FavoriteVM { name: string; namespace?: string; added_at: string }
 
 const STORAGE_KEY = 'zyvor_fabric_favorites'
 const LEGACY_STORAGE_KEY = 'vmspawnd_favorites'
@@ -54,34 +56,36 @@ export default function FavoriteVMs() {
 
   useEffect(() => { loadVMs() }, [])
 
-  const isFavorite = (name: string) => favorites.some(f => f.name === name)
+  const matches = (fav: FavoriteVM, vm: any) =>
+    fav.name === vm.name && (fav.namespace ? fav.namespace === vm.namespace : isLocalVM(vm))
+  const isFavorite = (vm: any) => favorites.some(f => matches(f, vm))
   const toggleFavorite = (vm: any) => {
     let updated: FavoriteVM[]
-    if (isFavorite(vm.name)) { updated = favorites.filter(f => f.name !== vm.name) }
-    else { updated = [...favorites, { name: vm.name, added_at: new Date().toISOString() }] }
+    if (isFavorite(vm)) { updated = favorites.filter(f => !matches(f, vm)) }
+    else { updated = [...favorites, { name: vm.name, namespace: vm.namespace, added_at: new Date().toISOString() }] }
     setFavorites(updated); saveFavorites(updated)
   }
 
   const matchesSearch = (vm: any) => !search || vm.name?.toLowerCase().includes(search.toLowerCase()) || (vm.state || '').toLowerCase().includes(search.toLowerCase())
-  const pinnedVMs = favorites.map(fav => vms.find(vm => vm.name === fav.name)).filter((vm): vm is any => vm != null && matchesSearch(vm))
-  const otherVMs = vms.filter(vm => !isFavorite(vm.name) && matchesSearch(vm))
+  const pinnedVMs = favorites.map(fav => vms.find(vm => matches(fav, vm))).filter((vm): vm is any => vm != null && matchesSearch(vm))
+  const otherVMs = vms.filter(vm => !isFavorite(vm) && matchesSearch(vm))
 
   const renderVMRow = (vm: any) => {
-    const starred = isFavorite(vm.name)
+    const starred = isFavorite(vm)
     return (
-      <div key={vm.name} className="flex items-center gap-3 p-3 rounded-xl border bg-[var(--zf-canvas)] border-[var(--zf-hairline)] hover:bg-[var(--zf-surface)] hover:border-[var(--zf-hairline)] transition-all">
+      <div key={vmKey(vm)} className="flex items-center gap-3 p-3 rounded-xl border bg-[var(--zf-canvas)] border-[var(--zf-hairline)] hover:bg-[var(--zf-surface)] hover:border-[var(--zf-hairline)] transition-all">
         <button onClick={() => toggleFavorite(vm)} className="flex-shrink-0 transition-colors" title={starred ? 'Remove from favorites' : 'Add to favorites'}>
           <Star className={`w-5 h-5 ${starred ? 'text-[var(--zf-warning)] fill-[var(--zf-warning)]' : 'text-[var(--zf-muted)] hover:text-[var(--zf-warning)]/60'}`} />
         </button>
         <div className="flex-1 min-w-0">
-          <Link to={`/app/vms/${vm.name}`} className="block text-sm font-medium text-[var(--zf-ink)] truncate hover:text-[var(--zf-link)] transition-colors">{vm.name}</Link>
+          <Link to={vmPath(vm)} className="block text-sm font-medium text-[var(--zf-ink)] truncate hover:text-[var(--zf-link)] transition-colors">{vmLabel(vm)}</Link>
           <div className="flex items-center gap-3 text-xs text-[var(--zf-muted)] mt-1">
             <span className="flex items-center gap-1"><Cpu className="h-3 w-3" />{vm.cpus || 0} vCPU</span>
             <span className="flex items-center gap-1"><HardDrive className="h-3 w-3" />{vm.memory ? (vm.memory > 1024 * 1024 ? (vm.memory / 1024 / 1024 / 1024).toFixed(1) : (vm.memory / 1024).toFixed(1)) : '0'} GB</span>
           </div>
         </div>
         <StatusBadge status={vm.state || 'unknown'} />
-        <Link to={`/app/vms/${vm.name}/console`} className="zf-btn zf-btn-ghost zf-btn-sm flex-shrink-0">
+        <Link to={vmPath(vm, '/console')} className="zf-btn zf-btn-ghost zf-btn-sm flex-shrink-0">
           <Monitor className="w-3.5 h-3.5" /> Console
         </Link>
       </div>

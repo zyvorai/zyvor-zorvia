@@ -3,6 +3,7 @@
 
 import { apiGet, apiPost, apiPostVoid, apiPutVoid, apiDelete } from './client'
 import { API_BASE_URL } from './config'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 export interface CpuCore {
   id: number
@@ -116,33 +117,33 @@ export async function getNumaPlacement(memoryMb: number, cpus: number): Promise<
 }
 
 // Set CPU pinning for a VM
-export async function setCpuPinning(vmName: string, request: SetCpuPinningRequest): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/cpu/pin`, request)
+export async function setCpuPinning(vmName: VMKey, request: SetCpuPinningRequest): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/cpu/pin'), request)
 }
 
 // Remove CPU pinning from a VM
-export async function removeCpuPinning(vmName: string): Promise<void> {
-  return apiDelete(`${API_BASE_URL}/vms/${vmName}/cpu/pin`)
+export async function removeCpuPinning(vmName: VMKey): Promise<void> {
+  return apiDelete(vmApi(API_BASE_URL, vmName, '/cpu/pin'))
 }
 
 // Get CPU affinity for a VM
-export async function getCpuAffinity(vmName: string): Promise<number[]> {
-  return apiGet<number[]>(`${API_BASE_URL}/vms/${vmName}/cpu/affinity`)
+export async function getCpuAffinity(vmName: VMKey): Promise<number[]> {
+  return apiGet<number[]>(vmApi(API_BASE_URL, vmName, '/cpu/affinity'))
 }
 
 // Set memory limit for a VM
-export async function setMemoryLimit(vmName: string, request: SetMemoryLimitRequest): Promise<void> {
-  return apiPutVoid(`${API_BASE_URL}/vms/${vmName}/memory/limit`, request)
+export async function setMemoryLimit(vmName: VMKey, request: SetMemoryLimitRequest): Promise<void> {
+  return apiPutVoid(vmApi(API_BASE_URL, vmName, '/memory/limit'), request)
 }
 
 // Get memory usage for a VM
-export async function getMemoryUsage(vmName: string): Promise<MemoryStats> {
-  return apiGet<MemoryStats>(`${API_BASE_URL}/vms/${vmName}/memory/usage`)
+export async function getMemoryUsage(vmName: VMKey): Promise<MemoryStats> {
+  return apiGet<MemoryStats>(vmApi(API_BASE_URL, vmName, '/memory/usage'))
 }
 
 // Enable/disable memory ballooning for a VM
-export async function setMemoryBallooning(vmName: string, enabled: boolean): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/memory/balloon`, { enabled })
+export async function setMemoryBallooning(vmName: VMKey, enabled: boolean): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/memory/balloon'), { enabled })
 }
 
 // Get hugepage info
@@ -186,6 +187,6 @@ export async function getOptimizationRecommendations(): Promise<OptimizationReco
 }
 
 // Auto-optimize a VM
-export async function optimizeVM(vmName: string): Promise<OptimizationResult> {
-  return apiPost<OptimizationResult>(`${API_BASE_URL}/vms/${vmName}/optimize`)
+export async function optimizeVM(vmName: VMKey): Promise<OptimizationResult> {
+  return apiPost<OptimizationResult>(vmApi(API_BASE_URL, vmName, '/optimize'))
 }

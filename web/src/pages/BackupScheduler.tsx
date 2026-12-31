@@ -20,6 +20,7 @@ import { PageHeader, EmptyState, DataTable, type DataTableColumn } from '../comp
 import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
+import { isLocalVM } from '../utils/vmRef'
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
@@ -48,7 +49,7 @@ export default function BackupScheduler() {
     setLoading(true)
     setLoadError(null)
     try {
-      const [policyList, vmList] = await Promise.all([listBackupPolicies(), listVMs()])
+      const [policyList, vmList] = await Promise.all([listBackupPolicies(), listVMs().then((all) => all.filter(isLocalVM))])
       setPolicies(policyList)
       setVms(vmList)
     } catch (err) {

@@ -3,6 +3,7 @@
 
 import { apiGet, apiPostVoid, apiDelete } from './client'
 import { API_BASE_URL } from './config'
+import { vmApi, type VMKey } from '../utils/vmRef'
 
 // USB Passthrough
 export interface USBDevice {
@@ -25,12 +26,12 @@ export async function listUSBDevices(): Promise<USBDevice[]> {
   return apiGet<USBDevice[]>(`${API_BASE_URL}/system/usb-devices`)
 }
 
-export async function attachUSB(vmName: string, req: USBAttachRequest): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/devices/usb`, req)
+export async function attachUSB(vmName: VMKey, req: USBAttachRequest): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/devices/usb'), req)
 }
 
-export async function detachUSB(vmName: string, vendorId: string, productId: string): Promise<void> {
-  return apiDelete(`${API_BASE_URL}/vms/${vmName}/devices/usb/${vendorId}:${productId}`)
+export async function detachUSB(vmName: VMKey, vendorId: string, productId: string): Promise<void> {
+  return apiDelete(vmApi(API_BASE_URL, vmName, `/devices/usb/${vendorId}:${productId}`))
 }
 
 // PCI Passthrough
@@ -56,12 +57,12 @@ export async function listPCIDevices(): Promise<PCIDevice[]> {
   return apiGet<PCIDevice[]>(`${API_BASE_URL}/system/pci-devices`)
 }
 
-export async function attachPCI(vmName: string, req: PCIAttachRequest): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/devices/pci`, req)
+export async function attachPCI(vmName: VMKey, req: PCIAttachRequest): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/devices/pci'), req)
 }
 
-export async function detachPCI(vmName: string, address: string): Promise<void> {
-  return apiDelete(`${API_BASE_URL}/vms/${vmName}/devices/pci/${encodeURIComponent(address)}`)
+export async function detachPCI(vmName: VMKey, address: string): Promise<void> {
+  return apiDelete(vmApi(API_BASE_URL, vmName, `/devices/pci/${encodeURIComponent(address)}`))
 }
 
 // Display/Graphics
@@ -74,12 +75,12 @@ export interface DisplayConfig {
   keymap?: string
 }
 
-export async function getDisplay(vmName: string): Promise<DisplayConfig> {
-  return apiGet<DisplayConfig>(`${API_BASE_URL}/vms/${vmName}/display`)
+export async function getDisplay(vmName: VMKey): Promise<DisplayConfig> {
+  return apiGet<DisplayConfig>(vmApi(API_BASE_URL, vmName, '/display'))
 }
 
-export async function updateDisplay(vmName: string, config: Partial<DisplayConfig>): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/display`, config)
+export async function updateDisplay(vmName: VMKey, config: Partial<DisplayConfig>): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/display'), config)
 }
 
 // Boot Configuration
@@ -92,12 +93,12 @@ export interface BootConfig {
   kernel_args?: string
 }
 
-export async function getBootConfig(vmName: string): Promise<BootConfig> {
-  return apiGet<BootConfig>(`${API_BASE_URL}/vms/${vmName}/boot`)
+export async function getBootConfig(vmName: VMKey): Promise<BootConfig> {
+  return apiGet<BootConfig>(vmApi(API_BASE_URL, vmName, '/boot'))
 }
 
-export async function updateBootConfig(vmName: string, config: Partial<BootConfig>): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/boot`, config)
+export async function updateBootConfig(vmName: VMKey, config: Partial<BootConfig>): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/boot'), config)
 }
 
 // CPU Model & Features
@@ -119,12 +120,12 @@ export async function listCPUModels(): Promise<CPUModel[]> {
   return apiGet<CPUModel[]>(`${API_BASE_URL}/system/cpu-models`)
 }
 
-export async function getCPUConfig(vmName: string): Promise<CPUModelConfig> {
-  return apiGet<CPUModelConfig>(`${API_BASE_URL}/vms/${vmName}/cpu-model`)
+export async function getCPUConfig(vmName: VMKey): Promise<CPUModelConfig> {
+  return apiGet<CPUModelConfig>(vmApi(API_BASE_URL, vmName, '/cpu-model'))
 }
 
-export async function updateCPUConfig(vmName: string, config: Partial<CPUModelConfig>): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/cpu-model`, config)
+export async function updateCPUConfig(vmName: VMKey, config: Partial<CPUModelConfig>): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/cpu-model'), config)
 }
 
 // VM Watchdog
@@ -133,12 +134,12 @@ export interface WatchdogConfig {
   action: 'reset' | 'shutdown' | 'poweroff' | 'pause' | 'none'
 }
 
-export async function getWatchdog(vmName: string): Promise<WatchdogConfig | null> {
-  return apiGet<WatchdogConfig | null>(`${API_BASE_URL}/vms/${vmName}/watchdog`)
+export async function getWatchdog(vmName: VMKey): Promise<WatchdogConfig | null> {
+  return apiGet<WatchdogConfig | null>(vmApi(API_BASE_URL, vmName, '/watchdog'))
 }
 
-export async function setWatchdog(vmName: string, config: WatchdogConfig): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/watchdog`, config)
+export async function setWatchdog(vmName: VMKey, config: WatchdogConfig): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/watchdog'), config)
 }
 
 // VM Serial Console
@@ -149,10 +150,10 @@ export interface SerialConfig {
   source_port?: number
 }
 
-export async function listSerials(vmName: string): Promise<SerialConfig[]> {
-  return apiGet<SerialConfig[]>(`${API_BASE_URL}/vms/${vmName}/serials`)
+export async function listSerials(vmName: VMKey): Promise<SerialConfig[]> {
+  return apiGet<SerialConfig[]>(vmApi(API_BASE_URL, vmName, '/serials'))
 }
 
-export async function addSerial(vmName: string, config: SerialConfig): Promise<void> {
-  return apiPostVoid(`${API_BASE_URL}/vms/${vmName}/serials`, config)
+export async function addSerial(vmName: VMKey, config: SerialConfig): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE_URL, vmName, '/serials'), config)
 }

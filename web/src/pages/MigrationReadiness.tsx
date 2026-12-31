@@ -10,6 +10,7 @@ import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { useToastContext } from '../contexts/ToastContext'
+import { isLocalVM } from '../utils/vmRef'
 
 function StatusIcon({ status }: { status: ReadinessCheck['status'] }) {
   if (status === 'Passed') {
@@ -47,7 +48,7 @@ export default function MigrationReadiness() {
     setLoadError(null)
     try {
       const [vmList, checkResults] = await Promise.all([
-        listVMs(),
+        listVMs().then((all) => all.filter(isLocalVM)),
         getMigrationReadiness(selectedVm || undefined, targetNode.trim() || undefined),
       ])
       setVms(vmList)
