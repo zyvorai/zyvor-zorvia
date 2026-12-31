@@ -93,7 +93,7 @@ export default function CiliumFlowControls({
           type="button"
           disabled={disabled || busy}
           onClick={() => void run('invert')}
-          className="px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-surface)] text-[var(--zf-ink)]"
+          className="zf-btn zf-btn-secondary zf-btn-sm"
           title="Swap allow/deny CIDRs and flip default allow"
         >
           Invert
@@ -124,7 +124,7 @@ export default function CiliumFlowControls({
           type="button"
           disabled={disabled || busy || !cidr.trim()}
           onClick={() => void run('block', { cidr: cidr.trim() })}
-          className="px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-danger)]/25 bg-[var(--zf-danger)]/10 text-[var(--zf-danger)]"
+          className="zf-btn zf-btn-danger zf-btn-sm"
         >
           Block
         </button>
@@ -132,7 +132,7 @@ export default function CiliumFlowControls({
           type="button"
           disabled={disabled || busy || !cidr.trim()}
           onClick={() => void run('allow', { cidr: cidr.trim(), port: port.trim() || undefined })}
-          className="px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-success)]/25 bg-[var(--zf-success)]/10 text-[var(--zf-success)]"
+          className="zf-btn zf-btn-primary zf-btn-sm"
         >
           Allow
         </button>
@@ -144,7 +144,7 @@ export default function CiliumFlowControls({
               key={t.id}
               type="button"
               disabled={disabled}
-              className="text-xs px-2 py-1 rounded-lg border border-[var(--zf-hairline)] bg-[var(--zf-canvas)] text-[var(--zf-ink)]"
+              className="zf-btn zf-btn-secondary zf-btn-xs"
               onClick={() => onTemplate(t.id)}
             >
               {t.label}
@@ -168,7 +168,7 @@ export default function CiliumFlowControls({
             />
             <button
               type="button"
-              className="px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-hairline)] text-[var(--zf-ink)]"
+              className="zf-btn zf-btn-secondary zf-btn-sm"
               onClick={async () => {
                 setBusy(true)
                 try {
@@ -185,7 +185,7 @@ export default function CiliumFlowControls({
             </button>
             <button
               type="button"
-              className="px-3 py-1.5 text-sm rounded-lg border border-[var(--zf-warning)]/25 bg-[var(--zf-warning)]/10 text-[var(--zf-ink)]"
+              className="zf-btn zf-btn-secondary zf-btn-sm"
               onClick={async () => {
                 setBusy(true)
                 try {

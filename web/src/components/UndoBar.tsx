@@ -21,7 +21,7 @@ export default function UndoBar({ pending, onUndo }: UndoBarProps) {
         <button
           type="button"
           onClick={onUndo}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--zf-link)]/10 border border-[var(--zf-link)]/30 text-[var(--zf-link)] text-xs font-medium hover:bg-[var(--zf-link)]/15 transition-colors"
+          className="zf-btn zf-btn-secondary zf-btn-xs"
         >
           <Undo2 className="w-3.5 h-3.5" />
           Undo

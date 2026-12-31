@@ -4,6 +4,10 @@
  * Shared polish for every console page: one content frame, one page-title scale, softer corners,
  * and a friendlier empty state. Loaded after main.css so it refines the older rules there. */
 
+/* Page header actions sit in one centred row that wraps, not stacked under each other. */
+.page-hero > div:last-child:not(:first-child) { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.page-hero > div:last-child:empty { display: none; }
+
 /* One content width and one left edge for every page. */
 .console-frame { width: 100%; max-width: 1360px; margin-inline: auto; }
 
@@ -83,4 +87,3 @@ a.vm-display:focus-visible { outline: 2px solid var(--zf-cta); outline-offset: 2
 .vm-details-list dl > div { display: flex; justify-content: space-between; gap: 1.5rem; padding: 1.125rem 0; border-bottom: 1px solid var(--zf-hairline); }
 .vm-details-list dt { color: var(--zf-muted); }
 .vm-details-list dd { margin: 0; text-align: right; color: var(--zf-ink); overflow-wrap: anywhere; min-width: 0; }
-.vm-hero .vm-head-actions .zf-btn-ghost { background: var(--zf-tile); }

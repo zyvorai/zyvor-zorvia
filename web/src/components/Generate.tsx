@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { copyText } from '../utils/copyText'
 
-const button = 'px-3 py-1.5 rounded-lg border border-[var(--zf-hairline)] text-xs'
+const button = 'zf-btn zf-btn-secondary zf-btn-xs'
 
 export function SuggestButton({ label, onClick }: { label: string; onClick: () => void }) {
   return <button type="button" className={`mt-2 ${button}`} onClick={onClick}>{label}</button>

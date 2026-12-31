@@ -56,7 +56,7 @@ export default function CopyButton({
     <button
       type="button"
       onClick={handleClick}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--zf-hairline)] text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] text-xs transition ${className}`}
+      className={`zf-btn zf-btn-secondary zf-btn-xs ${className}`}
     >
       {copied ? <Check className="w-3.5 h-3.5 text-[var(--zf-success)]" /> : <Copy className="w-3.5 h-3.5" />}
       {label}

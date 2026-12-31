@@ -18,19 +18,9 @@ type Props = {
   actions?: ReactNode
 }
 
-const toneStyles: Record<Tone, { border: string; bg: string; title: string; text: string }> = {
-  amber: {
-    border: 'border-amber-200',
-    bg: 'bg-amber-50',
-    title: 'text-amber-900',
-    text: 'text-amber-900/90',
-  },
-  red: {
-    border: 'border-red-200',
-    bg: 'bg-red-50',
-    title: 'text-red-900',
-    text: 'text-red-900/90',
-  },
+const toneStyles: Record<Tone, string> = {
+  amber: 'zf-tint-warning',
+  red: 'zf-tint-danger',
 }
 
 /** Actionable error panel with optional hints and technical details. */
@@ -45,23 +35,23 @@ export default function ErrorBanner({
   retryLabel = 'Retry',
   actions,
 }: Props) {
-  const s = toneStyles[tone]
+  const tint = toneStyles[tone]
   return (
-    <div className={`rounded-[12px] border ${s.border} ${s.bg} p-4 mb-4`} role="alert">
+    <div className={`rounded-[12px] border ${tint} p-4 mb-4`} role="alert">
       <div className="flex gap-3">
-        <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${s.title}`} />
+        <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
         <div className="min-w-0 flex-1">
-          <div className={`text-sm font-semibold ${s.title}`}>{title}</div>
-          <p className={`text-sm mt-1 ${s.text}`}>{headline}</p>
+          <div className="text-sm font-semibold">{title}</div>
+          <p className="text-sm mt-1">{headline}</p>
           {hints && hints.length > 0 && (
-            <ul className={`mt-2 text-sm list-disc pl-4 space-y-1 ${s.text}`}>
+            <ul className="mt-2 text-sm list-disc pl-4 space-y-1">
               {hints.map((h) => (
                 <li key={h}>{h}</li>
               ))}
             </ul>
           )}
           {technicalDetail && (
-            <pre className={`mt-2 text-xs overflow-x-auto opacity-80 font-mono whitespace-pre-wrap ${s.text}`}>
+            <pre className="mt-2 text-xs overflow-x-auto opacity-80 font-mono whitespace-pre-wrap">
               {technicalDetail}
             </pre>
           )}

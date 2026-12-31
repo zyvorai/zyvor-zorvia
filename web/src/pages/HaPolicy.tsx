@@ -81,7 +81,7 @@ export default function HaPolicy() {
           Loading…
         </div>
       ) : !loadError ? (
-        <div className="bg-[var(--zf-surface)] rounded-xl border border-[var(--zf-hairline)] overflow-hidden">
+        <div className="bg-[var(--zf-surface)] rounded-xl border border-[var(--zf-hairline)] overflow-x-auto">
           <DataTable
             columns={[
               { key: 'vm', header: 'VM', className: 'px-5', render: (row) => <span className="font-medium text-[var(--zf-ink)]">{row.vm.name}</span> },
@@ -91,6 +91,7 @@ export default function HaPolicy() {
                 render: (row) => (
                   <div className="flex items-center gap-2">
                     <select
+                      style={{ minWidth: '10rem' }}
                       aria-label={`Eviction strategy for ${row.vm.name}`}
                       value={row.strategy ?? ''}
                       onChange={(e) => handleChange(row.vm.name, (e.target.value || null) as EvictionStrategy | null)}

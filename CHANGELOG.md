@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apps: **Keep for** 1, 2 or 24 hours when deploying (the default is forever). The server removes an expired app and its Service, and its generated password Secret when there is no volume; volumes, and the Secret needed to reuse them, are kept. The page shows the time left with **Keep** and **Extend**. New routes (`cluster.admin`): `POST /api/v1/apps/{ns}/{name}/undo` and `/expiry`. No new Kubernetes permissions.
 
 ### Fixed
+- Web console: buttons share one blue style (filled for the main action, outlined pills for secondary ones such as Refresh); destructive actions stay red.
+- Web console: page header actions sit in one row, the top navigation no longer runs into the logo and search button on laptop widths, and error banners follow the dark theme.
 - The search box icon on Favorites no longer sits on top of the text. The table search box gets the same room for its icon and clear button.
 - Deleting a VM no longer leaves its disks behind without saying so. The console offers "Also delete its disks" (off by default), and `DELETE .../vms/{name}?delete_disks=true` does the same. A disk is still kept if it is a golden image, another VM uses it, or a clone is still copying from it. The reply names the disks kept (`x-zorvia-disks-kept`, or `disks` in the `/api/v1` body).
 - A VM name in the URL that Kubernetes cannot hold returns 400 instead of "Internal server error".

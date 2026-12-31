@@ -232,7 +232,7 @@ export default function VMDetails() {
           {canAdmin && (
             <button
               onClick={() => setShowDeleteConfirm(true)}
-              className="p-1.5 rounded-lg text-[var(--zf-link)] hover:text-[var(--zf-link-hover)] hover:bg-[var(--zf-link)]/10 transition-colors"
+              className="p-1.5 rounded-lg text-[var(--zf-danger)] hover:bg-[var(--zf-danger)]/10 transition-colors"
               title="Delete VM"
             >
               <Trash2 className="w-4 h-4" />

@@ -120,14 +120,14 @@ export default function ChangePassword() {
               logout()
               navigate('/sign-in', { replace: true })
             }}
-            className="text-sm text-[var(--zf-muted)] underline"
+            className="zf-btn zf-btn-ghost zf-btn-sm"
           >
             Sign out
           </button>
           <button
             type="submit"
             disabled={submitting || !current || !next || !confirm}
-            className="rounded-lg bg-[var(--zf-ink)] px-4 py-2 text-sm font-medium text-[var(--zf-canvas)] disabled:opacity-50"
+            className="zf-btn zf-btn-primary zf-btn-sm"
           >
             {submitting ? 'Saving…' : 'Change password'}
           </button>
