@@ -37,6 +37,8 @@ const CONSOLE_PATHS = [
   '/app/alerts',
   '/app/webhooks',
   '/app/access-control',
+  '/app/two-factor',
+  '/app/api-tokens',
   '/app/compliance',
   '/app/security',
   '/app/capacity',

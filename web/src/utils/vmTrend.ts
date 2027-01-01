@@ -6,7 +6,7 @@ import { vmKey, type VMKey, type VMRef } from './vmRef'
 
 /** CPU usage history as plain numbers for a sparkline; [] when the VM reports none. */
 export function cpuSeries(m: Pick<VMMetrics, 'history'> | null | undefined): number[] {
-  return (m?.history ?? []).map((p) => p.cpu_usage).filter((n) => Number.isFinite(n))
+  return (m?.history ?? []).map((p) => p.cpu_usage).filter((n): n is number => Number.isFinite(n))
 }
 
 /** Only running VMs have a live trend; cap the fan-out so a large fleet does not flood the API. */

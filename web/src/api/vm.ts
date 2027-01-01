@@ -154,15 +154,16 @@ export interface CreateVMFeatures {
 
 export interface VMMetricsPoint {
   ts: string
-  cpu_usage: number
-  memory_usage: number
-  disk_usage: number
+  /** null when nothing measured it. */
+  cpu_usage: number | null
+  memory_usage: number | null
+  disk_usage: number | null
 }
 
 export interface VMMetrics {
-  cpu_usage: number
-  memory_usage: number
-  disk_usage: number
+  cpu_usage: number | null
+  memory_usage: number | null
+  disk_usage: number | null
   network_rx: number
   network_tx: number
   hostname?: string

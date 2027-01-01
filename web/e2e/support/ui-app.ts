@@ -23,6 +23,7 @@ export const APP_ROUTES = [
   'ha-policy', 'volumes', 'network-policies', 'compliance', 'security', 'cost-estimator', 'capacity', 'zones',
   'analytics', 'optimizer', 'templates', 'changelog', 'schedules', 'webhooks', 'alerts', 'warm-pools', 'storage',
   'databridge', 'quotas', 'compare', 'batch-import', 'windows', 'access-control', 'devices', 'apps', 'pods',
+  'two-factor', 'api-tokens',
   'pods/zorvia-system/zorvia-api-6d9f7c5b84-k2x8m/logs',
 ].map((r) => (r ? `/app/${r}` : '/app'))
 

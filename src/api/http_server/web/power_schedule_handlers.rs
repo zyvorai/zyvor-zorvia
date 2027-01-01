@@ -222,6 +222,16 @@ async fn run_due_power_schedules(namespace: &str, client: &crate::kube::KubeClie
             PowerAction::Stop => client.stop_vm(namespace, &schedule.vm_name).await,
             PowerAction::Restart => client.restart_vm(namespace, &schedule.vm_name).await,
         };
+        super::webhook_handlers::dispatch_webhook_event(
+            match schedule.action {
+                PowerAction::Start => crate::api::webhooks::WebhookEvent::VMStarted,
+                PowerAction::Stop => crate::api::webhooks::WebhookEvent::VMStopped,
+                PowerAction::Restart => crate::api::webhooks::WebhookEvent::VMRestarted,
+            },
+            &schedule.vm_name,
+            result.is_ok(),
+        )
+        .await;
         match result {
             Ok(_) => log::info!(
                 "Power scheduler: {} VM '{}' (schedule '{}')",

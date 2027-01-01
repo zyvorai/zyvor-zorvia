@@ -23,6 +23,7 @@ export interface UserInfo {
   username: string
   role: string
   must_change_password?: boolean
+  totp_enabled?: boolean
 }
 
 const API_BASE = '/api/v1'

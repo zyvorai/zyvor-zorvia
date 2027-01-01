@@ -152,9 +152,9 @@ pub fn parse_prom_query_api(body: &serde_json::Value, vm: &str) -> Vec<PromSampl
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MetricsPoint {
     pub ts: String,
-    pub cpu_usage: f64,
-    pub memory_usage: u64,
-    pub disk_usage: u64,
+    pub cpu_usage: Option<f64>,
+    pub memory_usage: Option<u64>,
+    pub disk_usage: Option<u64>,
 }
 
 pub struct MetricsRing {
@@ -272,9 +272,9 @@ ignored_metric 1
             "web-01",
             MetricsPoint {
                 ts: "t".into(),
-                cpu_usage: 1.0,
-                memory_usage: 2,
-                disk_usage: 3,
+                cpu_usage: Some(1.0),
+                memory_usage: Some(2),
+                disk_usage: None,
             },
         );
         assert_eq!(ring.history("web-01").len(), 1);

@@ -48,7 +48,7 @@ export default function Analytics() {
 
   useEffect(() => { fetchTop(metric) }, [fetchTop, metric])
 
-  const maxValue = Math.max(1, ...rows.map(r => r[metric]))
+  const maxValue = Math.max(1, ...rows.map(r => r[metric] ?? 0))
 
   return (
     <div className="space-y-6">
@@ -77,7 +77,7 @@ export default function Analytics() {
           Loading…
         </div>
       ) : !loadError && rows.length === 0 ? (
-        <EmptyState icon={<BarChart3 className="w-8 h-8" />} title="No VMs found" description="Create a VM to see usage rankings here." />
+        <EmptyState icon={<BarChart3 className="w-8 h-8" />} title="No usage measured" description="No VM has a figure for this metric. Usage comes from the guest agent, the Kubernetes metrics API or Prometheus." />
       ) : !loadError ? (
         <div className="bg-[var(--zf-surface)] rounded-xl border border-[var(--zf-hairline)] p-5 space-y-3">
           {rows.map(row => (
@@ -86,11 +86,11 @@ export default function Analytics() {
               <div className="flex-1 bg-[var(--zf-canvas)] rounded-full h-6 overflow-hidden">
                 <div
                   className="bg-[var(--zf-link)] h-full rounded-full transition-all"
-                  style={{ width: `${Math.max(5, (row[metric] / maxValue) * 100)}%` }}
+                  style={{ width: `${Math.max(5, ((row[metric] ?? 0) / maxValue) * 100)}%` }}
                 />
               </div>
               {/* Beside the bar, not in it: a short bar cannot hold its own number. */}
-              <span className="text-xs text-[var(--zf-ink)] font-medium whitespace-nowrap tabular-nums w-16 shrink-0 text-right">{formatValue(metric, row[metric])}</span>
+              <span className="text-xs text-[var(--zf-ink)] font-medium whitespace-nowrap tabular-nums w-16 shrink-0 text-right">{formatValue(metric, row[metric] ?? 0)}</span>
               <span className="text-[10px] text-[var(--zf-muted)] w-20 shrink-0">{row.source}</span>
             </div>
           ))}

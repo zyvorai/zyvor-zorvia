@@ -388,11 +388,17 @@ impl WebhookManager {
         if ids.is_empty() {
             return;
         }
+        let mut results = Vec::with_capacity(ids.len());
         for id in ids {
             let Some(config) = self.webhooks.get(&id).cloned() else {
                 continue;
             };
-            let success = deliver_with_retry(&config, payload).await;
+            results.push((id, deliver_with_retry(&config, payload).await));
+        }
+        // Retries can take minutes; reload so webhooks added or removed in the
+        // meantime are not overwritten by this older copy.
+        *self = Self::load();
+        for (id, success) in results {
             if let Some(w) = self.webhooks.get_mut(&id) {
                 w.record_delivery(success);
             }

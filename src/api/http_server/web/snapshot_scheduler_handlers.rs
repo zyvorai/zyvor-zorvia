@@ -293,8 +293,20 @@ async fn run_due_snapshot_schedules(state: &SharedState) {
                     "Snapshot scheduler: snapshot {snap_name} for VM '{vm}' (schedule '{}')",
                     schedule.name
                 );
+                super::webhook_handlers::dispatch_webhook_event(
+                    crate::api::webhooks::WebhookEvent::SnapshotCreated,
+                    vm,
+                    true,
+                )
+                .await;
                 prune_scheduled(&manager, vm, &schedule).await;
             } else if let Err(e) = result {
+                super::webhook_handlers::dispatch_webhook_event(
+                    crate::api::webhooks::WebhookEvent::SnapshotCreated,
+                    vm,
+                    false,
+                )
+                .await;
                 log::error!(
                     "Snapshot scheduler: snapshot for VM '{vm}' (schedule '{}') failed: {e:#}",
                     schedule.name

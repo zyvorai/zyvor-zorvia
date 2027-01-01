@@ -16,6 +16,8 @@ const ROUTES = [
   '/app/pods',
   '/app/security',
   '/app/access-control',
+  '/app/two-factor',
+  '/app/api-tokens',
   '/app/changelog',
 ] as const
 

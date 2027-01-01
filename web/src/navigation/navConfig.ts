@@ -44,6 +44,7 @@ import {
   BadgeCheck,
   LifeBuoy,
   Package,
+  Smartphone,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -189,6 +190,8 @@ export const TOP_MEGA_GROUPS: { label: string; items: NavItem[] }[] = [
         blurb: 'Users, roles, and MFA.',
         adminOnly: true,
       },
+      { label: 'Two-factor sign-in', path: '/app/two-factor', icon: Smartphone, blurb: 'Authenticator app for your account.' },
+      { label: 'API Tokens', path: '/app/api-tokens', icon: KeyRound, blurb: 'Keys for scripts and CI.', adminOnly: true },
       { label: 'Certificates', path: '/app/certificates', icon: BadgeCheck, blurb: 'TLS inventory, expiry alerts, cert-manager renew (experimental).', adminOnly: true, feature: 'certificates' },
       { label: 'Compliance', path: '/app/compliance', icon: ClipboardList, blurb: 'Compliance posture board.' },
       { label: 'Security', path: '/app/security', icon: ShieldQuestion, blurb: 'Security findings and risk.' },

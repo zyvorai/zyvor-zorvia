@@ -3972,6 +3972,8 @@ pub mod web {
             result.as_ref().err().map(client_error_message),
         )
         .await;
+        webhook_handlers::dispatch_webhook_event(WebhookEvent::VMStarted, &name, result.is_ok())
+            .await;
         match result {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::POST, "/api/v1/vms/{ns}/{name}/start");
@@ -4008,6 +4010,8 @@ pub mod web {
             result.as_ref().err().map(client_error_message),
         )
         .await;
+        webhook_handlers::dispatch_webhook_event(WebhookEvent::VMStopped, &name, result.is_ok())
+            .await;
         match result {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::POST, "/api/v1/vms/{ns}/{name}/stop");
@@ -4044,6 +4048,8 @@ pub mod web {
             result.as_ref().err().map(client_error_message),
         )
         .await;
+        webhook_handlers::dispatch_webhook_event(WebhookEvent::VMRestarted, &name, result.is_ok())
+            .await;
         match result {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::POST, "/api/v1/vms/{ns}/{name}/restart");
@@ -4098,6 +4104,8 @@ pub mod web {
             result.as_ref().err().map(client_error_message),
         )
         .await;
+        webhook_handlers::dispatch_webhook_event(WebhookEvent::VMDeleted, &name, result.is_ok())
+            .await;
         match result {
             Ok(_) => {
                 let ctx = req_ctx(HttpMethod::DELETE, "/api/v1/vms/{ns}/{name}");

@@ -756,6 +756,7 @@ pub async fn me_handler(State(auth): State<SharedAuth>, headers: HeaderMap) -> i
             "username": c.username,
             "role": role_str(&c.role),
             "must_change_password": must_change,
+            "totp_enabled": auth.db.get_by_id(&c.sub).ok().flatten().is_some_and(|u| u.totp_enabled),
         }))
         .into_response(),
         None => err(StatusCode::UNAUTHORIZED, "Invalid token").into_response(),
