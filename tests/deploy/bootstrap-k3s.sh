@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+# Copyright 2027 Zyvor AI Labs · https://zyvor.dev
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 # Checks that the k3s step of deploy/remote-deploy.sh --bootstrap never installs over an
 # existing cluster. The step is cut out of the script and run against fake tools.

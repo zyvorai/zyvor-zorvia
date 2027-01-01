@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+# Copyright 2027 Zyvor AI Labs · https://zyvor.dev
 # SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 # Checks deploy/set-atlas-url.sh against a fake kubectl. Run: tests/deploy/set-atlas-url.sh
 set -euo pipefail
