@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS app: a View menu (Reload, Back, Forward, zoom, Open in Browser, Show Server Log), a server log kept in the app's data folder, and **Save & Restart** in Settings.
 
 ### Fixed
+- Node usage now includes virtual machines from every namespace, matching the VM list: the Dashboard's memory and vCPU tiles, Capacity, Zones and the Placement Advisor. A service account limited to one namespace still counts that one. Memory counts `domain.memory.guest` where set. Rebalance suggestions show each VM's namespace.
 -- macOS app: downloads (RDP files, logs, YAML, keys) and links that open a new window now work; the window has a normal title bar, so it can be moved and no longer covers the console's navigation; sign-in, theme and favorites survive a restart.
 - macOS app: quitting during startup no longer leaves the server running; a keychain read that fails no longer replaces the stored password; secrets are no longer passed to `security` as arguments; a copied password is cleared after 60 seconds; a release build never runs a server binary from outside the app; a damaged settings file no longer falls back to the local cluster; `~` in the kubeconfig path works.
  Web console: page text no longer shows sharply through the top bar while you scroll. The bar now blurs what is behind it in Chrome and is a little more solid.
