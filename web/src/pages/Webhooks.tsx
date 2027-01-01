@@ -17,8 +17,8 @@ import { randomSecret } from '../utils/generate'
 
 const EVENTS = [
   'vm.created', 'vm.deleted', 'vm.started', 'vm.stopped', 'vm.restarted', 'vm.failed',
-  'snapshot.created', 'snapshot.restored', 'backup.completed', 'backup.failed',
-  'migration.started', 'migration.completed',
+  'snapshot.created', 'snapshot.restored', 'migration.started',
+  'alert.triggered', 'alert.resolved',
 ]
 
 export default function Webhooks() {

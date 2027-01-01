@@ -67,10 +67,12 @@ export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab
   }, [vmId, vm.name, vm.namespace, vm.state])
 
   // A reply without the numbers counts as "not measured", never as a crash.
-  const measured = typeof metrics?.cpu_usage === 'number' && typeof metrics.memory_usage === 'number'
-  const usage = running && metrics && measured && hasUsageData(metrics) ? metrics : null
+  // Each figure stands alone: one may be measured and the other not.
+  const usage = running && metrics && hasUsageData(metrics) ? metrics : null
+  const cpu = usage?.cpu_usage ?? null
+  const memory = usage?.memory_usage ?? null
   const noUsage = !running ? 'Shown while the VM is running' : metrics ? 'Needs the guest agent or Prometheus' : 'Loading'
-  const usedMiB = usage ? usage.memory_usage / (1024 * 1024) : null
+  const usedMiB = memory === null ? null : memory / (1024 * 1024)
   const latestSnapshot = snapshots?.length ? snapshots.map((s) => s.created).sort().at(-1) : undefined
   const step = nextStep(vm, snapshots?.length ?? null, canWrite)
 
@@ -109,8 +111,8 @@ export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab
       )}
 
       <section className="vm-stats" aria-label="Live usage">
-        <Stat label="Processor" value={usage ? usage.cpu_usage.toFixed(1) : null} unit="%" percent={usage?.cpu_usage}>
-          {usage ? `of ${cpuCount(vm)} vCPU` : noUsage}
+        <Stat label="Processor" value={cpu === null ? null : cpu.toFixed(1)} unit="%" percent={cpu ?? undefined}>
+          {cpu === null ? noUsage : `of ${cpuCount(vm)} vCPU`}
         </Stat>
         <Stat
           label="Memory"
@@ -118,7 +120,7 @@ export default function OverviewTab({ vm, canWrite, onStart, onResume, onOpenTab
           unit={usedMiB !== null && usedMiB >= 1024 ? 'GB' : 'MB'}
           percent={usedMiB !== null && vm.memory > 0 ? (usedMiB / vm.memory) * 100 : undefined}
         >
-          {usage ? `of ${memoryLabel(vm)}` : noUsage}
+          {memory === null ? noUsage : `of ${memoryLabel(vm)}`}
         </Stat>
         <Stat label="Snapshots" value={snapshots ? String(snapshots.length) : null}>
           {latestSnapshot ? `Latest ${new Date(latestSnapshot).toLocaleString()}` : snapshots ? 'None yet' : 'Not available'}

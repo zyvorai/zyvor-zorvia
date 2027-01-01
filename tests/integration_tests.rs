@@ -1599,7 +1599,7 @@ fn test_guest_metrics_and_dv_wait_classifier() {
         Some(&json!({"items": [{"usedBytes": 1, "totalBytes": 2}]})),
     );
     assert_eq!(m.hostname.as_deref(), Some("n1"));
-    assert_eq!(m.cpu_usage, 11.0);
+    assert_eq!(m.cpu_usage, Some(11.0));
     assert_eq!(
         classify_data_volume_phase(Some("Succeeded")),
         DataVolumeWait::Ready

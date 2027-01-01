@@ -349,7 +349,7 @@ function ActionBtn({ onClick, color, icon: Icon, label }: {
   )
 }
 
-interface MetricsPoint { time: string; cpu: number; memory: number; disk_read: number; disk_write: number; net_rx: number; net_tx: number }
+interface MetricsPoint { time: string; cpu: number | null; memory: number | null; disk_read: number | null; disk_write: number | null; net_rx: number; net_tx: number }
 
 function MetricsTab({ vm }: { vm: VM }) {
   const vmId = vmKey(vm)
@@ -362,13 +362,15 @@ function MetricsTab({ vm }: { vm: VM }) {
       try {
         const m = await getMetrics(vmId)
         setLatest(m)
-        const memoryPct = (bytes: number) =>
-          vm.memory > 0 ? (bytes / (vm.memory * 1024 * 1024)) * 100 : 0
+        // A missing figure leaves a gap in the chart rather than a zero.
+        const round = (n: number | null) => (n === null ? null : parseFloat(n.toFixed(1)))
+        const memoryPct = (bytes: number | null) =>
+          bytes !== null && vm.memory > 0 ? (bytes / (vm.memory * 1024 * 1024)) * 100 : null
         if (m.history && m.history.length > 1) {
           setHistory(m.history.map((p) => ({
             time: new Date(p.ts).toLocaleTimeString(),
-            cpu: parseFloat(p.cpu_usage.toFixed(1)),
-            memory: parseFloat(memoryPct(p.memory_usage).toFixed(1)),
+            cpu: round(p.cpu_usage),
+            memory: round(memoryPct(p.memory_usage)),
             disk_read: p.disk_usage,
             disk_write: p.disk_usage,
             net_rx: m.network_rx,
@@ -377,8 +379,8 @@ function MetricsTab({ vm }: { vm: VM }) {
         } else {
           setHistory((prev) => [...prev.slice(-29), {
             time: new Date().toLocaleTimeString(),
-            cpu: parseFloat(m.cpu_usage.toFixed(1)),
-            memory: parseFloat(memoryPct(m.memory_usage).toFixed(1)),
+            cpu: round(m.cpu_usage),
+            memory: round(memoryPct(m.memory_usage)),
             disk_read: m.disk_usage,
             disk_write: m.disk_usage,
             net_rx: m.network_rx,
@@ -411,7 +413,7 @@ function MetricsTab({ vm }: { vm: VM }) {
           <Activity className="w-10 h-10 text-[var(--zf-muted)] mx-auto mb-3" />
           <p className="text-sm font-medium text-[var(--zf-ink)]">No usage numbers for this VM yet</p>
           <p className="text-sm text-[var(--zf-muted)] mt-1 max-w-xl mx-auto">
-            CPU, memory and network figures come from the Zyvor guest agent or from Prometheus. Neither is
+            CPU and memory figures come from the Zyvor guest agent, the Kubernetes metrics API or Prometheus. None is
             reporting for this VM, so nothing is drawn rather than showing zeros. Create the VM with the
             guest agent enabled, or configure Prometheus, to see live charts.
           </p>
@@ -437,8 +439,8 @@ function MetricsTab({ vm }: { vm: VM }) {
         </p>
       )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <MetricStat label="CPU" value={latest ? `${latest.cpu_usage.toFixed(1)}%` : '--'} color="blue" />
-        <MetricStat label="Memory" value={latest && vm.memory > 0 ? `${((latest.memory_usage / (vm.memory * 1024 * 1024)) * 100).toFixed(1)}%` : '--'} color="emerald" />
+        <MetricStat label="CPU" value={typeof latest?.cpu_usage === 'number' ? `${latest.cpu_usage.toFixed(1)}%` : '--'} color="blue" />
+        <MetricStat label="Memory" value={typeof latest?.memory_usage === 'number' && vm.memory > 0 ? `${((latest.memory_usage / (vm.memory * 1024 * 1024)) * 100).toFixed(1)}%` : '--'} color="emerald" />
         <MetricStat label="Net RX" value={latest ? `${(latest.network_rx / 1024).toFixed(1)} KB/s` : '--'} color="purple" />
         <MetricStat label="Net TX" value={latest ? `${(latest.network_tx / 1024).toFixed(1)} KB/s` : '--'} color="orange" />
       </div>

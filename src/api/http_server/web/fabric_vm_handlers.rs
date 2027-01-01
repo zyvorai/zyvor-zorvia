@@ -1299,6 +1299,12 @@ pub async fn fabric_clone_vm(
         create_result.as_ref().err().map(|e| sanitize_error(e)),
     )
     .await;
+    super::webhook_handlers::dispatch_webhook_event(
+        WebhookEvent::VMCreated,
+        &body.target_name,
+        create_result.is_ok(),
+    )
+    .await;
     match create_result {
         Ok(_) => {
             // The router cancels a request after 30 s, and a copy can take much longer:
@@ -1393,6 +1399,12 @@ pub async fn fabric_create_snapshot(
         &vm,
         result.is_ok(),
         result.as_ref().err().map(client_error_message),
+    )
+    .await;
+    super::webhook_handlers::dispatch_webhook_event(
+        WebhookEvent::SnapshotCreated,
+        &vm,
+        result.is_ok(),
     )
     .await;
     match result {
@@ -1492,6 +1504,12 @@ pub async fn fabric_revert_snapshot(
         result.clone().err(),
     )
     .await;
+    super::webhook_handlers::dispatch_webhook_event(
+        WebhookEvent::SnapshotRestored,
+        &vm,
+        result.is_ok(),
+    )
+    .await;
     match result {
         Ok(_) => StatusCode::NO_CONTENT.into_response(),
         Err(raw) => {
@@ -1504,21 +1522,73 @@ pub async fn fabric_revert_snapshot(
     }
 }
 
-/// Real per-VM usage numbers -- guest-agent reported stats, falling back to
-/// a Prometheus env-file sample when present. Shared by `fabric_vm_metrics`
-/// and the Analytics/ResourceOptimizer aggregation handlers so both read
-/// usage the exact same way instead of two slightly different code paths.
+/// One VM's usage. A figure is `None` when nothing measured it.
+pub(crate) struct VmUsage {
+    pub cpu_percent: Option<f64>,
+    pub memory_bytes: Option<u64>,
+    pub disk_bytes: Option<u64>,
+    pub source: &'static str,
+    pub guest: crate::kube::guest_metrics::GuestMetrics,
+}
+
+impl VmUsage {
+    /// Memory used as a percentage of what the guest reports, else of `vm_bytes`.
+    pub fn memory_percent(&self, vm_bytes: Option<f64>) -> Option<f64> {
+        let total = match self.guest.memory_available {
+            0 => vm_bytes?,
+            n => n as f64,
+        };
+        (total > 0.0)
+            .then(|| {
+                (self.memory_bytes? as f64 / total * 100.0)
+                    .clamp(0.0, 100.0)
+                    .into()
+            })
+            .flatten()
+    }
+}
+
+/// Utilisation from the Kubernetes metrics API, then Prometheus if configured
+/// (the autoscaler's source). `None` when neither has a fresh sample.
+async fn cluster_load(
+    client: &crate::kube::KubeClient,
+    namespace: &str,
+    name: &str,
+    load_metric: crate::autoscaler::reconcile::LoadMetric,
+) -> Option<(f64, &'static str)> {
+    use crate::autoscaler::reconcile::{LoadSource, LoopTarget, TargetKind};
+    let target: LoopTarget = LoopTarget {
+        id: "usage".into(),
+        kind: TargetKind::VmCpu,
+        namespace: namespace.into(),
+        name: name.into(),
+        metric_vms: Vec::new(),
+        load_metric,
+        min: 1,
+        max: 1,
+        step: 1,
+        scale_up_threshold: 80.0,
+        scale_down_threshold: 30.0,
+        required_samples: 1,
+        cooldown_secs: 0,
+    };
+    let sample = crate::autoscaler::telemetry::TelemetryLoadSource::from_env(client)
+        .load(&target)
+        .await
+        .ok()?;
+    Some((sample.percent, sample.source))
+}
+
+/// Per-VM usage: guest-agent figures first, then cluster telemetry for what the
+/// agent did not report. Shared by `fabric_vm_metrics`, the alert loop and the
+/// Analytics/ResourceOptimizer handlers so all read usage the same way.
 pub(crate) async fn quick_vm_usage(
     client: &crate::kube::KubeClient,
     namespace: &str,
     name: &str,
-) -> (
-    f64,
-    u64,
-    u64,
-    &'static str,
-    crate::kube::guest_metrics::GuestMetrics,
-) {
+) -> VmUsage {
+    use crate::autoscaler::reconcile::LoadMetric;
+    use crate::autoscaler::telemetry::{KubeSizing, VmSizing};
     let osinfo = client
         .get_vmi_subresource_json(namespace, name, "guestosinfo")
         .await
@@ -1534,22 +1604,42 @@ pub(crate) async fn quick_vm_usage(
     } else {
         "kubevirt-status"
     };
-    let mut cpu_usage = gm.cpu_usage;
-    let mut memory_usage = gm.memory_usage;
-    let mut disk_usage = gm.disk_usage;
-    if let Some((pcpu, pmem, pdisk)) = crate::kube::prom::samples_from_env_file(name) {
-        if pcpu > 0.0 || cpu_usage == 0.0 {
-            cpu_usage = pcpu;
+    let mut cpu_percent = gm.cpu_usage;
+    let mut memory_bytes = (gm.memory_usage > 0).then_some(gm.memory_usage);
+    let mut disk_bytes = (gm.disk_total > 0).then_some(gm.disk_usage);
+
+    if cpu_percent.is_none() {
+        if let Some((pct, from)) = cluster_load(client, namespace, name, LoadMetric::Cpu).await {
+            cpu_percent = Some(pct);
+            source = from;
         }
+    }
+    if memory_bytes.is_none() {
+        if let Some((pct, from)) = cluster_load(client, namespace, name, LoadMetric::Memory).await {
+            if let Ok(size) = KubeSizing(client.clone()).size(namespace, name).await {
+                memory_bytes = Some((pct / 100.0 * size.memory_bytes) as u64);
+                source = from;
+            }
+        }
+    }
+    // Lab override. Its CPU field is a seconds counter, not a percentage, so unused.
+    if let Some((_, pmem, pdisk)) = crate::kube::prom::samples_from_env_file(name) {
         if pmem > 0 {
-            memory_usage = pmem;
+            memory_bytes = Some(pmem);
+            source = "prometheus";
         }
         if pdisk > 0 {
-            disk_usage = pdisk;
+            disk_bytes = Some(pdisk);
+            source = "prometheus";
         }
-        source = "prometheus";
     }
-    (cpu_usage, memory_usage, disk_usage, source, gm)
+    VmUsage {
+        cpu_percent,
+        memory_bytes,
+        disk_bytes,
+        source,
+        guest: gm,
+    }
 }
 
 pub async fn fabric_vm_metrics(
@@ -1600,8 +1690,13 @@ pub async fn fabric_vm_metrics(
         .and_then(|v| v.status.as_ref())
         .and_then(|st| st.node_name.clone());
 
-    let (cpu_usage, memory_usage, disk_usage, source, gm) =
-        quick_vm_usage(&client, &namespace, &name).await;
+    let VmUsage {
+        cpu_percent: cpu_usage,
+        memory_bytes: memory_usage,
+        disk_bytes: disk_usage,
+        source,
+        guest: gm,
+    } = quick_vm_usage(&client, &namespace, &name).await;
     let point = crate::kube::prom::MetricsPoint {
         ts: chrono::Utc::now().to_rfc3339(),
         cpu_usage,

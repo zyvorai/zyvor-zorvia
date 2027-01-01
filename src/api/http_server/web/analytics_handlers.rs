@@ -60,16 +60,18 @@ pub async fn analytics_top_vms_handler(
     let mut rows = Vec::with_capacity(vms.len());
     for vm in &vms {
         let name = vm.metadata.name.clone().unwrap_or_default();
-        let (cpu_usage, memory_usage, disk_usage, source, _gm) =
-            super::fabric_vm_handlers::quick_vm_usage(&client, &namespace, &name).await;
+        let usage = super::fabric_vm_handlers::quick_vm_usage(&client, &namespace, &name).await;
         rows.push(json!({
             "vm_name": name,
-            "cpu_usage": cpu_usage,
-            "memory_usage": memory_usage,
-            "disk_usage": disk_usage,
-            "source": source,
+            "cpu_usage": usage.cpu_percent,
+            "memory_usage": usage.memory_bytes,
+            "disk_usage": usage.disk_bytes,
+            "source": usage.source,
         }));
     }
+
+    // A VM with no measurement of this metric has no place in a ranking.
+    rows.retain(|r| r.get(metric).and_then(|v| v.as_f64()).is_some());
 
     rows.sort_by(|a, b| {
         let av = a.get(metric).and_then(|v| v.as_f64()).unwrap_or(0.0);

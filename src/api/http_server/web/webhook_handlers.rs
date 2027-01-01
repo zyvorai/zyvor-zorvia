@@ -144,11 +144,17 @@ pub async fn test_webhook_handler(Path(id): Path<String>) -> impl IntoResponse {
     Json(json!({ "delivered": true, "success": success })).into_response()
 }
 
-/// Fires a real webhook delivery for `event` -- reads and re-saves the
-/// persisted `WebhookManager` (delivery stats change), same pattern as
-/// `record_audit`. Only mutating VM lifecycle actions call this today.
+/// Delivers in the background: a slow or dead receiver, with its retries, must
+/// not hold up the request or the alert loop that raised the event.
+fn send(event: WebhookEvent, payload: WebhookPayload) {
+    tokio::spawn(async move {
+        WebhookManager::load().dispatch(&event, &payload).await;
+    });
+}
+
+/// Fires a webhook delivery for a VM operation. A failed operation is sent as
+/// `vm.failed`.
 pub(crate) async fn dispatch_webhook_event(event: WebhookEvent, vm_name: &str, success: bool) {
-    let mut mgr = WebhookManager::load();
     let actual_event = if success {
         event
     } else {
@@ -156,5 +162,44 @@ pub(crate) async fn dispatch_webhook_event(event: WebhookEvent, vm_name: &str, s
     };
     let mut payload = WebhookPayload::new(&actual_event);
     payload.add_data("vm_name", vm_name);
-    mgr.dispatch(&actual_event, &payload).await;
+    send(actual_event, payload);
+}
+
+fn alert_payload(
+    event: &WebhookEvent,
+    alert: &crate::observability::alerts::Alert,
+) -> WebhookPayload {
+    let mut payload = WebhookPayload::new(event);
+    payload.add_data("rule_name", alert.rule_name.clone());
+    payload.add_data("severity", format!("{:?}", alert.severity).to_lowercase());
+    payload.add_data("message", alert.message.clone());
+    if let Some(vm) = alert.labels.get("vm_name") {
+        payload.add_data("vm_name", vm.clone());
+    }
+    payload
+}
+
+pub(crate) fn dispatch_alert_event(
+    event: WebhookEvent,
+    alert: &crate::observability::alerts::Alert,
+) {
+    let payload = alert_payload(&event, alert);
+    send(event, payload);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::observability::alerts::{Alert, AlertSeverity};
+
+    #[test]
+    fn alert_payload_names_rule_and_vm() {
+        let mut alert = Alert::new("r1", "hot", AlertSeverity::Critical).with_message("too hot");
+        alert.add_label("vm_name", "web");
+        let p = alert_payload(&WebhookEvent::AlertTriggered, &alert);
+        assert_eq!(p.event, "alert.triggered");
+        assert_eq!(p.data["vm_name"], "web");
+        assert_eq!(p.data["severity"], "critical");
+        assert_eq!(p.data["message"], "too hot");
+    }
 }

@@ -60,6 +60,8 @@ const Templates = lazy(() => import('./pages/Templates'))
 const Changelog = lazy(() => import('./pages/Changelog'))
 const Schedules = lazy(() => import('./pages/Schedules'))
 const Webhooks = lazy(() => import('./pages/Webhooks'))
+const ApiTokens = lazy(() => import('./pages/ApiTokens'))
+const TwoFactor = lazy(() => import('./pages/TwoFactor'))
 const Alerts = lazy(() => import('./pages/Alerts'))
 const WarmPools = lazy(() => import('./pages/WarmPools'))
 const AccessControl = lazy(() => import('./pages/AccessControl'))
@@ -162,6 +164,8 @@ function ConsoleRoutes() {
             <Route path="changelog" element={<Changelog />} />
             <Route path="schedules" element={<Schedules />} />
             <Route path="webhooks" element={<Webhooks />} />
+            <Route path="two-factor" element={<TwoFactor />} />
+            <Route path="api-tokens" element={<AdminRoute><ApiTokens /></AdminRoute>} />
             <Route path="alerts" element={<Alerts />} />
             <Route path="warm-pools" element={<WarmPools />} />
             <Route path="storage" element={<RookStorage />} />

@@ -73,32 +73,33 @@ pub async fn resource_optimizer_handler(State(state): State<SharedState>) -> imp
     };
 
     let mut recommendations = Vec::new();
+    let mut unmeasured = 0u32;
     for vm in &vms {
         let name = vm.metadata.name.clone().unwrap_or_default();
         let cpu_cores = vm_cpu_cores(vm);
         let memory_gib = vm_memory_gib(vm);
         let cost = estimated_monthly_cost(cpu_cores as f64, memory_gib);
 
-        let (cpu_usage, memory_usage, _disk_usage, _source, gm) =
-            super::fabric_vm_handlers::quick_vm_usage(&client, &namespace, &name).await;
-        let memory_usage_percent = if gm.memory_available > 0 {
-            (memory_usage as f64 / gm.memory_available as f64 * 100.0).clamp(0.0, 100.0)
-        } else if memory_gib > 0.0 {
-            (memory_usage as f64 / (memory_gib * 1024.0 * 1024.0 * 1024.0) * 100.0)
-                .clamp(0.0, 100.0)
-        } else {
-            0.0
+        let usage = super::fabric_vm_handlers::quick_vm_usage(&client, &namespace, &name).await;
+        // An unmeasured VM is not an idle one: recommend nothing for it.
+        let Some(cpu_usage) = usage.cpu_percent else {
+            unmeasured += 1;
+            continue;
         };
+        let memory_usage_percent = usage
+            .memory_percent((memory_gib > 0.0).then_some(memory_gib * 1024.0 * 1024.0 * 1024.0));
 
-        if let Some(rec) = OptimizationEngine::analyze_right_sizing(
-            &name,
-            cpu_cores,
-            memory_gib.round().max(1.0) as u32,
-            cpu_usage,
-            memory_usage_percent,
-            cost,
-        ) {
-            recommendations.push(rec);
+        if let Some(memory_usage_percent) = memory_usage_percent {
+            if let Some(rec) = OptimizationEngine::analyze_right_sizing(
+                &name,
+                cpu_cores,
+                memory_gib.round().max(1.0) as u32,
+                cpu_usage,
+                memory_usage_percent,
+                cost,
+            ) {
+                recommendations.push(rec);
+            }
         }
 
         let days_running = vm
@@ -119,6 +120,7 @@ pub async fn resource_optimizer_handler(State(state): State<SharedState>) -> imp
 
     Json(json!({
         "recommendations": recommendations,
+        "unmeasured_vms": unmeasured,
         "cost_basis": {
             "cpu_per_core_hour": cpu_rate(),
             "memory_per_gb_hour": memory_rate(),

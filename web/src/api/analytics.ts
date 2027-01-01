@@ -8,9 +8,10 @@ import { apiGet } from './client'
  * ranked across the whole fleet. */
 export interface TopVmEntry {
   vm_name: string
-  cpu_usage: number
-  memory_usage: number
-  disk_usage: number
+  /** null when unmeasured; rows always carry the metric they are ranked by. */
+  cpu_usage: number | null
+  memory_usage: number | null
+  disk_usage: number | null
   source: string
 }
 

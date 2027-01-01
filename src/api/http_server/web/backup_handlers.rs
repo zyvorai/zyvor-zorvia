@@ -164,7 +164,14 @@ pub(crate) async fn run_backup(
     if let Some(desc) = description {
         config = config.with_description(desc);
     }
-    manager.create_snapshot(&config).await
+    let result = manager.create_snapshot(&config).await;
+    super::webhook_handlers::dispatch_webhook_event(
+        crate::api::webhooks::WebhookEvent::SnapshotCreated,
+        vm_name,
+        result.is_ok(),
+    )
+    .await;
+    result
 }
 
 #[derive(Debug, Deserialize)]
@@ -292,6 +299,10 @@ pub async fn restore_backup_handler(
         Ok(rm) => rm,
         Err(e) => return backup_error("connect to cluster", e),
     };
+    let restored_vm = body
+        .target_vm_name
+        .clone()
+        .unwrap_or(snapshot.vm_name.clone());
     let result = match &body.target_vm_name {
         Some(target) if *target != snapshot.vm_name => {
             restore_manager
@@ -304,6 +315,12 @@ pub async fn restore_backup_handler(
                 .await
         }
     };
+    super::webhook_handlers::dispatch_webhook_event(
+        crate::api::webhooks::WebhookEvent::SnapshotRestored,
+        &restored_vm,
+        result.is_ok(),
+    )
+    .await;
     match result {
         Ok(info) => (StatusCode::CREATED, Json(restore_job_json(&info))).into_response(),
         Err(e) => {

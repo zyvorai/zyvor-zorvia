@@ -8,7 +8,8 @@ use serde_json::Value;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct GuestMetrics {
-    pub cpu_usage: f64,
+    /// `None` when the guest agent reports no CPU figure. Never estimated.
+    pub cpu_usage: Option<f64>,
     pub memory_usage: u64,
     pub memory_available: u64,
     pub disk_usage: u64,
@@ -23,7 +24,7 @@ pub struct GuestMetrics {
 impl Default for GuestMetrics {
     fn default() -> Self {
         Self {
-            cpu_usage: 0.0,
+            cpu_usage: None,
             memory_usage: 0,
             memory_available: 0,
             disk_usage: 0,
@@ -68,7 +69,7 @@ pub fn metrics_from_guest_payloads(
             out.memory_available = avail;
         }
         if let Some(cpu) = os.get("cpuUsagePercent").and_then(|v| v.as_f64()) {
-            out.cpu_usage = cpu.clamp(0.0, 100.0);
+            out.cpu_usage = Some(cpu.clamp(0.0, 100.0));
         }
     }
     if let Some(fs) = filesystems {
@@ -92,11 +93,6 @@ pub fn metrics_from_guest_payloads(
                 out.source = "guest-agent".into();
             }
         }
-    }
-    if out.memory_available > 0 && out.cpu_usage == 0.0 {
-        // Rough pressure signal when GA exposes memory but not CPU.
-        let used = out.memory_usage.min(out.memory_available);
-        out.cpu_usage = ((used as f64 / out.memory_available as f64) * 15.0).clamp(0.0, 100.0);
     }
     out
 }
@@ -122,7 +118,7 @@ mod tests {
         let m = metrics_from_guest_payloads(Some(&os), Some(&fs));
         assert!(m.agent);
         assert_eq!(m.hostname.as_deref(), Some("web-01"));
-        assert_eq!(m.cpu_usage, 22.5);
+        assert_eq!(m.cpu_usage, Some(22.5));
         assert_eq!(m.disk_usage, 8_000_000_000);
         assert_eq!(m.source, "guest-agent");
     }
@@ -131,6 +127,15 @@ mod tests {
     fn empty_payloads_are_zeros() {
         let m = metrics_from_guest_payloads(None, None);
         assert!(!m.agent);
-        assert_eq!(m.cpu_usage, 0.0);
+        assert_eq!(m.cpu_usage, None);
+    }
+
+    #[test]
+    fn memory_alone_never_invents_cpu() {
+        let os = json!({
+            "guestMemoryUsageBytes": 1_000u64,
+            "guestMemoryAvailableBytes": 2_000u64
+        });
+        assert_eq!(metrics_from_guest_payloads(Some(&os), None).cpu_usage, None);
     }
 }

@@ -17,6 +17,8 @@
 //! is stored but not enforced) -- a deliberate simplification, not hidden.
 
 use super::*;
+use crate::api::webhooks::WebhookEvent;
+use crate::autoscaler::telemetry::{KubeSizing, VmSizing};
 use crate::observability::alerts::{
     Alert, AlertCondition, AlertManager, AlertRule, AlertSeverity, ThresholdOperator,
 };
@@ -213,7 +215,18 @@ pub async fn delete_alert_rule_handler(Path(id): Path<String>) -> impl IntoRespo
 }
 
 pub async fn resolve_alert_handler(Path(id): Path<String>) -> impl IntoResponse {
-    change_alerts("No such alert", |m| m.resolve_alert(&id))
+    let alert = AlertManager::load()
+        .get_active_alerts()
+        .iter()
+        .find(|a| a.id == id)
+        .map(|a| (*a).clone());
+    let response = change_alerts("No such alert", |m| m.resolve_alert(&id));
+    if response.status().is_success() {
+        if let Some(alert) = alert {
+            super::webhook_handlers::dispatch_alert_event(WebhookEvent::AlertResolved, &alert);
+        }
+    }
+    response
 }
 
 pub async fn silence_alert_handler(Path(id): Path<String>) -> impl IntoResponse {
@@ -264,20 +277,19 @@ async fn evaluate_rules(namespace: &str, client: &crate::kube::KubeClient) {
         vm_name: &str,
         metric_name: &str,
     ) -> Option<f64> {
-        let (cpu_usage, memory_usage, _disk, _source, gm) =
-            super::fabric_vm_handlers::quick_vm_usage(client, namespace, vm_name).await;
+        let usage = super::fabric_vm_handlers::quick_vm_usage(client, namespace, vm_name).await;
+        // No measurement: neither fire nor resolve.
         match metric_name {
-            "cpu" | "cpu_usage" => Some(cpu_usage),
-            "memory" | "memory_usage_percent" => Some(if gm.memory_available > 0 {
-                (memory_usage as f64 / gm.memory_available as f64) * 100.0
-            } else {
-                0.0
-            }),
+            "cpu" | "cpu_usage" => usage.cpu_percent,
+            "memory" | "memory_usage_percent" => {
+                let size = KubeSizing(client.clone()).size(namespace, vm_name).await;
+                usage.memory_percent(size.ok().map(|s| s.memory_bytes))
+            }
             _ => None,
         }
     }
 
-    let mut changed = false;
+    let mut changes = Vec::new();
     for rule in &rules {
         match &rule.condition {
             AlertCondition::MetricThreshold {
@@ -291,13 +303,13 @@ async fn evaluate_rules(namespace: &str, client: &crate::kube::KubeClient) {
                     else {
                         continue;
                     };
-                    changed |= apply_evaluation(
+                    changes.extend(apply_evaluation(
                         &mut mgr,
                         rule,
                         &vm_name,
                         operator.evaluate(value, *threshold),
                         value,
-                    );
+                    ));
                 }
             }
             AlertCondition::ResourceUsage {
@@ -310,8 +322,13 @@ async fn evaluate_rules(namespace: &str, client: &crate::kube::KubeClient) {
                     else {
                         continue;
                     };
-                    changed |=
-                        apply_evaluation(&mut mgr, rule, &vm_name, value > *percentage, value);
+                    changes.extend(apply_evaluation(
+                        &mut mgr,
+                        rule,
+                        &vm_name,
+                        value > *percentage,
+                        value,
+                    ));
                 }
             }
             AlertCondition::VMState { vm_name, state } => {
@@ -322,7 +339,7 @@ async fn evaluate_rules(namespace: &str, client: &crate::kube::KubeClient) {
                     .and_then(|vmi| vmi.status)
                     .and_then(|st| st.phase);
                 let matches = phase.as_deref() == Some(state.as_str());
-                changed |= apply_evaluation(&mut mgr, rule, vm_name, matches, 0.0);
+                changes.extend(apply_evaluation(&mut mgr, rule, vm_name, matches, 0.0));
             }
             AlertCondition::ErrorRate { .. } | AlertCondition::Custom { .. } => {
                 log::debug!(
@@ -333,23 +350,29 @@ async fn evaluate_rules(namespace: &str, client: &crate::kube::KubeClient) {
         }
     }
 
-    if changed {
-        if let Err(e) = mgr.save() {
-            log::warn!("Failed to persist alert state: {e}");
-        }
+    if changes.is_empty() {
+        return;
+    }
+    // Notify only what was recorded, or the next tick would send it again.
+    if let Err(e) = mgr.save() {
+        log::warn!("Failed to persist alert state: {e}");
+        return;
+    }
+    for (event, alert) in changes {
+        super::webhook_handlers::dispatch_alert_event(event, &alert);
     }
 }
 
 /// Fires a new alert if the condition is breached and none is already
 /// firing for this rule+VM, or resolves the existing one if it's no
-/// longer breached. Returns whether anything changed.
+/// longer breached. Returns what to tell webhooks, if anything changed.
 fn apply_evaluation(
     mgr: &mut AlertManager,
     rule: &AlertRule,
     vm_name: &str,
     breached: bool,
     value: f64,
-) -> bool {
+) -> Option<(WebhookEvent, Alert)> {
     let existing = mgr
         .find_firing(&rule.id, "vm_name", vm_name)
         .map(|a| a.id.clone());
@@ -364,13 +387,38 @@ fn apply_evaluation(
                 .with_message(format!("{label} on VM '{vm_name}' (value: {value:.1})"));
             alert.add_label("vm_name", vm_name);
             alert.fire();
-            mgr.fire_alert(alert);
-            true
+            mgr.fire_alert(alert.clone());
+            Some((WebhookEvent::AlertTriggered, alert))
         }
         (false, Some(id)) => {
+            let alert = mgr.find_firing(&rule.id, "vm_name", vm_name).cloned();
             mgr.resolve_alert(&id);
-            true
+            alert.map(|a| (WebhookEvent::AlertResolved, a))
         }
-        _ => false,
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn evaluation_reports_each_transition_once() {
+        let rule = AlertRule::new(
+            "hot",
+            AlertSeverity::Warning,
+            AlertCondition::ResourceUsage {
+                resource: "cpu".into(),
+                percentage: 80.0,
+            },
+        );
+        let mut mgr = AlertManager::new();
+        let fired = apply_evaluation(&mut mgr, &rule, "web", true, 91.0);
+        assert!(matches!(fired, Some((WebhookEvent::AlertTriggered, _))));
+        assert!(apply_evaluation(&mut mgr, &rule, "web", true, 92.0).is_none());
+        let resolved = apply_evaluation(&mut mgr, &rule, "web", false, 10.0);
+        assert!(matches!(resolved, Some((WebhookEvent::AlertResolved, _))));
+        assert!(apply_evaluation(&mut mgr, &rule, "web", false, 10.0).is_none());
     }
 }

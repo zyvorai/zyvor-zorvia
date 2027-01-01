@@ -31,17 +31,6 @@ import {
   resetNvram,
   type FirmwareStatus,
 } from '../../api/firmware'
-import {
-  getCpuTopology,
-  getNumaTopology,
-  getNumaPlacement,
-  setCpuPinning,
-  removeCpuPinning,
-  getCpuAffinity,
-  type CpuTopology,
-  type NumaTopology,
-  type CpuPinning,
-} from '../../api/system'
 import ErrorBanner from '../../components/ErrorBanner'
 import { formatUserError } from '../../utils/apiError'
 import { toastFailure } from '../../utils/toastError'
@@ -77,14 +66,6 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
   const [watchdog, setWatchdogState] = useState<WatchdogConfig | null>(null)
   const [serials, setSerialsState] = useState<SerialConfig[]>([])
   const [firmware, setFirmware] = useState<FirmwareStatus | null>(null)
-  const [cpuTopology, setCpuTopology] = useState<CpuTopology | null>(null)
-  const [numaTopology, setNumaTopology] = useState<NumaTopology | null>(null)
-  const [cpuAffinity, setCpuAffinity] = useState<number[] | null>(null)
-  const [pinMode, setPinMode] = useState<CpuPinning['type']>('Auto')
-  const [pinNumaNode, setPinNumaNode] = useState(0)
-  const [pinSocket, setPinSocket] = useState(0)
-  const [pinExplicit, setPinExplicit] = useState('')
-
   const [savingBoot, setSavingBoot] = useState(false)
   const [savingDisplay, setSavingDisplay] = useState(false)
   const [savingCpu, setSavingCpu] = useState(false)
@@ -92,13 +73,12 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
   const [addingSerial, setAddingSerial] = useState(false)
   const [newSerialType, setNewSerialType] = useState<SerialConfig['type']>('pty')
   const [firmwareBusy, setFirmwareBusy] = useState(false)
-  const [savingPinning, setSavingPinning] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
     try {
-      const [b, d, c, models, w, s, f, cpuTopo, numaTopo, affinity] = await Promise.all([
+      const [b, d, c, models, w, s, f] = await Promise.all([
         getBootConfig(vmId),
         getDisplay(vmId),
         getCPUConfig(vmId),
@@ -106,9 +86,6 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
         getWatchdog(vmId).catch(() => null),
         listSerials(vmId).catch(() => []),
         getFirmwareStatus(vmId).catch(() => null),
-        getCpuTopology().catch(() => null),
-        getNumaTopology().catch(() => null),
-        getCpuAffinity(vmId).catch(() => null),
       ])
       setBoot(b)
       setDisplay(d)
@@ -117,9 +94,6 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
       setWatchdogState(w)
       setSerialsState(s)
       setFirmware(f)
-      setCpuTopology(cpuTopo)
-      setNumaTopology(numaTopo)
-      setCpuAffinity(affinity)
     } catch (e) {
       setLoadError(formatUserError(e))
     } finally {
@@ -180,61 +154,6 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
       toastFailure(toast, 'Failed to configure watchdog', e)
     } finally {
       setSavingWatchdog(false)
-    }
-  }
-
-  const applyPinning = async () => {
-    setSavingPinning(true)
-    try {
-      if (pinMode === 'Explicit') {
-        const cpus = pinExplicit.split(',').map((s) => s.trim()).filter(Boolean).map(Number)
-        if (cpus.some((n) => Number.isNaN(n))) {
-          toastFailure(toast, 'Failed to apply CPU pinning', new Error('Explicit CPUs must be a comma-separated list of numbers'))
-          return
-        }
-        const pins = cpus.map((physical_cpu, i) => ({ vcpu_id: i, physical_cpu }))
-        await setCpuPinning(vmId, { pinning: { type: 'Explicit', value: pins } })
-      } else if (pinMode === 'NumaNode') {
-        await setCpuPinning(vmId, { pinning: { type: 'NumaNode', value: pinNumaNode } })
-      } else if (pinMode === 'Socket') {
-        await setCpuPinning(vmId, { pinning: { type: 'Socket', value: pinSocket } })
-      } else {
-        await setCpuPinning(vmId, { pinning: { type: 'Auto' } })
-      }
-      toast.success(
-        vm.state === 'running'
-          ? 'CPU pinning applied'
-          : 'CPU pinning saved — will apply on next start',
-      )
-      setCpuAffinity(await getCpuAffinity(vmId).catch(() => null))
-    } catch (e) {
-      toastFailure(toast, 'Failed to apply CPU pinning', e)
-    } finally {
-      setSavingPinning(false)
-    }
-  }
-
-  const clearPinning = async () => {
-    setSavingPinning(true)
-    try {
-      await removeCpuPinning(vmId)
-      toast.success('CPU pinning removed')
-      setCpuAffinity(await getCpuAffinity(vmId).catch(() => null))
-    } catch (e) {
-      toastFailure(toast, 'Failed to remove CPU pinning', e)
-    } finally {
-      setSavingPinning(false)
-    }
-  }
-
-  const applyRecommendedNuma = async () => {
-    try {
-      const rec = await getNumaPlacement(vm.memory, vm.cpus)
-      setPinMode('NumaNode')
-      setPinNumaNode(rec.numa_node)
-      toast.success(`Recommended NUMA node ${rec.numa_node} (affinity: ${rec.cpu_affinity.join(', ')})`)
-    } catch (e) {
-      toastFailure(toast, 'Failed to get NUMA placement recommendation', e)
     }
   }
 
@@ -479,121 +398,6 @@ export default function AdvancedTab({ vm }: { vm: VM }) {
             <button onClick={() => void saveCpu()} disabled={savingCpu} className="zf-btn zf-btn-primary zf-btn-sm">
               <Save className="w-3.5 h-3.5" />{savingCpu ? 'Saving…' : 'Save CPU Config'}
             </button>
-          )}
-        </Section>
-      )}
-
-      {!cpuTopology && !numaTopology && (
-        <Section title="CPU Pinning & NUMA">
-          <p className="text-sm text-[var(--zf-muted)]">
-            Host CPU and NUMA topology is not available from this Zorvia server yet, so pinning controls are hidden.
-          </p>
-        </Section>
-      )}
-
-      {(cpuTopology || numaTopology) && (
-        <Section title="CPU Pinning & NUMA">
-          {cpuTopology && (
-            <p className="text-sm text-[var(--zf-ink)]">
-              Host: <span className="font-mono">{cpuTopology.total_cpus}</span> CPUs across{' '}
-              <span className="font-mono">{cpuTopology.sockets}</span> socket{cpuTopology.sockets === 1 ? '' : 's'}
-              {numaTopology && <> · <span className="font-mono">{numaTopology.nodes.length}</span> NUMA node{numaTopology.nodes.length === 1 ? '' : 's'}</>}
-            </p>
-          )}
-          <p className="text-sm text-[var(--zf-muted)]">
-            Current affinity:{' '}
-            {cpuAffinity && cpuAffinity.length > 0 ? (
-              <span className="font-mono text-[var(--zf-ink)]">{cpuAffinity.join(', ')}</span>
-            ) : (
-              <span className="text-[var(--zf-muted)]">none (floating across all host CPUs)</span>
-            )}
-          </p>
-
-          {canWrite && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Pinning Mode</label>
-                  <select
-                    disabled={savingPinning}
-                    value={pinMode}
-                    onChange={(e) => setPinMode(e.target.value as CpuPinning['type'])}
-                    className={inputCls}
-                  >
-                    <option value="Auto">Auto (no pinning)</option>
-                    <option value="NumaNode">Pin to NUMA node</option>
-                    <option value="Socket">Pin to socket</option>
-                    <option value="Explicit">Explicit vCPU → physical CPU map</option>
-                  </select>
-                </div>
-
-                {pinMode === 'NumaNode' && numaTopology && (
-                  <div>
-                    <label className={labelCls}>NUMA Node</label>
-                    <select
-                      disabled={savingPinning}
-                      value={pinNumaNode}
-                      onChange={(e) => setPinNumaNode(Number(e.target.value))}
-                      className={inputCls}
-                    >
-                      {numaTopology.nodes.map((n) => (
-                        <option key={n.id} value={n.id}>
-                          Node {n.id} ({n.cpus.length} CPUs, {Math.round(n.memory_free_mb / 1024)} GB free)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {pinMode === 'Socket' && cpuTopology && (
-                  <div>
-                    <label className={labelCls}>Socket</label>
-                    <select
-                      disabled={savingPinning}
-                      value={pinSocket}
-                      onChange={(e) => setPinSocket(Number(e.target.value))}
-                      className={inputCls}
-                    >
-                      {Array.from({ length: cpuTopology.sockets }, (_, i) => i).map((s) => (
-                        <option key={s} value={s}>Socket {s}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              {pinMode === 'Explicit' && (
-                <div>
-                  <label className={labelCls}>Physical CPUs (comma-separated, one per vCPU in order)</label>
-                  <input
-                    disabled={savingPinning}
-                    className={inputCls}
-                    value={pinExplicit}
-                    onChange={(e) => setPinExplicit(e.target.value)}
-                    placeholder="0,1,2,3"
-                  />
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                <button onClick={() => void applyPinning()} disabled={savingPinning} className="zf-btn zf-btn-primary zf-btn-sm">
-                  <Save className="w-3.5 h-3.5" />{savingPinning ? 'Applying…' : 'Apply Pinning'}
-                </button>
-                {numaTopology && (
-                  <button onClick={() => void applyRecommendedNuma()} disabled={savingPinning} className="zf-btn zf-btn-ghost zf-btn-sm">
-                    Use Recommended NUMA Node
-                  </button>
-                )}
-                {cpuAffinity && cpuAffinity.length > 0 && (
-                  <button onClick={() => void clearPinning()} disabled={savingPinning} className="zf-btn zf-btn-ghost zf-btn-sm">
-                    Clear Pinning
-                  </button>
-                )}
-              </div>
-              {vm.state === 'running' && (
-                <p className="text-xs text-[var(--zf-warning)]">This VM is running — pinning changes apply immediately to the live process.</p>
-              )}
-            </>
           )}
         </Section>
       )}

@@ -23,6 +23,7 @@ function priorityBadge(p: string): string {
 export default function ResourceOptimizer() {
   const toast = useToastContext()
   const [recommendations, setRecommendations] = useState<OptimizationRecommendation[]>([])
+  const [unmeasured, setUnmeasured] = useState(0)
   const [note, setNote] = useState('')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -33,6 +34,7 @@ export default function ResourceOptimizer() {
     try {
       const result = await getOptimizationRecommendations()
       setRecommendations(result.recommendations)
+      setUnmeasured(result.unmeasured_vms)
       setNote(result.cost_basis.note)
     } catch (err) {
       setLoadError(formatUserError(err))
@@ -57,13 +59,19 @@ export default function ResourceOptimizer() {
         <ErrorBanner title="Could not load recommendations" headline={loadError} hints={hintsForError(loadError)} onRetry={fetchRecs} />
       )}
 
+      {!loading && !loadError && unmeasured > 0 && (
+        <p className="text-sm text-[var(--zf-warning)]" role="status">
+          {unmeasured} VM{unmeasured === 1 ? ' is' : 's are'} left out: no CPU usage is measured for {unmeasured === 1 ? 'it' : 'them'}.
+        </p>
+      )}
+
       {loading && !loadError ? (
         <div className="flex items-center justify-center h-64 text-[var(--zf-muted)]">
           <div className="animate-spin w-6 h-6 border-2 border-[var(--zf-ink)] border-t-transparent rounded-full mr-3" />
           Analyzing…
         </div>
       ) : !loadError && recommendations.length === 0 ? (
-        <EmptyState icon={<Lightbulb className="w-8 h-8" />} title="No recommendations" description="Every VM looks appropriately sized right now." />
+        <EmptyState icon={<Lightbulb className="w-8 h-8" />} title="No recommendations" description={unmeasured > 0 ? 'No measured VM needs resizing right now.' : 'Every VM looks appropriately sized right now.'} />
       ) : !loadError ? (
         <>
           <p className="text-xs text-[var(--zf-muted)]">{note}</p>

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Console: **Two-factor sign-in** page to turn TOTP on and off, and an admin **API Tokens** page to create, revoke and delete tokens.
+- Webhooks receive `alert.triggered` and `alert.resolved`.
+- VM CPU and memory usage falls back to the Kubernetes metrics API, then Prometheus (`ZORVIA_AUTOSCALER_PROMETHEUS_URL`), when the guest agent reports none. Needs `get`/`list` on `metrics.k8s.io` pods, added to the manifests and chart: **apply the updated ClusterRole when upgrading**.
+
+### Changed
+- `cpu_usage`, `memory_usage` and `disk_usage` are `null` when unmeasured. Unmeasured VMs are left out of the usage ranking and the optimizer, and do not fire or resolve usage alerts.
+
+### Fixed
+- CPU usage is no longer estimated from memory usage.
+- `vm.deleted`, `vm.started`, `vm.stopped`, `vm.restarted`, `snapshot.created` and `snapshot.restored` webhooks are now sent. Delivery runs in the background, so a dead receiver no longer delays the request.
+- The webhook form no longer offers `backup.completed`, `backup.failed` or `migration.completed`, which were never sent.
+- The VM page no longer shows CPU pinning and NUMA controls that the server cannot serve.
+
 ### Changed
 - The VM list shows virtual machines from every namespace, not only the server's own: `GET /api/vms` and `GET /api/v1/vms` return all namespaces the caller may access (`?namespace=` limits them to one). Each entry carries `namespace`, and on `/api` also `local`. Act on a listed VM with its namespace (`?namespace=` on `/api/vms/{name}...`, or `/api/v1/vms/{namespace}/{name}`); without it, the server's own namespace is meant, as before. The console shows and filters by namespace. Backups, schedules, alerts and other pages that work in the server's namespace offer only its VMs. A service account limited to one namespace still lists that one.
 - VM actions now use the requested namespace; routes that work only in the server's namespace answer 400 for another one.
