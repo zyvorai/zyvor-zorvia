@@ -1526,6 +1526,11 @@ mod tests {
             ("list_vm_interfaces", None),
             ("list_templates", None),
             ("query_audit", Some(ClusterAdmin)),
+            ("resize_vm", Some(VmCreate)),
+            ("list_hosts", None),
+            ("get_resource_advice", None),
+            ("list_tasks", Some(ClusterAdmin)),
+            ("get_task", Some(ClusterAdmin)),
             ("plan_change", None),
         ];
         assert_eq!(
@@ -1542,16 +1547,18 @@ mod tests {
         }
     }
 
+    const ADMIN_READS: &[&str] = &["query_audit", "list_tasks", "get_task"];
+
     #[test]
     fn read_only_tools_need_no_write_permission_for_any_viewer() {
         use crate::api::auth::permissions::{permissions_for_role, required_permission};
         use crate::api::auth::Role;
         let viewer = permissions_for_role(&Role::Viewer);
-        // read-only tools either need nothing or something a viewer holds; the exception is the
-        // audit query, which REST reserves for cluster admins.
+        // read-only tools either need nothing or something a viewer holds, except those REST
+        // reserves for cluster admins.
         for t in TOOLS
             .iter()
-            .filter(|t| t.read_only && t.name != "query_audit")
+            .filter(|t| t.read_only && !ADMIN_READS.contains(&t.name))
         {
             let path = t.path.replace("{name}", "vm1");
             match required_permission(t.method, &path) {
@@ -1639,7 +1646,7 @@ mod tests {
 
         let viewer = list_names(Some(permissions_for_role(&Role::Viewer))).await;
         for t in TOOLS {
-            let expected = t.read_only && t.name != "query_audit";
+            let expected = t.read_only && !ADMIN_READS.contains(&t.name);
             assert_eq!(
                 viewer.iter().any(|n| n == t.name),
                 expected,
