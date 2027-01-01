@@ -559,6 +559,22 @@ impl<Z: VmSizing> TelemetryLoadSource<Z> {
         }
     }
 
+    /// What Prometheus measured inside the guest, never the launcher pod's usage.
+    /// `None` without a Prometheus URL or a fresh sample.
+    pub async fn load_from_guest(&self, t: &LoopTarget) -> Option<LoadSample> {
+        let percent = self
+            .prom
+            .as_ref()?
+            .load(&self.sizing, t, Utc::now(), self.max_age)
+            .await
+            .ok()?;
+        Some(LoadSample {
+            percent,
+            simulated: false,
+            source: "prometheus",
+        })
+    }
+
     async fn load_at(&self, t: &LoopTarget, now: DateTime<Utc>) -> Result<LoadSample> {
         let first = metrics_api_load(&self.client, &self.sizing, t, now, self.max_age).await;
         let (pct, source) = match (first, &self.prom) {

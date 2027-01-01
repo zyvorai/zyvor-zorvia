@@ -22,7 +22,13 @@ import { toastFailure } from '../utils/toastError'
 import RelativeTime from '../components/RelativeTime'
 import { PageHeader, EmptyState, DataTable, type DataTableColumn } from '../components/ui'
 import { buildSnapshotChain, type SnapshotNode } from '../utils/snapshotChain'
-import { parseVmKey, vmKey, vmLabel, type VMKey } from '../utils/vmRef'
+import { isLocalVM, parseVmKey, vmKey, vmLabel, vmPath, type VMKey } from '../utils/vmRef'
+
+/** The VM a listed snapshot belongs to. */
+const snapshotVM = (snap: VMSnapshot) => ({
+  name: snap.vm_name,
+  namespace: snap.local === false ? snap.namespace : undefined,
+})
 
 export default function Snapshots() {
   const { confirmState, confirm, cancel } = useConfirm()
@@ -83,7 +89,7 @@ export default function Snapshots() {
   const handleDelete = async (snap: VMSnapshot) => {
     if (!await confirm('Delete Snapshot', `Delete snapshot "${snap.name}" of ${snap.vm_name}? Reverting to it will no longer be possible.`, { variant: 'danger', confirmLabel: 'Delete' })) return
     try {
-      await deleteSnapshot(vmName || vmKey({ name: snap.vm_name }), snap.id)
+      await deleteSnapshot(vmName || vmKey(snapshotVM(snap)), snap.id)
       toast.success('Snapshot deleted')
       await loadSnapshots()
     } catch (error) {
@@ -94,7 +100,7 @@ export default function Snapshots() {
   const handleRevert = async (snap: VMSnapshot) => {
     if (!await confirm('Revert Snapshot', `Revert ${snap.vm_name} to snapshot "${snap.name}"? The VM must be stopped.`, { confirmLabel: 'Revert', variant: 'warning' })) return
     try {
-      await revertSnapshot(vmName || vmKey({ name: snap.vm_name }), snap.id)
+      await revertSnapshot(vmName || vmKey(snapshotVM(snap)), snap.id)
       toast.success('Successfully reverted to snapshot')
     } catch (error) {
       toastFailure(toast, 'Failed to revert snapshot', error)
@@ -111,8 +117,8 @@ export default function Snapshots() {
     sortable: true,
     sortValue: (snap) => snap.vm_name,
     render: (snap) => (
-      <Link to={`/app/vms/${encodeURIComponent(snap.vm_name)}`} className="text-sm text-[var(--zf-link)] hover:underline">
-        {snap.vm_name}
+      <Link to={vmPath(snapshotVM(snap))} className="text-sm text-[var(--zf-link)] hover:underline">
+        {vmLabel({ ...snapshotVM(snap), local: isLocalVM(snap) })}
       </Link>
     ),
   }
@@ -267,7 +273,7 @@ export default function Snapshots() {
           <DataTable
             columns={vmName ? snapshotColumns : [vmColumn, ...snapshotColumns]}
             rows={snapshots}
-            getRowKey={(snap) => `${snap.vm_name}/${snap.id}`}
+            getRowKey={(snap) => `${snap.namespace ?? ''}/${snap.vm_name}/${snap.id}`}
             filterText={(snap) => [snap.vm_name, snap.name, snap.description, snap.snapshot_type]}
             filterPlaceholder="Filter snapshots…"
             loading={loading}

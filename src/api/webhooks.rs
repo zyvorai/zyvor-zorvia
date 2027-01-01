@@ -8,20 +8,33 @@ use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 
 /// Check if an IP address is private/internal
 fn is_private_ip(ip: &IpAddr) -> bool {
-    match ip {
+    // An IPv4-mapped address (`::ffff:a.b.c.d`) is that IPv4 address.
+    match ip.to_canonical() {
         IpAddr::V4(v4) => {
+            let [a, b, ..] = v4.octets();
             v4.is_loopback()           // 127.0.0.0/8
             || v4.is_private()         // 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16
             || v4.is_link_local()      // 169.254.0.0/16
             || v4.is_broadcast()       // 255.255.255.255
-            || v4.is_unspecified() // 0.0.0.0
+            || v4.is_multicast()
+            || a == 0                  // "this network"
+            || (a == 100 && (b & 0xc0) == 64) // 100.64.0.0/10, carrier-grade NAT
         }
         IpAddr::V6(v6) => {
+            let s = v6.segments();
+            let embedded = |hi: u16, lo: u16| {
+                let ([a, b], [c, d]) = (hi.to_be_bytes(), lo.to_be_bytes());
+                is_private_ip(&IpAddr::from([a, b, c, d]))
+            };
             v6.is_loopback()           // ::1
             || v6.is_unspecified()     // ::
+            || v6.is_multicast()
             // fc00::/7 (unique local) and fe80::/10 (link-local)
-            || (v6.segments()[0] & 0xfe00) == 0xfc00
-            || (v6.segments()[0] & 0xffc0) == 0xfe80
+            || (s[0] & 0xfe00) == 0xfc00
+            || (s[0] & 0xffc0) == 0xfe80
+            // NAT64 (64:ff9b::/96) and 6to4 (2002::/16) carry an IPv4 destination.
+            || (s[..6] == [0x64, 0xff9b, 0, 0, 0, 0] && embedded(s[6], s[7]))
+            || (s[0] == 0x2002 && embedded(s[1], s[2]))
         }
     }
 }
@@ -144,9 +157,8 @@ fn resolve_public_pin(host: &str, port: u16) -> anyhow::Result<SocketAddr> {
     anyhow::bail!("Webhook URL resolves only to private/internal addresses")
 }
 
-fn validate_destination_url(url: &str) -> anyhow::Result<()> {
-    validate_webhook_url(url)
-}
+/// Serializes changes to the stored webhooks within this process.
+static STORE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Webhook event types
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -358,6 +370,15 @@ impl WebhookManager {
         crate::state_docs::write(&path, &self.to_stored_json()?)
     }
 
+    /// Loads, changes and saves the stored webhooks without another change in between.
+    pub fn update<T>(change: impl FnOnce(&mut Self) -> T) -> anyhow::Result<T> {
+        let _guard = STORE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut manager = Self::load();
+        let out = change(&mut manager);
+        manager.save()?;
+        Ok(out)
+    }
+
     /// The persisted form. `WebhookConfig` leaves `secret` out when it is serialized so
     /// that listings never print it; the store has to keep it, or no delivery after the
     /// next reload (every API request reloads) would carry it.
@@ -379,7 +400,7 @@ impl WebhookManager {
     /// and adding it for this alone wasn't worth a new dependency).
     /// Delivery stats are recorded and persisted either way.
     #[cfg(feature = "web")]
-    pub async fn dispatch(&mut self, event: &WebhookEvent, payload: &WebhookPayload) {
+    pub async fn dispatch(&self, event: &WebhookEvent, payload: &WebhookPayload) {
         let ids: Vec<String> = self
             .webhooks_for_event(event)
             .into_iter()
@@ -395,15 +416,15 @@ impl WebhookManager {
             };
             results.push((id, deliver_with_retry(&config, payload).await));
         }
-        // Retries can take minutes; reload so webhooks added or removed in the
-        // meantime are not overwritten by this older copy.
-        *self = Self::load();
-        for (id, success) in results {
-            if let Some(w) = self.webhooks.get_mut(&id) {
-                w.record_delivery(success);
+        // Retries can take minutes: record on the stored copy, not on this older one.
+        let recorded = Self::update(|stored| {
+            for (id, success) in results {
+                if let Some(w) = stored.webhooks.get_mut(&id) {
+                    w.record_delivery(success);
+                }
             }
-        }
-        if let Err(e) = self.save() {
+        });
+        if let Err(e) = recorded {
             log::warn!("Failed to persist webhook delivery stats: {}", e);
         }
     }
@@ -456,24 +477,14 @@ impl Default for WebhookManager {
 #[cfg(feature = "web")]
 pub async fn deliver_once(config: &WebhookConfig, payload: &WebhookPayload) -> anyhow::Result<()> {
     // Re-validate at delivery time (DNS may have changed / rebinding).
-    validate_destination_url(&config.url)?;
+    validate_webhook_url(&config.url)?;
     let (host, port) = extract_webhook_host(&config.url)?;
     let pinned = resolve_public_pin(&host, port)?;
 
-    let redirect_policy = reqwest::redirect::Policy::custom(|attempt| {
-        let next = attempt.url().as_str();
-        if validate_destination_url(next).is_err() {
-            attempt.error(anyhow::anyhow!(
-                "webhook redirect to disallowed destination"
-            ))
-        } else {
-            attempt.follow()
-        }
-    });
-
+    // Redirects are not followed: they would carry the secret and custom headers elsewhere.
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(config.timeout_secs))
-        .redirect(redirect_policy)
+        .redirect(reqwest::redirect::Policy::none())
         .resolve(&host, pinned)
         .build()?;
     let mut req = client.post(&config.url).json(payload);
@@ -483,7 +494,8 @@ pub async fn deliver_once(config: &WebhookConfig, payload: &WebhookPayload) -> a
     for (k, v) in &config.headers {
         req = req.header(k, v);
     }
-    let resp = req.send().await?;
+    // The URL can itself be the credential, so it stays out of errors and logs.
+    let resp = req.send().await.map_err(reqwest::Error::without_url)?;
     if !resp.status().is_success() {
         anyhow::bail!("webhook endpoint returned {}", resp.status());
     }
@@ -721,5 +733,21 @@ mod tests {
 
         let no_hooks = manager.webhooks_for_event(&WebhookEvent::AlertTriggered);
         assert_eq!(no_hooks.len(), 0);
+    }
+
+    #[test]
+    fn internal_addresses_in_other_notations_are_refused() {
+        for url in [
+            "https://[::ffff:169.254.169.254]/hook",
+            "https://[::ffff:10.0.0.1]/hook",
+            "https://[64:ff9b::a9fe:a9fe]/hook",
+            "https://[2002:c0a8:0101::1]/hook",
+            "https://100.64.0.1/hook",
+            "https://0.1.2.3/hook",
+        ] {
+            assert!(WebhookConfig::new("test", url).is_err(), "{url}");
+        }
+        assert!(!is_private_ip(&"93.184.216.34".parse().unwrap()));
+        assert!(!is_private_ip(&"100.128.0.1".parse().unwrap()));
     }
 }

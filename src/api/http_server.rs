@@ -3492,12 +3492,18 @@ pub mod web {
         }
     }
 
-    async fn fabric_list_snapshots(State(state): State<SharedState>) -> impl IntoResponse {
+    async fn fabric_list_snapshots(
+        State(state): State<SharedState>,
+        axum::Extension(identity): axum::Extension<crate::api::auth::AuthIdentity>,
+    ) -> impl IntoResponse {
         let s = state.read().await;
         let namespace = s.namespace.clone();
         drop(s);
         match crate::snapshots::SnapshotManager::new(&namespace).await {
-            Ok(manager) => match manager.list_all_snapshots().await {
+            Ok(manager) => match manager
+                .list_visible_snapshots(identity.namespaces.as_deref())
+                .await
+            {
                 Ok(snapshots) => {
                     let items: Vec<_> = snapshots
                         .into_iter()
@@ -3509,6 +3515,8 @@ pub mod web {
                             serde_json::json!({
                                 "id": s.name,
                                 "vm_name": s.vm_name,
+                                "namespace": s.namespace,
+                                "local": s.namespace == namespace,
                                 "name": s.name,
                                 "description": s.description,
                                 "snapshot_type": "Disk",

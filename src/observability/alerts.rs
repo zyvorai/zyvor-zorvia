@@ -334,6 +334,37 @@ impl AlertManager {
             .join("alerts.json")
     }
 
+    /// Loads, changes and saves the stored rules and alerts without another change in between.
+    pub fn update<T>(change: impl FnOnce(&mut Self) -> T) -> anyhow::Result<T> {
+        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut manager = Self::load();
+        let before = serde_json::to_string(&manager)?;
+        let out = change(&mut manager);
+        if serde_json::to_string(&manager)? != before {
+            manager.save()?;
+        }
+        Ok(out)
+    }
+
+    /// An alert that has not resolved yet, firing or silenced, for this rule and label.
+    pub fn find_open(&self, rule_id: &str, label_key: &str, label_value: &str) -> Option<&Alert> {
+        self.active_alerts.iter().find(|a| {
+            a.rule_id == rule_id
+                && !a.is_resolved()
+                && a.labels.get(label_key).map(|v| v.as_str()) == Some(label_value)
+        })
+    }
+
+    /// VMs that have an unresolved alert from this rule.
+    pub fn open_vm_names(&self, rule_id: &str) -> Vec<String> {
+        self.active_alerts
+            .iter()
+            .filter(|a| a.rule_id == rule_id && !a.is_resolved())
+            .filter_map(|a| a.labels.get("vm_name").cloned())
+            .collect()
+    }
+
     pub fn load() -> Self {
         let path = Self::persistence_path();
         if let Some(content) = crate::state_docs::read(&path) {

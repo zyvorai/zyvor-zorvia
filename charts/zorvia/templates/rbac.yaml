@@ -74,6 +74,12 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["create", "delete", "patch"]
+  {{- if .Values.rbac.volumeEncryption }}
+  # Volume encryption (Experimental) reads the passphrase Secrets it made.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+  {{- end }}
   - apiGroups: [""]
     resources: ["namespaces"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
@@ -203,6 +209,12 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["create", "delete", "patch"]
+  {{- if .Values.rbac.volumeEncryption }}
+  # Volume encryption (Experimental) reads the passphrase Secrets it made.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+  {{- end }}
   # Read-only: verify existing Multus target attachments before VM import, and list SR-IOV pools.
   - apiGroups: ["k8s.cni.cncf.io"]
     resources: ["network-attachment-definitions"]

@@ -155,14 +155,6 @@ pub struct CloudInitPostBody {
 #[derive(Debug, Deserialize)]
 pub struct CloneBody {
     pub target_name: String,
-    /// Accepted from the clone request; the current PVC-clone path always
-    /// clones the live disk state and doesn't yet distinguish these modes.
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub include_snapshots: Option<bool>,
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub linked_clone: Option<bool>,
     /// `cdi` (default) creates a CDI DataVolume from the source PVC.
     /// `empty` allocates a blank same-size PVC.
     #[serde(default)]
@@ -1098,30 +1090,147 @@ fn source_claim(pvc: Option<k8s_openapi::api::core::v1::PersistentVolumeClaim>) 
     }
 }
 
-/// The source's cloud-init data with the hostname line renamed to the clone.
-fn clone_cloud_init(
-    source: &crate::kube::types::CloudInitNoCloudSource,
-    source_name: &str,
-    target_name: &str,
-) -> Option<crate::config::CloudInitConfig> {
-    let old = format!("hostname: {source_name}");
-    let user_data = source
-        .user_data
-        .as_ref()?
-        .lines()
-        .map(|line| {
-            if line == old {
-                format!("hostname: {target_name}")
-            } else {
-                line.to_string()
+/// The source's manifest as a new, stopped VM: everything it is made of (firmware, TPM,
+/// machine type, every NIC) with its own name, MAC addresses and disks. `claims` maps
+/// volume names to the copied claims.
+fn clone_manifest(
+    source: &serde_json::Value,
+    target: &str,
+    claims: &std::collections::HashMap<String, String>,
+) -> Result<serde_json::Value, String> {
+    use serde_json::{json, Value};
+    let source_name = source["metadata"]["name"].as_str().unwrap_or_default();
+    let mut spec = source["spec"].clone();
+    let object = spec.as_object_mut().ok_or("source VM has no spec")?;
+    object.remove("running");
+    object.remove("dataVolumeTemplates");
+    object.insert("runStrategy".into(), json!("Halted"));
+
+    // Labels that named the source now name the clone.
+    let renamed = |labels: &Value| -> Value {
+        let mut labels = labels.as_object().cloned().unwrap_or_default();
+        for value in labels.values_mut() {
+            if value.as_str() == Some(source_name) {
+                *value = json!(target);
             }
+        }
+        Value::Object(labels)
+    };
+    if let Some(template) = spec.pointer_mut("/template/metadata") {
+        if template.get("labels").is_some() {
+            template["labels"] = renamed(&template["labels"]);
+        }
+    }
+    // A clone is another machine: it must not share the source's identity.
+    if let Some(firmware) = spec
+        .pointer_mut("/template/spec/domain/firmware")
+        .and_then(Value::as_object_mut)
+    {
+        firmware.remove("uuid");
+        firmware.remove("serial");
+    }
+    if let Some(interfaces) = spec
+        .pointer_mut("/template/spec/domain/devices/interfaces")
+        .and_then(Value::as_array_mut)
+    {
+        for iface in interfaces {
+            if iface.get("macAddress").is_some() {
+                iface["macAddress"] = json!(crate::kube::random_mac_address());
+            }
+        }
+    }
+    if let Some(volumes) = spec
+        .pointer_mut("/template/spec/volumes")
+        .and_then(Value::as_array_mut)
+    {
+        for volume in volumes {
+            let name = volume["name"].as_str().unwrap_or_default().to_string();
+            if volume.get("persistentVolumeClaim").is_some() || volume.get("dataVolume").is_some() {
+                let claim = claims
+                    .get(&name)
+                    .ok_or_else(|| format!("disk '{name}' was not copied"))?;
+                *volume = json!({ "name": name, "persistentVolumeClaim": { "claimName": claim } });
+            } else if volume.get("hostDisk").is_some() || volume.get("ephemeral").is_some() {
+                return Err(format!(
+                    "disk '{name}' cannot be copied: the clone would share it with the source"
+                ));
+            } else if let Some(user_data) = volume
+                .pointer("/cloudInitNoCloud/userData")
+                .and_then(Value::as_str)
+            {
+                let old = format!("hostname: {source_name}");
+                let user_data = user_data
+                    .lines()
+                    .map(|line| match line == old {
+                        true => format!("hostname: {target}"),
+                        false => line.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                volume["cloudInitNoCloud"]["userData"] = json!(user_data);
+            }
+        }
+    }
+
+    let mut metadata = json!({
+        "name": target,
+        "namespace": source["metadata"]["namespace"],
+        "labels": renamed(&source["metadata"]["labels"]),
+    });
+    let annotations: serde_json::Map<String, Value> = source["metadata"]["annotations"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(key, _)| {
+            !key.starts_with("kubectl.kubernetes.io/") && !key.starts_with("kubevirt.io/")
         })
-        .collect::<Vec<_>>()
-        .join("\n");
-    Some(crate::config::CloudInitConfig {
-        user_data,
-        network_data: source.network_data.clone(),
-    })
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    metadata["annotations"] = Value::Object(annotations);
+
+    Ok(json!({
+        "apiVersion": source["apiVersion"],
+        "kind": source["kind"],
+        "metadata": metadata,
+        "spec": spec,
+    }))
+}
+
+/// A disk of the source that needs its own copy.
+struct DiskCopy {
+    volume: String,
+    source_claim: String,
+    clone_claim: String,
+}
+
+fn disks_to_copy(source: &serde_json::Value, target: &str) -> Vec<DiskCopy> {
+    source["spec"]["template"]["spec"]["volumes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| {
+            let volume = v["name"].as_str()?.to_string();
+            let source_claim = v["persistentVolumeClaim"]["claimName"]
+                .as_str()
+                .or_else(|| v["dataVolume"]["name"].as_str())?
+                .to_string();
+            let clone_claim = crate::kube::cdi::clone_dv_name(target, &volume);
+            Some(DiskCopy {
+                volume,
+                source_claim,
+                clone_claim,
+            })
+        })
+        .collect()
+}
+
+/// Removes the copies made for a clone that could not be completed.
+async fn remove_clone_disks(client: &crate::kube::KubeClient, namespace: &str, names: &[String]) {
+    for name in names {
+        if let Err(e) = client.delete_clone_disk(namespace, name).await {
+            log::warn!("clone failed and its disk {namespace}/{name} could not be removed: {e}");
+        }
+    }
 }
 
 pub async fn fabric_clone_vm(
@@ -1135,160 +1244,118 @@ pub async fn fabric_clone_vm(
     let client = s.client();
     drop(s);
 
-    let src = match client.get_vm(&namespace, &source).await {
+    let failed =
+        |status: u16, code: &str, message: &str| err_json(status, code, message).into_response();
+    let mode = body
+        .clone_mode
+        .as_deref()
+        .unwrap_or("cdi")
+        .to_ascii_lowercase();
+    if mode != "cdi" && mode != "empty" {
+        return failed(
+            400,
+            "INVALID_PARAMETER",
+            "clone_mode must be 'cdi' or 'empty'",
+        );
+    }
+    let src = match client.get_vm_object(&namespace, &source).await {
         Ok(vm) => vm,
         Err(e) => {
             let (st, j) = lookup_error(&e);
             return (st, j).into_response();
         }
     };
+    // Checked first, so a taken name never gets disks copied for it.
+    if client.get_vm(&namespace, &body.target_name).await.is_ok() {
+        return failed(409, "ALREADY_EXISTS", "A VM with that name already exists");
+    }
 
-    let spec = &src.spec.template.spec;
-    let domain = &spec.domain;
-    let cpu_cores = domain.cpu.as_ref().and_then(|c| c.cores).unwrap_or(1);
-    let memory = domain
-        .memory
-        .as_ref()
-        .and_then(|m| m.guest.clone())
-        .unwrap_or_else(|| "2Gi".into());
+    let disks = disks_to_copy(&src, &body.target_name);
+    let claims = disks
+        .iter()
+        .map(|d| (d.volume.clone(), d.clone_claim.clone()))
+        .collect();
+    // Also checked first: a VM that cannot be cloned is refused before any copying.
+    let manifest = match clone_manifest(&src, &body.target_name, &claims) {
+        Ok(manifest) => manifest,
+        Err(e) => return failed(409, "CLONE_UNSUPPORTED", &e),
+    };
+    // An existing claim with a clone's name is someone's data: never write over it.
+    for disk in &disks {
+        if client.get_pvc(&namespace, &disk.clone_claim).await.is_ok() {
+            return failed(
+                409,
+                "ALREADY_EXISTS",
+                &format!("A disk named '{}' already exists", disk.clone_claim),
+            );
+        }
+    }
 
-    let mut builder = VMConfigBuilder::new(&body.target_name)
-        .namespace(&namespace)
-        .cpu(cpu_cores, 1, 1)
-        .memory(&memory)
-        .add_pod_network("default");
-
-    let mut added_disk = false;
-    let mut pvc_notes = Vec::new();
+    let mut created: Vec<String> = Vec::new();
     let mut pending_dvs: Vec<String> = Vec::new();
-    if let Some(volumes) = &spec.volumes {
-        for (i, vol) in volumes.iter().enumerate() {
-            let order = (i as u32).saturating_add(1);
-            if let Some(empty) = &vol.empty_disk {
-                builder = builder.add_blank_disk(&vol.name, &empty.capacity, order);
-                added_disk = true;
-            } else if let Some(cd) = &vol.container_disk {
-                builder = builder.add_container_disk(&vol.name, &cd.image, order);
-                added_disk = true;
-            } else if let Some(pvc) = &vol.persistent_volume_claim {
-                let clone_name = crate::kube::cdi::clone_dv_name(&body.target_name, &vol.name);
-                let claim = source_claim(client.get_pvc(&namespace, &pvc.claim_name).await.ok());
-                let size = claim.size.clone();
-                let mode = body
-                    .clone_mode
-                    .as_deref()
-                    .unwrap_or("cdi")
-                    .to_ascii_lowercase();
-                if mode == "cdi" {
-                    let spec = crate::kube::cdi::CdiPvcCloneSpec {
-                        source_namespace: namespace.clone(),
-                        source_pvc: pvc.claim_name.clone(),
-                        target_namespace: namespace.clone(),
-                        target_name: clone_name.clone(),
-                        size: size.clone(),
-                        storage_class: claim.storage_class.clone(),
-                        volume_mode: claim.volume_mode.clone(),
-                    };
-                    match crate::kube::cdi::data_volume_clone_manifest(&spec) {
-                        Ok(manifest) => match client.apply_data_volume(&namespace, &manifest).await
-                        {
-                            Ok(_) => {
-                                builder =
-                                    builder.add_pvc_disk(&vol.name, &clone_name, &size, order);
-                                added_disk = true;
-                                pvc_notes.push(format!(
-                                    "CDI DataVolume {clone_name} cloning PVC {}",
-                                    pvc.claim_name
-                                ));
-                                pending_dvs.push(clone_name.clone());
-                            }
-                            Err(e) => {
-                                log::warn!(
-                                    "CDI clone {} failed, empty PVC fallback: {e}",
-                                    pvc.claim_name
-                                );
-                                if client
-                                    .create_pvc(
-                                        &namespace,
-                                        &clone_name,
-                                        &size,
-                                        claim.storage_class.as_deref(),
-                                    )
-                                    .await
-                                    .is_ok()
-                                {
-                                    builder =
-                                        builder.add_pvc_disk(&vol.name, &clone_name, &size, order);
-                                    added_disk = true;
-                                }
-                                pvc_notes.push(format!(
-                                    "CDI unavailable for {}: {}; allocated empty PVC",
-                                    pvc.claim_name,
-                                    sanitize_error(&e)
-                                ));
-                            }
-                        },
-                        Err(e) => pvc_notes.push(format!("invalid CDI spec: {e}")),
-                    }
-                } else if client
-                    .create_pvc(
-                        &namespace,
-                        &clone_name,
-                        &size,
-                        claim.storage_class.as_deref(),
+    let mut pvc_notes = Vec::new();
+    for disk in &disks {
+        // CDI refuses a target smaller than its source, so size it from the claim.
+        let claim = match client.get_pvc(&namespace, &disk.source_claim).await {
+            Ok(pvc) => source_claim(Some(pvc)),
+            Err(e) => {
+                remove_clone_disks(&client, &namespace, &created).await;
+                let (st, j) = lookup_error(&e);
+                return (st, j).into_response();
+            }
+        };
+        let result = if mode == "cdi" {
+            let spec = crate::kube::cdi::CdiPvcCloneSpec {
+                source_namespace: namespace.clone(),
+                source_pvc: disk.source_claim.clone(),
+                target_namespace: namespace.clone(),
+                target_name: disk.clone_claim.clone(),
+                size: claim.size.clone(),
+                storage_class: claim.storage_class.clone(),
+                volume_mode: claim.volume_mode.clone(),
+            };
+            match crate::kube::cdi::data_volume_clone_manifest(&spec) {
+                Ok(dv) => client.apply_data_volume(&namespace, &dv).await.map(|_| {
+                    pending_dvs.push(disk.clone_claim.clone());
+                    format!(
+                        "CDI DataVolume {} cloning PVC {}",
+                        disk.clone_claim, disk.source_claim
                     )
-                    .await
-                    .is_ok()
-                {
-                    builder = builder.add_pvc_disk(&vol.name, &clone_name, &size, order);
-                    added_disk = true;
-                    pvc_notes.push(format!("allocated empty PVC {clone_name} ({size})"));
-                }
-            } else if let Some(dv) = &vol.data_volume {
-                let clone_name = crate::kube::cdi::clone_dv_name(&body.target_name, &vol.name);
-                // CDI refuses a target smaller than its source, so size it from the claim.
-                let claim = source_claim(client.get_pvc(&namespace, &dv.name).await.ok());
-                let size = claim.size.clone();
-                let spec = crate::kube::cdi::CdiPvcCloneSpec {
-                    source_namespace: namespace.clone(),
-                    source_pvc: dv.name.clone(),
-                    target_namespace: namespace.clone(),
-                    target_name: clone_name.clone(),
-                    size: size.clone(),
-                    storage_class: claim.storage_class,
-                    volume_mode: claim.volume_mode,
-                };
-                if let Ok(manifest) = crate::kube::cdi::data_volume_clone_manifest(&spec) {
-                    match client.apply_data_volume(&namespace, &manifest).await {
-                        Ok(_) => {
-                            builder = builder.add_pvc_disk(&vol.name, &clone_name, &size, order);
-                            added_disk = true;
-                            pvc_notes.push(format!("CDI cloned DataVolume {}", dv.name));
-                            pending_dvs.push(clone_name.clone());
-                        }
-                        Err(e) => pvc_notes.push(format!(
-                            "could not clone DataVolume {}: {}",
-                            dv.name,
-                            sanitize_error(&e)
-                        )),
-                    }
-                }
+                }),
+                Err(e) => Err(e),
+            }
+        } else {
+            client
+                .create_pvc(
+                    &namespace,
+                    &disk.clone_claim,
+                    &claim.size,
+                    claim.storage_class.as_deref(),
+                )
+                .await
+                .map(|_| format!("allocated empty PVC {} ({})", disk.clone_claim, claim.size))
+        };
+        match result {
+            Ok(note) => {
+                created.push(disk.clone_claim.clone());
+                pvc_notes.push(note);
+            }
+            Err(e) => {
+                remove_clone_disks(&client, &namespace, &created).await;
+                return failed(
+                    500,
+                    "CLONE_FAILED",
+                    &format!(
+                        "Could not copy disk '{}': {}",
+                        disk.source_claim,
+                        sanitize_error(&e)
+                    ),
+                );
             }
         }
     }
-    if !added_disk {
-        builder = builder.add_blank_disk("rootdisk", "20Gi", 1);
-    }
 
-    // Without its cloud-init data a clone has no users or SSH keys to sign in with.
-    let mut config = builder.build();
-    config.cloud_init = spec
-        .volumes
-        .iter()
-        .flatten()
-        .find_map(|v| v.cloud_init_no_cloud.as_ref())
-        .and_then(|ci| clone_cloud_init(ci, &source, &body.target_name));
-    let create_result = client.create_vm(&config).await;
+    let create_result = client.create_vm_object(&namespace, manifest).await;
     record_audit(
         &state,
         &headers,
@@ -1325,8 +1392,9 @@ pub async fn fabric_clone_vm(
                     )),
                 }
             }
+            let copied = ready.len() == pending_dvs.len();
             let skip_wait = std::env::var("ZORVIA_SKIP_DV_WAIT").ok().as_deref() == Some("1");
-            if skip_wait || pending_dvs.is_empty() || ready.len() == pending_dvs.len() {
+            if skip_wait || copied {
                 let _ = client.start_vm(&namespace, &body.target_name).await;
             } else {
                 pvc_notes.push("start deferred until the DataVolume copy succeeds".into());
@@ -1342,13 +1410,14 @@ pub async fn fabric_clone_vm(
                 "source": source,
                 "pvc_notes": pvc_notes,
                 "data_volumes_ready": ready,
-                "data_copied": pvc_notes.iter().any(|n| n.contains("CDI")),
-                "clone_mode": body.clone_mode.clone().unwrap_or_else(|| "cdi".into()),
-                "message": "VM cloned. It starts once its CDI DataVolumes succeed unless ZORVIA_SKIP_DV_WAIT=1 starts it at once."
+                "data_copied": mode == "cdi" && copied,
+                "clone_mode": mode,
+                "message": "VM cloned. It starts once its disk copies succeed unless ZORVIA_SKIP_DV_WAIT=1 starts it at once."
             }))
             .into_response()
         }
         Err(e) => {
+            remove_clone_disks(&client, &namespace, &created).await;
             let (st, j) = err_json(500, "CLONE_FAILED", &sanitize_error(&e));
             (st, j).into_response()
         }
@@ -1548,8 +1617,10 @@ impl VmUsage {
     }
 }
 
-/// Utilisation from the Kubernetes metrics API, then Prometheus if configured
-/// (the autoscaler's source). `None` when neither has a fresh sample.
+/// CPU comes from the Kubernetes metrics API, then Prometheus if configured (the
+/// autoscaler's sources). Memory comes from Prometheus only: the metrics API reports the
+/// launcher pod, whose memory includes QEMU and the guest's page cache. `None` when
+/// there is no fresh sample.
 async fn cluster_load(
     client: &crate::kube::KubeClient,
     namespace: &str,
@@ -1572,10 +1643,11 @@ async fn cluster_load(
         required_samples: 1,
         cooldown_secs: 0,
     };
-    let sample = crate::autoscaler::telemetry::TelemetryLoadSource::from_env(client)
-        .load(&target)
-        .await
-        .ok()?;
+    let telemetry = crate::autoscaler::telemetry::TelemetryLoadSource::from_env(client);
+    let sample = match load_metric {
+        LoadMetric::Cpu => telemetry.load(&target).await.ok()?,
+        LoadMetric::Memory => telemetry.load_from_guest(&target).await?,
+    };
     Some((sample.percent, sample.source))
 }
 
@@ -2008,20 +2080,87 @@ mod admission_denial_tests {
 
 #[cfg(test)]
 mod clone_tests {
-    use super::clone_cloud_init;
-    use crate::kube::types::CloudInitNoCloudSource;
+    use super::{clone_manifest, disks_to_copy};
+    use serde_json::json;
+
+    fn source() -> serde_json::Value {
+        json!({
+            "apiVersion": "kubevirt.io/v1",
+            "kind": "VirtualMachine",
+            "metadata": {"name": "web", "namespace": "default", "uid": "u1",
+                         "labels": {"app": "web", "tier": "front"}},
+            "spec": {
+                "running": true,
+                "dataVolumeTemplates": [{"metadata": {"name": "web-root"}}],
+                "template": {
+                    "metadata": {"labels": {"kubevirt.io/domain": "web"}},
+                    "spec": {
+                        "domain": {
+                            "machine": {"type": "q35"},
+                            "firmware": {"uuid": "abc", "bootloader": {"efi": {}}},
+                            "devices": {"tpm": {}, "interfaces": [
+                                {"name": "default", "macAddress": "02:00:00:00:00:01"},
+                                {"name": "storage"}
+                            ]}
+                        },
+                        "volumes": [
+                            {"name": "root", "dataVolume": {"name": "web-root"}},
+                            {"name": "data", "persistentVolumeClaim": {"claimName": "web-data"}},
+                            {"name": "ci", "cloudInitNoCloud": {"userData":
+                                "#cloud-config\nhostname: web\nusers:\n  - name: webadmin"}}
+                        ]
+                    }
+                }
+            }
+        })
+    }
+
+    fn claims() -> std::collections::HashMap<String, String> {
+        disks_to_copy(&source(), "copy")
+            .into_iter()
+            .map(|d| (d.volume, d.clone_claim))
+            .collect()
+    }
 
     #[test]
-    fn a_clone_keeps_cloud_init_under_its_own_hostname() {
-        let source = CloudInitNoCloudSource {
-            user_data: Some("#cloud-config\nhostname: web\nusers:\n  - name: webadmin".into()),
-            network_data: None,
-        };
-        let cloned = clone_cloud_init(&source, "web", "web-copy").expect("cloud-init");
+    fn a_clone_keeps_the_machine_but_not_its_identity_or_disks() {
+        let vm = clone_manifest(&source(), "copy", &claims()).unwrap();
+        assert_eq!(vm["metadata"]["name"], "copy");
+        assert!(vm["metadata"].get("uid").is_none());
         assert_eq!(
-            cloned.user_data,
-            "#cloud-config\nhostname: web-copy\nusers:\n  - name: webadmin"
+            vm["metadata"]["labels"],
+            json!({"app": "copy", "tier": "front"})
         );
+        assert_eq!(vm["spec"]["runStrategy"], "Halted");
+        assert!(vm["spec"].get("running").is_none());
+        assert!(vm["spec"].get("dataVolumeTemplates").is_none());
+        let domain = &vm["spec"]["template"]["spec"]["domain"];
+        assert_eq!(domain["machine"]["type"], "q35");
+        assert_eq!(domain["firmware"], json!({"bootloader": {"efi": {}}}));
+        assert!(domain["devices"].get("tpm").is_some());
+        let nics = domain["devices"]["interfaces"].as_array().unwrap();
+        assert_eq!(nics.len(), 2);
+        assert_ne!(nics[0]["macAddress"], "02:00:00:00:00:01");
+        let volumes = &vm["spec"]["template"]["spec"]["volumes"];
+        for i in 0..2 {
+            let claim = volumes[i]["persistentVolumeClaim"]["claimName"]
+                .as_str()
+                .unwrap();
+            assert!(claim.starts_with("copy"), "{claim}");
+        }
+        assert_eq!(
+            volumes[2]["cloudInitNoCloud"]["userData"],
+            "#cloud-config\nhostname: copy\nusers:\n  - name: webadmin"
+        );
+    }
+
+    #[test]
+    fn a_disk_without_a_copy_stops_the_clone() {
+        assert!(clone_manifest(&source(), "copy", &Default::default()).is_err());
+        let mut shared = source();
+        shared["spec"]["template"]["spec"]["volumes"][2] =
+            json!({"name": "host", "hostDisk": {"path": "/d.img"}});
+        assert!(clone_manifest(&shared, "copy", &claims()).is_err());
     }
 }
 

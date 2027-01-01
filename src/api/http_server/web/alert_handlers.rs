@@ -183,9 +183,7 @@ pub async fn create_alert_rule_handler(
         rule = rule.with_description(desc);
     }
 
-    let mut mgr = AlertManager::load();
-    mgr.add_rule(rule.clone());
-    if let Err(e) = mgr.save() {
+    if let Err(e) = AlertManager::update(|m| m.add_rule(rule.clone())) {
         let (st, j) = err_json(500, "PERSIST_FAILED", &e.to_string());
         return (st, j).into_response();
     }
@@ -198,16 +196,17 @@ fn change_alerts(
     what: &str,
     change: impl FnOnce(&mut AlertManager) -> bool,
 ) -> axum::response::Response {
-    let mut mgr = AlertManager::load();
-    if !change(&mut mgr) {
-        let (st, j) = err_json(404, "NOT_FOUND", what);
-        return (st, j).into_response();
+    match AlertManager::update(change) {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => {
+            let (st, j) = err_json(404, "NOT_FOUND", what);
+            (st, j).into_response()
+        }
+        Err(e) => {
+            let (st, j) = err_json(500, "PERSIST_FAILED", &e.to_string());
+            (st, j).into_response()
+        }
     }
-    if let Err(e) = mgr.save() {
-        let (st, j) = err_json(500, "PERSIST_FAILED", &e.to_string());
-        return (st, j).into_response();
-    }
-    StatusCode::NO_CONTENT.into_response()
 }
 
 pub async fn delete_alert_rule_handler(Path(id): Path<String>) -> impl IntoResponse {
@@ -251,8 +250,24 @@ pub fn spawn_alert_evaluation_loop(state: SharedState) {
     });
 }
 
+/// One rule's reading for one VM.
+struct Observation {
+    rule_id: String,
+    vm_name: String,
+    breached: bool,
+    value: f64,
+}
+
+/// Whether the VM has no running instance, as opposed to one that could not be read.
+async fn not_running(client: &crate::kube::KubeClient, namespace: &str, vm_name: &str) -> bool {
+    matches!(
+        client.get_vmi(namespace, vm_name).await.err().and_then(|e| e.downcast::<kube::Error>().ok()),
+        Some(kube::Error::Api(response)) if response.code == 404
+    )
+}
+
 async fn evaluate_rules(namespace: &str, client: &crate::kube::KubeClient) {
-    let mut mgr = AlertManager::load();
+    let mgr = AlertManager::load();
     let rules: Vec<AlertRule> = mgr
         .get_rules()
         .iter()
@@ -289,48 +304,17 @@ async fn evaluate_rules(namespace: &str, client: &crate::kube::KubeClient) {
         }
     }
 
-    let mut changes = Vec::new();
+    let mut seen = Vec::new();
     for rule in &rules {
-        match &rule.condition {
-            AlertCondition::MetricThreshold {
-                metric_name,
-                operator,
-                threshold,
-            } => {
-                for vm in &vms {
-                    let vm_name = vm.metadata.name.clone().unwrap_or_default();
-                    let Some(value) = metric_value(client, namespace, &vm_name, metric_name).await
-                    else {
-                        continue;
-                    };
-                    changes.extend(apply_evaluation(
-                        &mut mgr,
-                        rule,
-                        &vm_name,
-                        operator.evaluate(value, *threshold),
-                        value,
-                    ));
-                }
-            }
-            AlertCondition::ResourceUsage {
-                resource,
-                percentage,
-            } => {
-                for vm in &vms {
-                    let vm_name = vm.metadata.name.clone().unwrap_or_default();
-                    let Some(value) = metric_value(client, namespace, &vm_name, resource).await
-                    else {
-                        continue;
-                    };
-                    changes.extend(apply_evaluation(
-                        &mut mgr,
-                        rule,
-                        &vm_name,
-                        value > *percentage,
-                        value,
-                    ));
-                }
-            }
+        let observe = |vm_name: &str, breached: bool, value: f64| Observation {
+            rule_id: rule.id.clone(),
+            vm_name: vm_name.to_string(),
+            breached,
+            value,
+        };
+        let metric = match &rule.condition {
+            AlertCondition::MetricThreshold { metric_name, .. } => metric_name,
+            AlertCondition::ResourceUsage { resource, .. } => resource,
             AlertCondition::VMState { vm_name, state } => {
                 let phase = client
                     .get_vmi(namespace, vm_name)
@@ -339,28 +323,73 @@ async fn evaluate_rules(namespace: &str, client: &crate::kube::KubeClient) {
                     .and_then(|vmi| vmi.status)
                     .and_then(|st| st.phase);
                 let matches = phase.as_deref() == Some(state.as_str());
-                changes.extend(apply_evaluation(&mut mgr, rule, vm_name, matches, 0.0));
+                seen.push(observe(vm_name, matches, 0.0));
+                continue;
             }
             AlertCondition::ErrorRate { .. } | AlertCondition::Custom { .. } => {
                 log::debug!(
                     "Alert rule '{}' uses a condition type with no real data source on this platform -- skipping",
                     rule.name
                 );
+                continue;
             }
+        };
+        let open = mgr.open_vm_names(&rule.id);
+        let mut names = Vec::new();
+        for vm in &vms {
+            let vm_name = vm.metadata.name.clone().unwrap_or_default();
+            match metric_value(client, namespace, &vm_name, metric).await {
+                Some(value) => {
+                    let breached = match &rule.condition {
+                        AlertCondition::MetricThreshold {
+                            operator,
+                            threshold,
+                            ..
+                        } => operator.evaluate(value, *threshold),
+                        AlertCondition::ResourceUsage { percentage, .. } => value > *percentage,
+                        _ => false,
+                    };
+                    seen.push(observe(&vm_name, breached, value));
+                }
+                // A stopped VM uses nothing; a running one with no reading is left as it is.
+                None => {
+                    if open.contains(&vm_name) && not_running(client, namespace, &vm_name).await {
+                        seen.push(observe(&vm_name, false, 0.0));
+                    }
+                }
+            }
+            names.push(vm_name);
+        }
+        // Deleted VMs cannot breach any more either.
+        for gone in open.iter().filter(|n| !names.contains(n)) {
+            seen.push(observe(gone, false, 0.0));
         }
     }
 
-    if changes.is_empty() {
-        return;
+    // Reading took a while: apply to the stored state as it is now, so rules and alerts
+    // changed in the meantime stay changed. Notify only what was recorded.
+    let changes = AlertManager::update(|stored| apply_observations(stored, &seen));
+    match changes {
+        Ok(changes) => {
+            for (event, alert) in changes {
+                super::webhook_handlers::dispatch_alert_event(event, &alert);
+            }
+        }
+        Err(e) => log::warn!("Failed to persist alert state: {e}"),
     }
-    // Notify only what was recorded, or the next tick would send it again.
-    if let Err(e) = mgr.save() {
-        log::warn!("Failed to persist alert state: {e}");
-        return;
-    }
-    for (event, alert) in changes {
-        super::webhook_handlers::dispatch_alert_event(event, &alert);
-    }
+}
+
+fn apply_observations(mgr: &mut AlertManager, seen: &[Observation]) -> Vec<(WebhookEvent, Alert)> {
+    seen.iter()
+        .filter_map(|o| {
+            let rule = mgr
+                .get_rules()
+                .iter()
+                .find(|r| r.id == o.rule_id && r.enabled)?
+                .clone();
+            apply_evaluation(mgr, &rule, &o.vm_name, o.breached, o.value)
+        })
+        .collect()
 }
 
 /// Fires a new alert if the condition is breached and none is already
@@ -373,9 +402,7 @@ fn apply_evaluation(
     breached: bool,
     value: f64,
 ) -> Option<(WebhookEvent, Alert)> {
-    let existing = mgr
-        .find_firing(&rule.id, "vm_name", vm_name)
-        .map(|a| a.id.clone());
+    let existing = mgr.find_open(&rule.id, "vm_name", vm_name).cloned();
     match (breached, existing) {
         (true, None) => {
             let label = if rule.description.is_empty() {
@@ -390,10 +417,12 @@ fn apply_evaluation(
             mgr.fire_alert(alert.clone());
             Some((WebhookEvent::AlertTriggered, alert))
         }
-        (false, Some(id)) => {
-            let alert = mgr.find_firing(&rule.id, "vm_name", vm_name).cloned();
-            mgr.resolve_alert(&id);
-            alert.map(|a| (WebhookEvent::AlertResolved, a))
+        // A silenced alert stays quiet while the condition lasts, and ends with it.
+        (false, Some(alert)) => {
+            mgr.resolve_alert(&alert.id);
+            alert
+                .is_firing()
+                .then_some((WebhookEvent::AlertResolved, alert))
         }
         _ => None,
     }
@@ -420,5 +449,35 @@ mod tests {
         let resolved = apply_evaluation(&mut mgr, &rule, "web", false, 10.0);
         assert!(matches!(resolved, Some((WebhookEvent::AlertResolved, _))));
         assert!(apply_evaluation(&mut mgr, &rule, "web", false, 10.0).is_none());
+    }
+
+    #[test]
+    fn a_silenced_alert_stays_quiet_until_the_condition_ends() {
+        let rule = AlertRule::new(
+            "hot",
+            AlertSeverity::Warning,
+            AlertCondition::ResourceUsage {
+                resource: "cpu".into(),
+                percentage: 80.0,
+            },
+        );
+        let mut mgr = AlertManager::new();
+        let (_, alert) = apply_evaluation(&mut mgr, &rule, "web", true, 91.0).unwrap();
+        mgr.silence_alert(&alert.id);
+        assert!(apply_evaluation(&mut mgr, &rule, "web", true, 95.0).is_none());
+        assert!(apply_evaluation(&mut mgr, &rule, "web", false, 0.0).is_none());
+        let again = apply_evaluation(&mut mgr, &rule, "web", true, 91.0);
+        assert!(matches!(again, Some((WebhookEvent::AlertTriggered, _))));
+    }
+
+    #[test]
+    fn readings_of_a_rule_deleted_meanwhile_are_dropped() {
+        let seen = [Observation {
+            rule_id: "gone".into(),
+            vm_name: "web".into(),
+            breached: true,
+            value: 99.0,
+        }];
+        assert!(apply_observations(&mut AlertManager::new(), &seen).is_empty());
     }
 }

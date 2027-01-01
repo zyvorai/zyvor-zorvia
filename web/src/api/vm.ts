@@ -363,15 +363,8 @@ export async function removePortForward(name: VMKey, hostPort: number): Promise<
   return apiDelete(vmApi(API_BASE, name, `/port-forwards/${hostPort}`))
 }
 
-export async function cloneVM(sourceName: VMKey, targetName: string, options?: {
-  includeSnapshots?: boolean
-  linkedClone?: boolean
-}): Promise<void> {
-  return apiPostVoid(vmApi(API_BASE, sourceName, '/clone'), {
-    target_name: targetName,
-    include_snapshots: options?.includeSnapshots ?? false,
-    linked_clone: options?.linkedClone ?? false,
-  })
+export async function cloneVM(sourceName: VMKey, targetName: string): Promise<void> {
+  return apiPostVoid(vmApi(API_BASE, sourceName, '/clone'), { target_name: targetName })
 }
 
 // Tag Management

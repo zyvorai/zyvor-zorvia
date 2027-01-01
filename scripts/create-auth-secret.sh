@@ -27,9 +27,16 @@ if [ -n "$existing" ]; then
     kubectl -n "$NS" patch secret "$SECRET_NAME" --type merge \
       -p "{\"data\":{\"jwt-secret\":\"$(printf '%s' "$jwt" | base64 | tr -d '\n')\"}}" >/dev/null
     # The API reads the secret at start, so the old one stays valid until it restarts.
-    if [ -n "$(kubectl -n "$NS" get deploy "$DEPLOY" --ignore-not-found -o name)" ]; then
-      kubectl -n "$NS" rollout restart "deployment/$DEPLOY"
-      echo "Rotated the JWT secret in ${NS}/${SECRET_NAME} and restarted ${DEPLOY}."
+    target="$(kubectl -n "$NS" get deploy "$DEPLOY" --ignore-not-found -o name)"
+    # A Helm release names the deployment after itself, so also look by the chart's labels.
+    if [ -z "$target" ] && [ -z "${ZORVIA_DEPLOYMENT:-}" ]; then
+      target="$(kubectl -n "$NS" get deploy -l app.kubernetes.io/name=zorvia,app.kubernetes.io/component=api -o name)"
+    fi
+    if [ -n "$target" ]; then
+      for deploy in $target; do
+        kubectl -n "$NS" rollout restart "$deploy"
+      done
+      echo "Rotated the JWT secret in ${NS}/${SECRET_NAME} and restarted: ${target//$'\n'/ }"
     else
       echo "Rotated the JWT secret in ${NS}/${SECRET_NAME}. Restart the Zorvia API for it to take effect."
     fi
