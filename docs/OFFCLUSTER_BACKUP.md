@@ -18,7 +18,7 @@ and re-verified, and only then is the manifest published.
 | `ZORVIA_BACKUP_ENCRYPTION_KEY_KEY`, `_ID` | Secret key holding a 64-hex-char AES-256 key; label recorded in the manifest |
 | `ZORVIA_BACKUP_LOCK_MODE` (`GOVERNANCE`/`COMPLIANCE`), `_LOCK_DAYS` | Object Lock retention applied to every object |
 | `ZORVIA_BACKUP_PART_MB`, `_JOB_DEADLINE_SECS` | Multipart size (default 64) and Job deadline (default 6h) |
-| `ZORVIA_BACKUP_AGENT_IMAGE` | Agent image (`deploy/backup-agent.Dockerfile`) |
+| `ZORVIA_BACKUP_AGENT_IMAGE` | Agent image. `ghcr.io/zyvorai/zorvia-backup-agent` cannot be pulled anonymously: build it from `deploy/backup-agent.Dockerfile`, push it to a registry your cluster can reach and set this to it |
 
 ### Cloud targets: AWS S3, Google Cloud Storage, Azure Blob
 
