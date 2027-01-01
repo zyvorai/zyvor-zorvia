@@ -125,13 +125,18 @@ export default function PlacementAdvisor() {
               <div className="bg-[var(--zf-surface)] rounded-xl border border-[var(--zf-hairline)] overflow-hidden">
                 <DataTable
                   columns={[
-                    { key: 'vm', header: 'VM', className: 'px-5', render: (m) => <span className="font-medium text-[var(--zf-ink)]">{m.workload}</span> },
+                    { key: 'vm', header: 'VM', className: 'px-5', render: (m) => (
+                      <>
+                        <span className="font-medium text-[var(--zf-ink)]">{m.workload}</span>
+                        <span className="block text-xs text-[var(--zf-muted)]">{m.namespace}</span>
+                      </>
+                    ) },
                     { key: 'from', header: 'From', render: (m) => <span className="font-mono text-xs text-[var(--zf-muted)]">{m.from_node}</span> },
                     { key: 'to', header: 'To', render: (m) => <span className="font-mono text-xs text-[var(--zf-muted)]">{m.to_node}</span> },
                     { key: 'reason', header: 'Reason', render: (m) => <span className="text-xs text-[var(--zf-muted)]">{m.reason}</span> },
                   ]}
                   rows={moves}
-                  getRowKey={(m) => `${m.workload}-${m.from_node}-${m.to_node}`}
+                  getRowKey={(m) => `${m.namespace}/${m.workload}-${m.from_node}-${m.to_node}`}
                   bordered={false}
                 />
               </div>

@@ -35,14 +35,24 @@ fn vm_cpu_cores(vm: &crate::kube::types::VirtualMachine) -> f64 {
 }
 
 fn vm_memory_gib(vm: &crate::kube::types::VirtualMachine) -> f64 {
-    vm.spec
+    let requested = vm
+        .spec
         .template
         .spec
         .domain
         .resources
         .requests
         .as_ref()
-        .and_then(|r| r.get("memory"))
+        .and_then(|r| r.get("memory"));
+    // `memory.guest` is what hotplug changes, and some VMs set nothing else.
+    vm.spec
+        .template
+        .spec
+        .domain
+        .memory
+        .as_ref()
+        .and_then(|m| m.guest.as_ref())
+        .or(requested)
         .map(|q| parse_memory(q) as f64 / (1024.0 * 1024.0 * 1024.0))
         .unwrap_or(0.0)
 }
@@ -50,40 +60,52 @@ fn vm_memory_gib(vm: &crate::kube::types::VirtualMachine) -> f64 {
 /// Builds the real node/workload snapshot the advisor scores against: real
 /// `Node` allocatable capacity + real per-node used CPU/memory computed by
 /// summing the VMs actually scheduled there (via each VM's VMI status).
+///
+/// VMs in every namespace count, or only those in `own` when this service
+/// account may not list cluster-wide. The workloads name VMs, so only routes
+/// closed to namespace-restricted users may call this.
 pub(crate) async fn build_snapshot(
     client: &crate::kube::KubeClient,
-    namespace: &str,
+    own: &str,
 ) -> anyhow::Result<(Vec<NodeSnapshot>, Vec<WorkloadRequirements>)> {
+    use futures_util::stream::{self, StreamExt};
+
     let raw = client.client();
     let nodes_api: Api<Node> = Api::all(raw);
     let node_list = nodes_api.list(&ListParams::default()).await?;
 
-    let vms = client.list_vms(namespace).await?;
+    let vms = client.list_visible_vms(own, None, None).await?;
+    let workloads: Vec<WorkloadRequirements> = stream::iter(vms)
+        .map(|vm| async move {
+            let cpu = vm_cpu_cores(&vm);
+            let memory_gib = vm_memory_gib(&vm);
+            let namespace = vm.metadata.namespace.unwrap_or_else(|| own.to_string());
+            let name = vm.metadata.name.unwrap_or_default();
+            let current_node = client.get_vm_node(&namespace, &name).await.ok().flatten();
+            WorkloadRequirements {
+                name,
+                namespace,
+                cpu,
+                memory_gib,
+                current_node,
+                required_labels: BTreeMap::new(),
+                avoid_nodes: BTreeSet::new(),
+                preferred_zones: BTreeSet::new(),
+            }
+        })
+        .buffered(16)
+        .collect()
+        .await;
 
     // node name -> (used_cpu, used_memory_gib, vm_count)
     let mut usage: BTreeMap<String, (f64, f64, usize)> = BTreeMap::new();
-    let mut workloads = Vec::with_capacity(vms.len());
-    for vm in &vms {
-        let name = vm.metadata.name.clone().unwrap_or_default();
-        let current_node = client.get_vm_node(namespace, &name).await.ok().flatten();
-        let cpu = vm_cpu_cores(vm);
-        let mem = vm_memory_gib(vm);
-        if let Some(node) = &current_node {
+    for w in &workloads {
+        if let Some(node) = &w.current_node {
             let entry = usage.entry(node.clone()).or_insert((0.0, 0.0, 0));
-            entry.0 += cpu;
-            entry.1 += mem;
+            entry.0 += w.cpu;
+            entry.1 += w.memory_gib;
             entry.2 += 1;
         }
-        workloads.push(WorkloadRequirements {
-            name,
-            namespace: namespace.to_string(),
-            cpu,
-            memory_gib: mem,
-            current_node,
-            required_labels: BTreeMap::new(),
-            avoid_nodes: BTreeSet::new(),
-            preferred_zones: BTreeSet::new(),
-        });
     }
 
     let nodes = node_list
@@ -153,7 +175,11 @@ pub async fn placement_recommend_handler(
             return (st, j).into_response();
         }
     };
-    let Some(workload) = workloads.into_iter().find(|w| w.name == name) else {
+    // The route names no namespace, so it means the server's own.
+    let Some(workload) = workloads
+        .into_iter()
+        .find(|w| w.name == name && w.namespace == namespace)
+    else {
         let (st, j) = err_json(404, "NOT_FOUND", &format!("VM '{name}' not found"));
         return (st, j).into_response();
     };

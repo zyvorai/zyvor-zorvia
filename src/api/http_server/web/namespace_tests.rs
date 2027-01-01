@@ -24,6 +24,18 @@ fn vm(namespace: &str, name: &str) -> Value {
     })
 }
 
+/// `web` in `team-b` is the big one: 6 cores and 12Gi, set as hotplug leaves it.
+fn sized(namespace: &str) -> Value {
+    let mut vm = vm(namespace, "web");
+    vm["spec"]["template"]["spec"]["domain"] = match namespace {
+        "team-b" => {
+            json!({ "cpu": { "cores": 6 }, "memory": { "guest": "12Gi" }, "resources": {} })
+        }
+        _ => json!({ "resources": { "requests": { "memory": "256Mi" } } }),
+    };
+    vm
+}
+
 /// `web` exists in both `default` and `team-b`. `cluster_list` false mimics a namespaced Role.
 fn apiserver(log: Log, cluster_list: bool) -> kube::Client {
     let service = tower::service_fn(move |request: http::Request<kube::client::Body>| {
@@ -49,14 +61,29 @@ fn apiserver(log: Log, cluster_list: bool) -> kube::Client {
             let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
             let (code, body) = match segments.as_slice() {
                 ["apis", "kubevirt.io", "v1", "virtualmachines"] if cluster_list => {
-                    list(vec![vm("default", "web"), vm("team-b", "web")])
+                    list(vec![sized("default"), sized("team-b")])
                 }
                 ["apis", "kubevirt.io", "v1", "virtualmachines"] => status(403, "Forbidden"),
                 ["apis", "kubevirt.io", "v1", "namespaces", ns, "virtualmachines"] => {
-                    list(vec![vm(ns, "web")])
+                    list(vec![sized(ns)])
                 }
                 ["apis", "kubevirt.io", "v1", "namespaces", ns, "virtualmachines", name] => {
                     (200, vm(ns, name))
+                }
+                ["api", "v1", "nodes"] => list(vec![json!({
+                    "apiVersion": "v1", "kind": "Node", "metadata": { "name": "n1" },
+                    "status": { "allocatable": { "cpu": "16", "memory": "64Gi" } }
+                })]),
+                ["apis", "kubevirt.io", "v1", "namespaces", ns, "virtualmachineinstances", name] => {
+                    (
+                        200,
+                        json!({
+                            "apiVersion": "kubevirt.io/v1", "kind": "VirtualMachineInstance",
+                            "metadata": { "name": name, "namespace": ns },
+                            "spec": { "domain": { "resources": {} } },
+                            "status": { "nodeName": "n1" }
+                        }),
+                    )
                 }
                 _ => status(404, "NotFound"),
             };
@@ -181,6 +208,29 @@ async fn without_a_cluster_wide_list_the_own_namespace_is_shown() {
 }
 
 #[tokio::test]
+async fn node_usage_counts_vms_in_every_namespace_it_may_list() {
+    for (cluster_list, vms, cpu, memory_gib) in [(true, 2, 7.0, 12.25), (false, 1, 1.0, 0.25)] {
+        let app = app(Log::default(), cluster_list).await;
+        let token = login(&app, "admin").await;
+
+        let (st, body) = call(&app, "GET", "/api/capacity/overview", &token, None).await;
+        assert_eq!(st, StatusCode::OK, "{body}");
+        assert_eq!(body["vm_count"], vms, "{body}");
+        assert_eq!(body["used_cpu"], cpu, "{body}");
+        assert_eq!(body["used_memory_gib"], memory_gib, "{body}");
+        assert_eq!(body["nodes"][0]["vm_count"], vms, "{body}");
+
+        let (_, body) = call(&app, "GET", "/api/zones", &token, None).await;
+        assert_eq!(body[0]["vm_count"], vms, "{body}");
+
+        // Both are called `web`; the route names no namespace, so it is the server's.
+        let (st, body) = call(&app, "GET", "/api/placement/web", &token, None).await;
+        assert_eq!(st, StatusCode::OK, "{body}");
+        assert_eq!(body["workload"], "default/web");
+    }
+}
+
+#[tokio::test]
 async fn a_restricted_user_reads_and_reaches_only_their_namespaces() {
     let log = Log::default();
     let app = app(log.clone(), true).await;
@@ -206,6 +256,19 @@ async fn a_restricted_user_reads_and_reaches_only_their_namespaces() {
     assert!(st.is_success(), "{b}");
     let token = login(&app, "bee").await;
     log.lock().unwrap().clear();
+
+    for uri in [
+        "/api/capacity/overview",
+        "/api/capacity/fit",
+        "/api/zones",
+        "/api/placement/web",
+        "/api/placement/rebalance",
+        "/api/v1/maintenance/plan?node=n1",
+    ] {
+        let (st, b) = call(&app, "GET", uri, &token, None).await;
+        assert_eq!(st, StatusCode::FORBIDDEN, "{uri}: {b}");
+    }
+    assert!(log.lock().unwrap().is_empty());
 
     for uri in ["/api/vms", "/api/v1/vms"] {
         let (st, body) = call(&app, "GET", uri, &token, None).await;
