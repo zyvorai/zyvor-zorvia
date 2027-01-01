@@ -8,7 +8,7 @@
 #
 # The binary builds without the server's default `web` feature; the
 # lib's web-only modules are cfg-gated so no server dependencies are pulled in.
-FROM rust:1.100-slim-bookworm@sha256:7c7d4eb4d05b7781187a327809466cfddf29753f6defdc3d19a0e291951b7a37 AS builder
+FROM rust:1.101-slim-bookworm@sha256:caa025454039d15b7ee1b7b546feda744fd691614fb9a9299c92b33459e0d7de AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
