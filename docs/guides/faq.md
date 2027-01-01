@@ -42,7 +42,7 @@ kubectl -n zorvia-system get secret zorvia-auth \
   -o jsonpath='{.data.admin-password}' | base64 -d; echo
 ```
 
-Running `create-auth-secret.sh` a second time replaces the password and signs everyone out, so do not rerun it to "see" the password.
+Running `create-auth-secret.sh` again changes nothing. `ZORVIA_ROTATE_JWT=1` rotates the JWT secret, restarts the API and signs everyone out.
 
 ### Can I install it twice in one cluster?
 

@@ -40,7 +40,7 @@ ZORVIA_NAMESPACE=zorvia-system ./scripts/create-auth-secret.sh
 The script prints the admin password once. The same value is stored in the Secret `zorvia-auth`.
 
 :::caution
-Running the script again **overwrites** the Secret and generates a new password. If you are locked out, read the current value instead (see [First sign-in](first-sign-in.md)).
+Running the script again leaves an existing Secret unchanged. The password in it only seeds an empty user database (see [First sign-in](first-sign-in.md)).
 :::
 
 ## 2. Install the chart
