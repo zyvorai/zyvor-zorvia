@@ -173,6 +173,39 @@ impl SnapshotManager {
             .collect())
     }
 
+    /// Snapshots in every namespace the caller may see: all of them, only `allowed` for a
+    /// restricted caller, or this manager's own when the service account cannot list wider.
+    pub async fn list_visible_snapshots(
+        &self,
+        allowed: Option<&[String]>,
+    ) -> Result<Vec<SnapshotInfo>> {
+        let forbidden = |e: &kube::Error| matches!(e, kube::Error::Api(ae) if ae.code == 403);
+        let list = |api: Api<VirtualMachineSnapshot>| async move {
+            api.list(&ListParams::default()).await
+        };
+        let mut found = Vec::new();
+        match allowed {
+            None => match list(Api::all(self.client.clone())).await {
+                Ok(all) => found.extend(all.items),
+                Err(e) if forbidden(&e) => return self.list_all_snapshots().await,
+                Err(e) => return Err(e).context("Failed to list all snapshots"),
+            },
+            Some(namespaces) => {
+                for namespace in namespaces {
+                    match list(Api::namespaced(self.client.clone(), namespace)).await {
+                        Ok(some) => found.extend(some.items),
+                        Err(e) if forbidden(&e) => {}
+                        Err(e) => return Err(e).context("Failed to list snapshots"),
+                    }
+                }
+            }
+        }
+        Ok(found
+            .into_iter()
+            .map(|s| self.snapshot_to_info(s))
+            .collect())
+    }
+
     /// Get snapshot status
     pub async fn get_snapshot(&self, snapshot_name: &str) -> Result<SnapshotInfo> {
         let snapshots: Api<VirtualMachineSnapshot> =

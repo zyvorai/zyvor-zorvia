@@ -17,8 +17,6 @@ interface CloneVMDialogProps {
 export default function CloneVMDialog({ vmName, onClose, onSuccess }: CloneVMDialogProps) {
   const toast = useToastContext()
   const [targetName, setTargetName] = useState(`${parseVmKey(vmName).name}-clone`)
-  const [includeSnapshots, setIncludeSnapshots] = useState(false)
-  const [linkedClone, setLinkedClone] = useState(false)
   const [isCloning, setIsCloning] = useState(false)
 
   const handleClone = async () => {
@@ -29,10 +27,7 @@ export default function CloneVMDialog({ vmName, onClose, onSuccess }: CloneVMDia
 
     setIsCloning(true)
     try {
-      await cloneVM(vmName, targetName, {
-        includeSnapshots,
-        linkedClone,
-      })
+      await cloneVM(vmName, targetName)
       toast.success(`VM '${vmName}' cloned to '${targetName}' successfully`)
       onSuccess()
       onClose()
@@ -70,38 +65,9 @@ export default function CloneVMDialog({ vmName, onClose, onSuccess }: CloneVMDia
         </div>
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            id="includeSnapshots"
-            checked={includeSnapshots}
-            onChange={(e) => setIncludeSnapshots(e.target.checked)}
-            className="w-4 h-4 text-[var(--zf-link)] bg-[var(--zf-surface)] border-[var(--zf-hairline)] rounded focus:ring-[var(--zf-link)]"
-          />
-          <label htmlFor="includeSnapshots" className="text-sm text-[var(--zf-ink)]">
-            Include snapshots
-          </label>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            id="linkedClone"
-            checked={linkedClone}
-            onChange={(e) => setLinkedClone(e.target.checked)}
-            className="w-4 h-4 text-[var(--zf-link)] bg-[var(--zf-surface)] border-[var(--zf-hairline)] rounded focus:ring-[var(--zf-link)]"
-          />
-          <label htmlFor="linkedClone" className="text-sm text-[var(--zf-ink)]">
-            Linked clone (faster, uses less space)
-          </label>
-        </div>
-      </div>
-
       <p className="text-sm text-[var(--zf-muted)]">
-        {linkedClone
-          ? "Linked clone creates a VM that shares disk with the source. Changes won't affect the source."
-          : 'Full clone creates an independent copy of the VM. This may take some time.'}
+        A clone is an independent copy of the VM and its disks. Copying large disks takes a while;
+        the clone starts when it finishes.
       </p>
 
       <div className="flex gap-2">

@@ -170,12 +170,23 @@ impl RestoreManager {
                 snapshot_name
             ))
             .with_label("zorvia.io/safety-snapshot", "pre-restore");
-        match snapshot_manager.create_snapshot(&safety_config).await {
-            Ok(_) => log::info!("Pre-restore safety snapshot created successfully"),
-            Err(e) => log::warn!(
-                "Failed to create pre-restore safety snapshot: {}. Proceeding with restore.",
-                e
-            ),
+        snapshot_manager
+            .create_snapshot(&safety_config)
+            .await
+            .context("Could not create the safety snapshot, so nothing was reverted")?;
+        // The request is cancelled after 30 s, so wait less than that.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !snapshot_manager
+            .is_snapshot_ready(&safety_snapshot_name)
+            .await
+            .unwrap_or(false)
+        {
+            if std::time::Instant::now() >= deadline {
+                anyhow::bail!(
+                    "Safety snapshot '{safety_snapshot_name}' is not ready yet, so nothing was reverted. Try again once it is ready."
+                );
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         }
 
         // In-place restore uses the same VM name as target

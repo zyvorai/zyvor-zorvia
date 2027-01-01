@@ -273,6 +273,16 @@ pub fn classify_hotplug_error(action: &str, raw: &str) -> (u16, &'static str, St
 /// running it through `sanitize_error()`.
 pub fn classify_restore_error(action: &str, raw: &str) -> (u16, &'static str, String) {
     let lower = raw.to_ascii_lowercase();
+    if lower.contains("nothing was reverted") {
+        return (
+            409,
+            "SAFETY_SNAPSHOT",
+            format!(
+                "Cannot {action}: the safety snapshot is not ready, so nothing was reverted. \
+                 Try again in a minute"
+            ),
+        );
+    }
     if lower.contains("notfound") || lower.contains("not found") || lower.contains("does not exist")
     {
         return (

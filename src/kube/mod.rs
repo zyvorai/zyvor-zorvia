@@ -233,6 +233,53 @@ impl KubeClient {
         Ok(created)
     }
 
+    fn vm_object_api(&self, namespace: &str) -> Api<kube::api::DynamicObject> {
+        let resource = kube::core::ApiResource::erase::<VirtualMachine>(&());
+        Api::namespaced_with(self.client.clone(), namespace, &resource)
+    }
+
+    /// A VM's manifest with every field the cluster holds, including ones the typed
+    /// [`VirtualMachine`] leaves out.
+    pub async fn get_vm_object(&self, namespace: &str, name: &str) -> Result<serde_json::Value> {
+        let vm = self.vm_object_api(namespace).get(name).await?;
+        Ok(serde_json::to_value(vm)?)
+    }
+
+    pub async fn create_vm_object(
+        &self,
+        namespace: &str,
+        manifest: serde_json::Value,
+    ) -> Result<()> {
+        let object: kube::api::DynamicObject = serde_json::from_value(manifest)?;
+        self.vm_object_api(namespace)
+            .create(&PostParams::default(), &object)
+            .await?;
+        Ok(())
+    }
+
+    /// Removes a disk made for a clone: its DataVolume, if there is one, and its claim.
+    pub async fn delete_clone_disk(&self, namespace: &str, name: &str) -> Result<()> {
+        let dvs: Api<kube::api::DynamicObject> = Api::namespaced_with(
+            self.client.clone(),
+            namespace,
+            &kube::core::ApiResource::from_gvk_with_plural(
+                &kube::core::GroupVersionKind::gvk("cdi.kubevirt.io", "v1beta1", "DataVolume"),
+                "datavolumes",
+            ),
+        );
+        let claims: Api<k8s_openapi::api::core::v1::PersistentVolumeClaim> =
+            Api::namespaced(self.client.clone(), namespace);
+        let gone = |e: &kube::Error| matches!(e, kube::Error::Api(ae) if ae.code == 404);
+        match dvs.delete(name, &DeleteParams::default()).await {
+            Err(e) if !gone(&e) => return Err(e.into()),
+            _ => {}
+        }
+        match claims.delete(name, &DeleteParams::default()).await {
+            Err(e) if !gone(&e) => Err(e.into()),
+            _ => Ok(()),
+        }
+    }
+
     /// Delete a VM
     pub async fn delete_vm(&self, namespace: &str, name: &str) -> Result<()> {
         let vms: Api<VirtualMachine> = self.vm_api(namespace);
@@ -1185,13 +1232,18 @@ fn assign_mac_addresses(interfaces: &mut [crate::config::InterfaceConfig]) {
         {
             continue;
         }
-        let mut b: [u8; 6] = rand::random();
-        b[0] = (b[0] & 0xfc) | 0x02;
-        iface.mac_address = Some(format!(
-            "{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
-            b[0], b[1], b[2], b[3], b[4], b[5]
-        ));
+        iface.mac_address = Some(random_mac_address());
     }
+}
+
+/// A random locally administered unicast MAC address.
+pub(crate) fn random_mac_address() -> String {
+    let mut b: [u8; 6] = rand::random();
+    b[0] = (b[0] & 0xfc) | 0x02;
+    format!(
+        "{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
+        b[0], b[1], b[2], b[3], b[4], b[5]
+    )
 }
 
 /// Find the PVC/DataVolume name backing a VM's named disk. Blank

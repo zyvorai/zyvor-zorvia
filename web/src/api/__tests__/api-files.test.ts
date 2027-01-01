@@ -542,18 +542,6 @@ describe('vm', () => {
     await cloneVM(k('vm1'), 'vm1-clone')
     expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/clone', {
       target_name: 'vm1-clone',
-      include_snapshots: false,
-      linked_clone: false,
-    })
-  })
-
-  it('cloneVM calls apiPostVoid with options', async () => {
-    const { cloneVM } = await import('../vm')
-    await cloneVM(k('vm1'), 'vm1-clone', { includeSnapshots: true, linkedClone: true })
-    expect(mockApiPostVoid).toHaveBeenCalledWith('/api/vms/vm1/clone', {
-      target_name: 'vm1-clone',
-      include_snapshots: true,
-      linked_clone: true,
     })
   })
 

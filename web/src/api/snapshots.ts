@@ -10,6 +10,9 @@ import { vmApi, type VMKey } from '../utils/vmRef'
 export interface VMSnapshot {
   id: string
   vm_name: string
+  /** Set by the all-VMs list; `local` is false outside the server's own namespace. */
+  namespace?: string
+  local?: boolean
   name: string
   description: string | null
   snapshot_type: 'Disk' | 'Full'
@@ -31,7 +34,7 @@ export async function listSnapshots(vmName: VMKey): Promise<VMSnapshot[]> {
   return apiGet<VMSnapshot[]>(vmApi(API_BASE_URL, vmName, '/snapshots'))
 }
 
-/** Every VM's snapshots in the server's namespace, in one request. */
+/** Every VM's snapshots that the caller may see, in one request. */
 export async function listAllSnapshots(): Promise<VMSnapshot[]> {
   return apiGet<VMSnapshot[]>(`${API_BASE_URL}/snapshots`)
 }

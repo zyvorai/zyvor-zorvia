@@ -102,9 +102,7 @@ pub async fn create_webhook_handler(
         config = config.with_retry(count, delay);
     }
 
-    let mut mgr = WebhookManager::load();
-    mgr.register(config.clone());
-    if let Err(e) = mgr.save() {
+    if let Err(e) = WebhookManager::update(|m| m.register(config.clone())) {
         let (st, j) = err_json(500, "PERSIST_FAILED", &e.to_string());
         return (st, j).into_response();
     }
@@ -112,19 +110,21 @@ pub async fn create_webhook_handler(
 }
 
 pub async fn delete_webhook_handler(Path(id): Path<String>) -> impl IntoResponse {
-    let mut mgr = WebhookManager::load();
-    if mgr.unregister(&id) {
-        let _ = mgr.save();
-        StatusCode::NO_CONTENT.into_response()
-    } else {
-        let (st, j) = err_json(404, "NOT_FOUND", "No such webhook");
-        (st, j).into_response()
+    match WebhookManager::update(|m| m.unregister(&id)) {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => {
+            let (st, j) = err_json(404, "NOT_FOUND", "No such webhook");
+            (st, j).into_response()
+        }
+        Err(e) => {
+            let (st, j) = err_json(500, "PERSIST_FAILED", &e.to_string());
+            (st, j).into_response()
+        }
     }
 }
 
 pub async fn test_webhook_handler(Path(id): Path<String>) -> impl IntoResponse {
-    let mut mgr = WebhookManager::load();
-    let Some(config) = mgr.get(&id).cloned() else {
+    let Some(config) = WebhookManager::load().get(&id).cloned() else {
         let (st, j) = err_json(404, "NOT_FOUND", "No such webhook");
         return (st, j).into_response();
     };
@@ -136,10 +136,11 @@ pub async fn test_webhook_handler(Path(id): Path<String>) -> impl IntoResponse {
     let success = crate::api::webhooks::deliver_once(&config, &payload)
         .await
         .is_ok();
-    if let Some(w) = mgr.get_mut(&id) {
-        w.record_delivery(success);
-    }
-    let _ = mgr.save();
+    let _ = WebhookManager::update(|m| {
+        if let Some(w) = m.get_mut(&id) {
+            w.record_delivery(success);
+        }
+    });
 
     Json(json!({ "delivered": true, "success": success })).into_response()
 }

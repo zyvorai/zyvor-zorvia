@@ -12,7 +12,8 @@ image:
   pullPolicy: Never
 
 # Lab mode allows known bootstrap credentials and the shared API key.
-labMode: true
+# Off by default; values-lab.yaml turns it on.
+labMode: false
 
 replicaCount: 1
 
@@ -28,6 +29,9 @@ rbac:
   # Apps page: lets Zorvia create, change and delete Deployments and StatefulSets
   # (in every namespace with scope=cluster). Off by default.
   apps: false
+  # Volume encryption (Experimental): lets Zorvia read Secrets (every namespace
+  # with scope=cluster), which its encryption endpoints need. Off by default.
+  volumeEncryption: false
   # Optional near-cluster-admin SA for Rook operator bootstrap only.
   rookBootstrap: false
 
