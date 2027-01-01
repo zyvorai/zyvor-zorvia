@@ -1,4 +1,4 @@
-// Copyright 2026 Zyvor AI Labs · https://zyvor.dev
+// Copyright 2027 Zyvor AI Labs · https://zyvor.dev
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
@@ -312,7 +312,7 @@ export default function SignIn() {
       panelSubtitle={panelSubtitle}
       footer={
         <p className="login-hint">
-          © 2026 Zyvor ·{' '}
+          © 2027 Zyvor ·{' '}
           <a href="https://zyvor.dev" target="_blank" rel="noopener noreferrer" className="login-zyvor-link">
             zyvor.dev
           </a>

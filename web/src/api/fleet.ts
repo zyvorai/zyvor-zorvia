@@ -1,4 +1,4 @@
-// Copyright 2026 Zyvor AI Labs · SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
+// Copyright 2027 Zyvor AI Labs · SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 import { featureJson } from './experimental'
 import { asList } from '../utils/asList'
 
