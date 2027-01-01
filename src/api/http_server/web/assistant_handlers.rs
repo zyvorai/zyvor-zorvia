@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 //! In-console assistant endpoints (`/api/v1/assistant/*`), off unless `ZORVIA_ASSISTANT_ENABLED=1`
-//! and an API key is set. The tool loop lives in `crate::mcp::assistant`; this file is the HTTP
+//! and a model provider is configured. The tool loop lives in `crate::mcp::assistant`; this file is the HTTP
 //! edge: auth identity, replay router, the upstream model client, limits and error sanitising.
 //! Tools run through the same in-process replay as MCP, with the caller's own credential.
 
@@ -33,7 +33,6 @@ const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(60);
 /// model calls).
 const CHATS_PER_WINDOW: usize = 12;
 const CHAT_WINDOW: Duration = Duration::from_secs(60);
-const ANTHROPIC_VERSION: &str = "2023-06-01";
 
 /// Sliding-window limiter keyed by caller.
 #[derive(Default)]
@@ -72,63 +71,21 @@ impl ChatLimiter {
     }
 }
 
-/// Anthropic Messages API over HTTPS (or a compatible gateway). The key is only ever placed in
-/// the request header; failures are reduced to a status code, never the upstream body.
-struct HttpUpstream {
-    client: reqwest::Client,
-    url: String,
-    key: String,
-}
+/// The configured model provider. Failures are reduced to a status code, never the upstream body.
+struct HttpUpstream(crate::ai::AiConfig);
 
 impl HttpUpstream {
     fn new(cfg: &AssistantConfig) -> Option<Self> {
-        crate::tls_provider::install_default();
-        let client = reqwest::Client::builder()
-            .timeout(UPSTREAM_TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .ok()?;
-        Some(Self {
-            client,
-            url: format!("{}/v1/messages", cfg.base_url),
-            key: cfg.api_key()?.to_string(),
-        })
+        cfg.provider().cloned().map(Self)
     }
 }
 
 impl Upstream for HttpUpstream {
     fn complete<'a>(&'a self, body: Value) -> BoxFuture<'a, Result<Value, UpstreamError>> {
         Box::pin(async move {
-            let resp = self
-                .client
-                .post(&self.url)
-                .header("x-api-key", &self.key)
-                .header("anthropic-version", ANTHROPIC_VERSION)
-                .json(&body)
-                .send()
+            crate::ai::chat(&self.0, body, UPSTREAM_TIMEOUT)
                 .await
-                .map_err(|e| {
-                    if e.is_timeout() {
-                        UpstreamError("The model service timed out.".into())
-                    } else {
-                        UpstreamError("Could not reach the model service.".into())
-                    }
-                })?;
-            let status = resp.status();
-            if !status.is_success() {
-                let hint = match status.as_u16() {
-                    401 | 403 => " Check ZORVIA_ASSISTANT_API_KEY.",
-                    429 => " The provider is rate limiting requests.",
-                    _ => "",
-                };
-                return Err(UpstreamError(format!(
-                    "The model service returned HTTP {}.{hint}",
-                    status.as_u16()
-                )));
-            }
-            resp.json::<Value>().await.map_err(|_| {
-                UpstreamError("The model service returned an unreadable response.".into())
-            })
+                .map_err(|e| UpstreamError(e.to_string()))
         })
     }
 }
@@ -760,5 +717,79 @@ mod tests {
             .await
             .unwrap_err();
         assert!(!e.0.contains(KEY) && !e.0.contains("127.0.0.1"));
+    }
+
+    /// An OpenAI-compatible model server (Ollama's shape): it reads, then asks for a change.
+    /// Nothing runs without approval, and no secret from a tool result or the chat reaches it.
+    #[tokio::test]
+    async fn openai_compatible_model_reads_then_proposes_and_sees_no_secrets() {
+        let seen: Arc<StdMutex<Vec<String>>> = Arc::default();
+        let s2 = seen.clone();
+        let model = Router::new().route(
+            "/v1/chat/completions",
+            axum::routing::post(move |body: Bytes| {
+                let s = s2.clone();
+                async move {
+                    let mut s = s.lock().unwrap();
+                    s.push(String::from_utf8_lossy(&body).to_string());
+                    let (name, args) = match s.len() {
+                        1 => ("get_vm", r#"{"name":"web-1"}"#),
+                        _ => ("delete_vm", r#"{"name":"web-1"}"#),
+                    };
+                    AxumJson(json!({ "choices": [{ "message": { "tool_calls": [
+                        { "id": "c", "function": { "name": name, "arguments": args } }
+                    ] } }] }))
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, model).await.ok() });
+        let url = format!("http://{addr}/v1");
+        let cfg = AssistantConfig::from_lookup(move |k| match k {
+            "ZORVIA_ASSISTANT_ENABLED" | "ZORVIA_AI_ENABLED" => Some("1".into()),
+            "ZORVIA_AI_PROVIDER" => Some("openai".into()),
+            "ZORVIA_AI_BASE_URL" => Some(url.clone()),
+            "ZORVIA_AI_MODEL" => Some("llama".into()),
+            _ => None,
+        });
+        assert!(cfg.is_active());
+        let log = Arc::new(StdMutex::new(vec![]));
+        let router = stub(log.clone()).route("/api/vms/{name}/x", get(|| async { StatusCode::OK }));
+        let router = Router::new()
+            .route(
+                "/api/vms/web-1",
+                get(|| async {
+                    AxumJson(json!({
+                        "name": "web-1",
+                        "cloudInitUserData": "#cloud-config\npassword: s3cretpw",
+                        "note": "token=abc123secret",
+                    }))
+                }),
+            )
+            .fallback_service(router);
+        let resp = handle_chat(
+            &cfg,
+            &HttpUpstream::new(&cfg).unwrap(),
+            &McpConfig::default(),
+            router,
+            &HeaderMap::new(),
+            br#"{"messages":[{"role":"user","content":"password=typedpw then delete web-1"}]}"#,
+            Some(&identity()),
+            k(),
+            &ReplayStore::new(),
+            &ChatLimiter::default(),
+        )
+        .await;
+        let (s, v) = body_json(resp).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        assert_eq!(v["status"], "needs_approval");
+        assert_eq!(v["pending"]["tool"], "delete_vm");
+        assert!(log.lock().unwrap().is_empty(), "nothing ran");
+        let sent = seen.lock().unwrap().join("\n");
+        assert!(sent.contains("web-1"));
+        for secret in ["s3cretpw", "abc123secret", "typedpw"] {
+            assert!(!sent.contains(secret), "{secret} reached the model");
+        }
     }
 }

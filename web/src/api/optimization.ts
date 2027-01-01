@@ -33,6 +33,9 @@ export interface OptimizationResult {
   cost_basis: CostBasis
   /** VMs left out because nothing measured their CPU usage. */
   unmeasured_vms: number
+  /** VMs measured, but not yet for `min_hours`. */
+  collecting_vms: number
+  min_hours: number
 }
 
 const API_BASE = '/api'
@@ -56,6 +59,8 @@ export async function getOptimizationRecommendations(): Promise<OptimizationResu
   return {
     recommendations,
     unmeasured_vms: obj.unmeasured_vms ?? 0,
+    collecting_vms: obj.collecting_vms ?? 0,
+    min_hours: obj.min_hours ?? 24,
     cost_basis: {
       cpu_per_core_hour: obj.cost_basis?.cpu_per_core_hour ?? 0,
       memory_per_gb_hour: obj.cost_basis?.memory_per_gb_hour ?? 0,

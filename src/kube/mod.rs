@@ -779,6 +779,19 @@ impl KubeClient {
 
     /// Attach an existing PVC or DataVolume to a running VMI by name via the
     /// `addvolume` subresource.
+    /// Apply a JSON merge patch to a VM.
+    pub async fn patch_vm(
+        &self,
+        namespace: &str,
+        name: &str,
+        patch: &serde_json::Value,
+    ) -> Result<VirtualMachine> {
+        Ok(self
+            .vm_api(namespace)
+            .patch(name, &PatchParams::default(), &Patch::Merge(patch))
+            .await?)
+    }
+
     pub async fn add_volume(
         &self,
         namespace: &str,

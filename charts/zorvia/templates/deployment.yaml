@@ -183,6 +183,27 @@ spec:
               value: {{ join "," . | quote }}
             {{- end }}
             {{- end }}
+            {{- if .Values.ai.enabled }}
+            - name: ZORVIA_AI_ENABLED
+              value: "1"
+            - name: ZORVIA_AI_PROVIDER
+              value: {{ .Values.ai.provider | quote }}
+            {{- with .Values.ai.baseUrl }}
+            - name: ZORVIA_AI_BASE_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.ai.model }}
+            - name: ZORVIA_AI_MODEL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.ai.apiKeySecret }}
+            - name: ZORVIA_AI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name | quote }}
+                  key: {{ .key | default "api-key" | quote }}
+            {{- end }}
+            {{- end }}
             {{- if .Values.assistant.enabled }}
             - name: ZORVIA_ASSISTANT_ENABLED
               value: "1"

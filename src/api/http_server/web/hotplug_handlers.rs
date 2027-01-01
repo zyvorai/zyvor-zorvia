@@ -257,3 +257,224 @@ pub async fn fabric_hotunplug_nic(
         Err(e) => hotplug_error_response("hot-remove NIC", e),
     }
 }
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResizeBody {
+    pub cpus: Option<u32>,
+    pub memory_mib: Option<u64>,
+}
+
+/// Set a VM's vCPUs and/or memory to absolute values. A running VM is hot-plugged (growing only,
+/// and only with headroom); a stopped one has its spec changed. Everything is checked before
+/// anything is changed.
+pub async fn fabric_resize_vm(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+    AxumJson(body): AxumJson<ResizeBody>,
+) -> axum::response::Response {
+    let (namespace, client) = {
+        let s = state.read().await;
+        (s.vm_namespace(), s.client())
+    };
+    let vm = match client.get_vm(&namespace, &name).await {
+        Ok(vm) => vm,
+        Err(e) => return hotplug_error_response("resize VM", e),
+    };
+    // Only a definite "no instance" counts as stopped.
+    let running = match client.get_vmi(&namespace, &name).await {
+        Ok(vmi) => !matches!(
+            vmi.status.as_ref().and_then(|s| s.phase.as_deref()),
+            Some("Succeeded" | "Failed")
+        ),
+        Err(e) => match e.downcast_ref::<kube::Error>() {
+            Some(kube::Error::Api(r)) if r.code == 404 => false,
+            _ => return hotplug_error_response("resize VM", e),
+        },
+    };
+    let plan = match plan_resize(&vm, running, body.cpus, body.memory_mib) {
+        Ok(p) => p,
+        Err(m) => {
+            let (st, j) = err_json(409, "RESIZE_REFUSED", &m);
+            return (st, j).into_response();
+        }
+    };
+    let result = client.patch_vm(&namespace, &name, &plan).await;
+    audit_hotplug(&state, &headers, &name, "resize VM", &result).await;
+    match result {
+        Ok(_) => (
+            if running { StatusCode::ACCEPTED } else { StatusCode::OK },
+            Json(json!({
+                "name": name,
+                "cpus": body.cpus,
+                "memory_mib": body.memory_mib,
+                "running": running,
+                "note": if running {
+                    "Accepted. The guest picks it up when KubeVirt applies the live update; check the VM for a restart-required condition."
+                } else {
+                    "Applied. It takes effect when the VM starts."
+                },
+            })),
+        )
+            .into_response(),
+        Err(e) => hotplug_error_response("resize VM", e),
+    }
+}
+
+/// The merge patch for a resize, or why it cannot be done as asked.
+fn plan_resize(
+    vm: &crate::kube::types::VirtualMachine,
+    running: bool,
+    cpus: Option<u32>,
+    memory_mib: Option<u64>,
+) -> Result<serde_json::Value, String> {
+    if cpus.is_none() && memory_mib.is_none() {
+        return Err("Give cpus, memory_mib or both".into());
+    }
+    let domain = &vm.spec.template.spec.domain;
+    let mut patch = serde_json::Map::new();
+    if let Some(n) = cpus {
+        if !(1..=512).contains(&n) {
+            return Err("cpus must be between 1 and 512".into());
+        }
+        let cpu = domain.cpu.as_ref();
+        let cores = cpu.and_then(|c| c.cores).unwrap_or(1).max(1);
+        let threads = cpu.and_then(|c| c.threads).unwrap_or(1).max(1);
+        let sockets = cpu.and_then(|c| c.sockets).unwrap_or(1).max(1);
+        let per_socket = cores * threads;
+        match cpu.and_then(|c| c.max_sockets) {
+            // Keep the hotplug shape: only the socket count changes.
+            Some(max) => {
+                if !n.is_multiple_of(per_socket) {
+                    return Err(format!(
+                        "This VM has {per_socket} vCPUs per socket; ask for a multiple of that"
+                    ));
+                }
+                let new = n / per_socket;
+                if running && new < sockets {
+                    return Err("Stop the VM to remove vCPUs".into());
+                }
+                if running && new > max {
+                    return Err(format!(
+                        "A running VM can grow to {} vCPUs; stop it to go further",
+                        max * per_socket
+                    ));
+                }
+                patch.insert(
+                    "cpu".into(),
+                    json!({ "sockets": new, "maxSockets": max.max(new) }),
+                );
+            }
+            None if running => {
+                return Err("This VM has no CPU hotplug headroom; stop it to resize".into())
+            }
+            None => {
+                patch.insert(
+                    "cpu".into(),
+                    json!({ "cores": n, "sockets": 1, "threads": 1 }),
+                );
+            }
+        }
+    }
+    if let Some(mib) = memory_mib {
+        if !(256..=4 * 1024 * 1024).contains(&mib) {
+            return Err("memory_mib must be between 256 and 4194304".into());
+        }
+        let bytes = |q: &str| crate::storage::parse_size_to_bytes(q);
+        let want = mib * 1024 * 1024;
+        let memory = domain.memory.as_ref();
+        let guest = memory.and_then(|m| m.guest.as_deref());
+        let max = memory.and_then(|m| m.max_guest.as_deref());
+        let has_request = domain
+            .resources
+            .requests
+            .as_ref()
+            .is_some_and(|r| r.contains_key("memory"));
+        let quantity = format!("{mib}Mi");
+        let mut new_memory = serde_json::Map::new();
+        if running {
+            let max = max.ok_or("This VM has no memory hotplug headroom; stop it to resize")?;
+            if guest.and_then(bytes).is_none_or(|now| want < now) {
+                return Err("Stop the VM to remove memory".into());
+            }
+            if bytes(max).is_none_or(|m| want > m) {
+                return Err(format!(
+                    "A running VM can grow to {max}; stop it to go further"
+                ));
+            }
+            new_memory.insert("guest".into(), json!(quantity));
+        } else {
+            if guest.is_some() || !has_request {
+                new_memory.insert("guest".into(), json!(quantity));
+            }
+            if max.and_then(bytes).is_some_and(|m| want > m) {
+                new_memory.insert("maxGuest".into(), json!(quantity));
+            }
+            if has_request {
+                patch.insert(
+                    "resources".into(),
+                    json!({ "requests": { "memory": quantity } }),
+                );
+            }
+        }
+        if !new_memory.is_empty() {
+            patch.insert("memory".into(), new_memory.into());
+        }
+    }
+    Ok(json!({ "spec": { "template": { "spec": { "domain": patch } } } }))
+}
+
+#[cfg(test)]
+mod resize_tests {
+    use super::*;
+
+    fn vm(domain: serde_json::Value) -> crate::kube::types::VirtualMachine {
+        serde_json::from_value(json!({
+            "apiVersion": "kubevirt.io/v1", "kind": "VirtualMachine",
+            "metadata": { "name": "a" },
+            "spec": { "template": { "spec": { "domain": domain, "volumes": [] } } },
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn stopped_vm_spec_is_changed() {
+        let v = vm(json!({
+            "devices": {}, "cpu": { "cores": 2 },
+            "resources": { "requests": { "memory": "4Gi" } },
+        }));
+        let p = plan_resize(&v, false, Some(1), Some(2048)).unwrap();
+        let d = &p["spec"]["template"]["spec"]["domain"];
+        assert_eq!(d["cpu"], json!({ "cores": 1, "sockets": 1, "threads": 1 }));
+        assert_eq!(d["resources"]["requests"]["memory"], "2048Mi");
+        assert!(d.get("memory").is_none());
+    }
+
+    #[test]
+    fn running_vm_only_grows_within_headroom() {
+        let v = vm(json!({
+            "devices": {}, "resources": {},
+            "cpu": { "cores": 2, "sockets": 1, "maxSockets": 4 },
+            "memory": { "guest": "4Gi", "maxGuest": "8Gi" },
+        }));
+        let p = plan_resize(&v, true, Some(4), Some(8192)).unwrap();
+        assert_eq!(p["spec"]["template"]["spec"]["domain"]["cpu"]["sockets"], 2);
+        for (cpus, mem) in [
+            (Some(3), None),
+            (Some(10), None),
+            (None, Some(2048)),
+            (None, Some(16_384)),
+            // One half refused means nothing is changed.
+            (Some(4), Some(16_384)),
+            (None, None),
+        ] {
+            assert!(
+                plan_resize(&v, true, cpus, mem).is_err(),
+                "{cpus:?} {mem:?}"
+            );
+        }
+        let bare = vm(json!({ "devices": {}, "resources": {} }));
+        assert!(plan_resize(&bare, true, Some(2), None).is_err());
+    }
+}

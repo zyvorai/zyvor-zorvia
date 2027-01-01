@@ -1352,6 +1352,7 @@ pub mod web {
             .route("/vms/{name}/restart", post(fabric_restart_vm))
             .route("/vms/{name}/pause", post(fabric_pause_vm))
             .route("/vms/{name}/resume", post(fabric_resume_vm))
+            .route("/vms/{name}/resize", post(fabric_resize_vm))
             .route("/vms/{name}/hotplug/cpu", post(fabric_hotplug_cpu))
             .route("/vms/{name}/hotplug/memory", post(fabric_hotplug_memory))
             .route("/vms/{name}/hotplug/disk", post(fabric_hotplug_disk))
@@ -1578,6 +1579,13 @@ pub mod web {
             .route("/capacity/overview", get(capacity_overview_handler))
             .route("/capacity/fit", get(capacity_fit_handler))
             .route("/zones", get(list_zones_handler))
+            .route("/hosts", get(list_hosts_handler))
+            .route("/optimization/ai/explain", post(ai_explain_advice_handler))
+            .route("/alerts/{id}/ai/explain", post(ai_explain_alert_handler))
+            .route(
+                "/operations/{id}/ai/explain",
+                post(ai_explain_operation_handler),
+            )
             .route("/analytics/top-vms", get(analytics_top_vms_handler))
             .route(
                 "/optimization/recommendations",
@@ -2388,6 +2396,7 @@ pub mod web {
         spawn_autoscaler_loop(state.clone());
         spawn_power_schedule_loop(state.clone());
         spawn_alert_evaluation_loop(state.clone());
+        spawn_usage_sampler_loop(state.clone());
         spawn_warm_pool_loop(state.clone());
         spawn_dr_replication_loop(state.clone());
         spawn_cert_expiry_loop(state.clone());

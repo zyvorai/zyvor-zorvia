@@ -56,3 +56,34 @@ pub async fn list_zones_handler(State(state): State<SharedState>) -> impl IntoRe
 
     Json(out).into_response()
 }
+
+/// Hosts (cluster nodes) with capacity and how much of it VMs hold. No VM names.
+pub async fn list_hosts_handler(State(state): State<SharedState>) -> impl IntoResponse {
+    let (namespace, client) = {
+        let s = state.read().await;
+        (s.namespace.clone(), s.client())
+    };
+    let (nodes, _) = match super::placement_handlers::build_snapshot(&client, &namespace).await {
+        Ok(v) => v,
+        Err(e) => {
+            let (st, j) = err_json(500, "HOSTS_FAILED", &sanitize_error(&e));
+            return (st, j).into_response();
+        }
+    };
+    let out: Vec<_> = nodes
+        .iter()
+        .map(|n| {
+            json!({
+                "name": n.name,
+                "schedulable": !n.unschedulable,
+                "vm_count": n.vm_count,
+                "allocatable_cpu": n.allocatable_cpu,
+                "vm_cpu": n.used_cpu,
+                "allocatable_memory_gib": n.allocatable_memory_gib,
+                "vm_memory_gib": n.used_memory_gib,
+                "zone": n.labels.get(ZONE_LABEL),
+            })
+        })
+        .collect();
+    Json(out).into_response()
+}

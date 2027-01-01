@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useState, useEffect, useCallback } from 'react'
-import { Bell, Plus, Trash2, CheckCircle, BellOff, Loader2 } from 'lucide-react'
+import { Bell, Plus, Trash2, CheckCircle, BellOff, Loader2, Sparkles } from 'lucide-react'
 import {
   listActiveAlerts,
   listAlertRules,
@@ -26,6 +26,8 @@ import { formatUserError } from '../utils/apiError'
 import { toastFailure } from '../utils/toastError'
 import { hintsForError } from '../utils/daemonHints'
 import { isLocalVM } from '../utils/vmRef'
+import { explainAlert, type AiExplanation } from '../api/ai'
+import AiExplanationCard from '../components/AiExplanationCard'
 
 function severityBadge(s: string): string {
   switch (s) {
@@ -47,6 +49,8 @@ export default function Alerts() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [explanation, setExplanation] = useState<AiExplanation | null>(null)
+  const [explainingId, setExplainingId] = useState<string | null>(null)
 
   const [name, setName] = useState('')
   const [conditionType, setConditionType] = useState<AlertConditionType>('metric_threshold')
@@ -126,6 +130,17 @@ export default function Alerts() {
       toastFailure(toast, 'Failed to delete rule', err)
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const handleExplain = async (id: string) => {
+    setExplainingId(id)
+    try {
+      setExplanation(await explainAlert(id))
+    } catch (err) {
+      toastFailure(toast, 'Could not explain the alert', err)
+    } finally {
+      setExplainingId(null)
     }
   }
 
@@ -286,6 +301,8 @@ export default function Alerts() {
             </div>
           )}
 
+          {explanation && <AiExplanationCard result={explanation} onClose={() => setExplanation(null)} />}
+
           {tab === 'active' ? (
             alerts.length === 0 && atlasAlerts.length === 0 ? (
               <EmptyState icon={<Bell className="w-8 h-8" />} title="No active alerts" description="Nothing is currently firing." />
@@ -299,6 +316,9 @@ export default function Alerts() {
                       <div className="text-[10px] text-[var(--zf-muted)] mt-0.5">{a.rule_name} · started {new Date(a.started_at).toLocaleString()}</div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
+                      <button onClick={() => void handleExplain(a.id)} disabled={explainingId !== null} className="p-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-ink)] hover:bg-[var(--zf-hover-tint)] rounded-lg transition-colors disabled:opacity-50" title="Explain with AI" aria-label="Explain with AI">
+                        {explainingId === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                      </button>
                       <button onClick={() => handleResolve(a)} disabled={busyId === a.id} className="p-1.5 text-[var(--zf-muted)] hover:text-[var(--zf-success)] hover:bg-[var(--zf-success)]/10 rounded-lg transition-colors disabled:opacity-50" title="Resolve">
                         <CheckCircle className="w-4 h-4" />
                       </button>

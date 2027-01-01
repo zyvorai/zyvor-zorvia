@@ -8,14 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- AI explanations for alerts, background tasks and sizing advice (off until a model provider is configured; Helm `ai.*`). See docs/AI.md.
+- The assistant works with any OpenAI-compatible endpoint as well as Anthropic, and gains host, sizing-advice and task lookups and a confirmed `resize_vm` action (`POST /api/vms/{name}/resize`).
 - Console: **Two-factor sign-in** page to turn TOTP on and off, and an admin **API Tokens** page to create, revoke and delete tokens.
 - Webhooks receive `alert.triggered` and `alert.resolved`.
 - VM CPU and memory usage falls back to the Kubernetes metrics API, then Prometheus (`ZORVIA_AUTOSCALER_PROMETHEUS_URL`), when the guest agent reports none. Needs `get`/`list` on `metrics.k8s.io` pods, added to the manifests and chart: **apply the updated ClusterRole when upgrading**.
 
 ### Changed
+- Sizing and idle advice now needs at least `ZORVIA_ADVICE_MIN_HOURS` (default 24) of sampled usage instead of one reading, and no longer reports a VM's age as the time it has been idle.
 - `cpu_usage`, `memory_usage` and `disk_usage` are `null` when unmeasured. Unmeasured VMs are left out of the usage ranking and the optimizer, and do not fire or resolve usage alerts.
 
 ### Fixed
+- Assistant chat text and tool results are redacted before they reach the model, and model provider error text is no longer passed to logs.
 - CPU usage is no longer estimated from memory usage.
 - `vm.deleted`, `vm.started`, `vm.stopped`, `vm.restarted`, `snapshot.created` and `snapshot.restored` webhooks are now sent. Delivery runs in the background, so a dead receiver no longer delays the request.
 - The webhook form no longer offers `backup.completed`, `backup.failed` or `migration.completed`, which were never sent.

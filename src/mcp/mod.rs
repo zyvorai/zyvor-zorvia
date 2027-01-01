@@ -32,7 +32,7 @@ const SUPPORTED_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_RESULT_CHARS: usize = 200_000;
 
 const INSTRUCTIONS: &str = "Zorvia manages KubeVirt virtual machines. Use list_vms / get_vm to inspect, \
-start_vm / stop_vm / restart_vm for power, create_vm to provision, and the snapshot tools for recovery points. \
+start_vm / stop_vm / restart_vm for power, create_vm to provision, resize_vm to change CPU or memory, and the snapshot tools for recovery points. \
 Read-only tools (events, metrics, disks, interfaces, templates, audit) help diagnose. \
 Destructive tools (delete_vm, delete_snapshot, revert_snapshot) do nothing without approval: call plan_change \
 first, describe its preview to the user, and after they agree pass the returned approval_token (single use, \
@@ -298,6 +298,49 @@ fn schema_snapshot_confirm() -> Value {
     })
 }
 
+fn schema_resize_vm() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "name": vm_name_prop(), "namespace": namespace_prop(),
+            "cpus": { "type": "integer", "minimum": 1, "description": "New total number of vCPUs." },
+            "memory_mib": { "type": "integer", "minimum": 256, "description": "New total memory in MiB." }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+    })
+}
+
+fn schema_task() -> Value {
+    json!({
+        "type": "object",
+        "properties": { "id": string_prop("Task id, as returned by list_tasks.") },
+        "required": ["id"],
+        "additionalProperties": false
+    })
+}
+
+/// A read-only tool with no arguments beyond its schema.
+const fn read_tool(
+    name: &'static str,
+    description: &'static str,
+    path: &'static str,
+    schema: fn() -> Value,
+) -> Tool {
+    Tool {
+        name,
+        description,
+        method: "GET",
+        path,
+        body_keys: &[],
+        query_keys: &[],
+        read_only: true,
+        destructive: false,
+        idempotent: true,
+        schema,
+    }
+}
+
 /// Name of the preview tool, which is handled specially (see [`plan_change`]).
 const PLAN_CHANGE: &str = "plan_change";
 
@@ -531,6 +574,42 @@ pub static TOOLS: &[Tool] = &[
         idempotent: true,
         schema: schema_audit_query,
     },
+    Tool {
+        name: "resize_vm",
+        description: "Set a virtual machine's vCPU count and/or memory. A running VM can only grow, within its hotplug headroom; otherwise stop it first.",
+        method: "POST",
+        path: "/vms/{name}/resize",
+        body_keys: &["cpus", "memory_mib"],
+        query_keys: &[],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+        schema: schema_resize_vm,
+    },
+    read_tool(
+        "list_hosts",
+        "List the hosts (cluster nodes) with their capacity and the vCPU and memory assigned to VMs on each.",
+        "/hosts",
+        schema_none,
+    ),
+    read_tool(
+        "get_resource_advice",
+        "Right-sizing and idle-VM recommendations calculated from usage the server measured. VMs without enough history are only counted.",
+        "/optimization/recommendations",
+        schema_none,
+    ),
+    read_tool(
+        "list_tasks",
+        "Recent background tasks (backups, restores, migrations and so on) with their state and error. Needs cluster.admin.",
+        "/operations",
+        schema_none,
+    ),
+    read_tool(
+        "get_task",
+        "One background task: state, phase, error and result. Needs cluster.admin.",
+        "/operations/{id}",
+        schema_task,
+    ),
     Tool {
         name: PLAN_CHANGE,
         description: "Preview a change WITHOUT applying it: shows the target's current state and the REST call that would be made, and for destructive tools returns a single-use approval_token. A preview, not a simulation of the cluster's outcome. Show it to the user before calling the destructive tool.",
@@ -813,6 +892,7 @@ fn impact_of(tool: &str) -> &'static str {
         "delete_snapshot" => "Permanently deletes this snapshot, which removes a recovery point.",
         "revert_snapshot" => "Reverts the VM to the snapshot; changes made since the snapshot are discarded.",
         "stop_vm" | "restart_vm" => "Interrupts workloads running in the guest.",
+        "resize_vm" => "Changes the VM's vCPUs or memory; a stopped VM gets the new size at next start.",
         "create_vm" => "Creates a new VM and consumes cluster resources.",
         _ => "Changes cluster state.",
     }
