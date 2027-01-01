@@ -1627,7 +1627,7 @@ async fn cluster_load(
     name: &str,
     load_metric: crate::autoscaler::reconcile::LoadMetric,
 ) -> Option<(f64, &'static str)> {
-    use crate::autoscaler::reconcile::{LoadSource, LoopTarget, TargetKind};
+    use crate::autoscaler::reconcile::{LoadMetric, LoadSource, LoopTarget, TargetKind};
     let target: LoopTarget = LoopTarget {
         id: "usage".into(),
         kind: TargetKind::VmCpu,
