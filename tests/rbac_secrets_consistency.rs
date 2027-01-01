@@ -8,7 +8,8 @@
 use std::fs;
 
 /// Returns the `verbs:` line (whitespace-normalised) of every rule whose
-/// `resources:` is exactly `["secrets"]`.
+/// `resources:` is exactly `["secrets"]`. Rules inside the chart's opt-in
+/// `rbac.volumeEncryption` block are skipped, and must grant `get` only.
 fn secrets_verbs(path: &str) -> Vec<String> {
     let text = fs::read_to_string(format!("{}/{path}", env!("CARGO_MANIFEST_DIR")))
         .unwrap_or_else(|e| panic!("{path}: {e}"));
@@ -20,7 +21,13 @@ fn secrets_verbs(path: &str) -> Vec<String> {
                 .get(i + 1)
                 .filter(|v| v.starts_with("verbs:"))
                 .unwrap_or_else(|| panic!("{path}: no verbs line after secrets rule"));
-            out.push(verbs.replace(' ', ""));
+            let verbs = verbs.replace(' ', "");
+            let guard = lines[..i].iter().rev().find(|l| l.starts_with("{{"));
+            if guard == Some(&"{{- if .Values.rbac.volumeEncryption }}") {
+                assert_eq!(verbs, r#"verbs:["get"]"#, "{path}: volume encryption verbs");
+            } else {
+                out.push(verbs);
+            }
         }
     }
     out
