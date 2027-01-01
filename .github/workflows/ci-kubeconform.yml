@@ -33,10 +33,12 @@ jobs:
         run: |
           curl -fsSL -o /tmp/kubeconform.tgz \
             https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  /tmp/kubeconform.tgz" | sha256sum -c -
           tar -xzf /tmp/kubeconform.tgz -C /usr/local/bin kubeconform
       - name: The k3s and plain manifests grant the same RBAC
         run: |
-          pip install --quiet pyyaml
+          printf '%s\n' 'pyyaml==6.0.3 --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc --hash=sha256:d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f' > /tmp/pyyaml.txt
+          pip install --quiet --require-hashes -r /tmp/pyyaml.txt
           python3 scripts/check-deploy-rbac.py
       - name: Validate deploy YAML
         run: |
