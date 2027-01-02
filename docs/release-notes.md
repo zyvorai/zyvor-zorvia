@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-02
+
 ### Added
 - Apps: **Zyvor add-ons**. Admins can install Netra 0.35.0 and Setura Gateway 0.10.0 in one click, from manifests embedded in Zorvia (`scripts/render-addons.sh`). Off by default (`addons.enabled=true`; without Helm, `deploy/addons-rbac.yaml`), and turning it on gives Zorvia what amounts to cluster administrator (see the chart README). Objects that exist and were not created by Zorvia are never touched; uninstall keeps CRDs and namespaces. New routes (`cluster.admin`): `GET /api/v1/addons`, `POST /api/v1/addons/{id}/install`, `DELETE /api/v1/addons/{id}`.
 - Apps: **Undo** for the last scale, stop, start or edit of an app. The previous values are kept in an annotation on the workload, the dialog lists what will be restored, and undo is refused if the replicas or pod template changed since. Values that look like secrets are never saved, so those are not restored. Delete and restart cannot be undone.
@@ -1150,6 +1152,7 @@ Found while browser-testing VM creation and day-2 ops end-to-end against a real 
 - Library API for programmatic usage
 - CI/CD with GitHub Actions
 
-[Unreleased]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/zyvorai/zyvor-zorvia/releases/tag/v0.8.0

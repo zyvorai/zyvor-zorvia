@@ -26,7 +26,7 @@ The chart installs the one Zorvia pod and its volume. KubeVirt, CDI, PostgreSQL 
 The chart is not yet published to a chart registry, so you install from the repository checkout:
 
 ```bash
-git clone --branch v0.9.0 https://github.com/zyvorai/zyvor-zorvia.git
+git clone --branch v0.10.0 https://github.com/zyvorai/zyvor-zorvia.git
 cd zyvor-zorvia
 ```
 
@@ -49,7 +49,7 @@ Running the script again leaves an existing Secret unchanged. The password in it
 helm upgrade --install zorvia charts/zorvia -n zorvia-system \
   --set auth.existingSecret=zorvia-auth \
   --set image.repository=ghcr.io/zyvorai/zorvia \
-  --set image.tag=0.9.0 \
+  --set image.tag=0.10.0 \
   --set image.pullPolicy=IfNotPresent \
   --set labMode=false \
   --set service.type=NodePort --set service.nodePort=30152

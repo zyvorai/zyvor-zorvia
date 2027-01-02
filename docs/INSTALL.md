@@ -15,7 +15,7 @@ cargo install --path . --features web   # `web` is the default feature
 ./scripts/create-auth-secret.sh                       # prints the admin password
 helm upgrade --install zorvia charts/zorvia -n zorvia-system --create-namespace \
   -f charts/zorvia/values-lab.yaml --set auth.existingSecret=zorvia-auth \
-  --set image.repository=ghcr.io/zyvorai/zorvia --set image.tag=0.9.0 --set image.pullPolicy=IfNotPresent
+  --set image.repository=ghcr.io/zyvorai/zorvia --set image.tag=0.10.0 --set image.pullPolicy=IfNotPresent
 ```
 
 Production values: `charts/zorvia/values-production.yaml`. Lab remote deploy: [docs/LAB.md](LAB.md). The in-pod certificate is self-signed and new at every pod start; for one that survives restarts use `tls.existingSecret` (same page).
@@ -30,7 +30,7 @@ From a checkout, with SSH access (and passwordless `sudo`) to a fresh Linux host
 
 # host that already has a KubeVirt cluster: just (re)deploy the published image, ~1 minute
 ./deploy/remote-deploy.sh <host> <user> --image          # ghcr.io/zyvorai/zorvia:latest
-./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.9.0   # pin a version (0.9.0 is the first image since 0.7.4)
+./deploy/remote-deploy.sh <host> <user> --image=ghcr.io/zyvorai/zorvia:0.10.0   # pin a version (0.10.0 is the first image since 0.7.4)
 ```
 
 Without `--image`, the machine running the script needs Node.js 24 (it builds the web console), and the host needs `apt-get` or `dnf` so the script can install the compiler and podman. With `--image`, nothing is compiled on the host and no `zorvia` CLI is installed there (use the `cargo install` above, or run the script without `--image`, which builds on the host and installs `/usr/local/bin/zorvia`). The script prints the console URL (`https://<host>:30152`) and the generated

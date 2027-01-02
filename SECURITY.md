@@ -3,7 +3,7 @@
 ## Supported Versions
 
 We release patches for security vulnerabilities for the following versions
-(the current release is **0.9.0**):
+(the current release is **0.10.0**):
 
 | Version | Supported                         |
 | ------- | --------------------------------- |

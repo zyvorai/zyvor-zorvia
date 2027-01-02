@@ -112,6 +112,15 @@ Only what the repository already commits to is stated here. Anything beyond that
 - **Not committed to anywhere in the repository**, so not promised here: API deprecation periods, a stability guarantee for `/api/v1` routes, notice before
   removing a config or environment variable, CLI flag stability, chart `values.yaml` compatibility, or a supported downgrade path between releases.
 
+## v0.9.0 -> v0.10.0
+
+### Behaviour changes
+- The VM list shows virtual machines from every namespace: `GET /api/vms` and `GET /api/v1/vms` return all namespaces, not only the server's own.
+- VM actions use the requested namespace. Routes that work only in the server's namespace answer 400 for another one.
+- `cpu_usage`, `memory_usage` and `disk_usage` are `null` when unmeasured, and sizing advice needs `ZORVIA_ADVICE_MIN_HOURS` (default 24) of samples.
+
+See the [changelog](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md) for everything else.
+
 ## v0.8.1 -> v0.9.0
 
 ### Required ops

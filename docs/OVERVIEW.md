@@ -17,7 +17,7 @@ What Zorvia does, AI assistants, the console, how it fits together, support serv
 
 ## What's new
 
-**On `main`, not yet released** (not in the 0.9.0 image; see the [changelog](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md) for the full list): an admin **Apps** page with undo, an expiry option and one-click Netra and Setura Gateway add-ons (add-ons are off by default and grant what amounts to cluster administrator, see the [chart README](https://github.com/zyvorai/zyvor-zorvia/blob/main/charts/zorvia/README.md)), `zorvia cloud` to build a cluster on AWS, Azure or Google Cloud ([guide](guides/cloud-install.md)), and Azure Blob off-cluster backups.
+**0.10.0 (2027-01-02).** An **Apps** page with undo, an expiry option and one-click add-ons (off by default), `zorvia cloud` to build a cluster on AWS, Azure or Google Cloud ([guide](guides/cloud-install.md)), Azure Blob off-cluster backups, two-factor sign-in and API token pages, and optional AI explanations. See the [changelog](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md) and [upgrade notes](UPGRADE.md).
 
 **0.9.0 (2026-12-12), the console and agents release.** Images `ghcr.io/zyvorai/zorvia:0.9.0` and `:latest`, and a `zorvia-linux-amd64` binary, are on the [release page](https://github.com/zyvorai/zyvor-zorvia/releases). It is the first published image since 0.7.4, so it also carries everything from 0.8.0 and 0.8.1 ([changelog](https://github.com/zyvorai/zyvor-zorvia/blob/main/CHANGELOG.md), [upgrade notes](UPGRADE.md)).
 
