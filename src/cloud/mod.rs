@@ -1011,7 +1011,7 @@ mod tests {
             nodes: 2,
             kubernetes_version: None,
             chart: "charts/zorvia".into(),
-            image_tag: "0.9.0".into(),
+            image_tag: "0.10.0".into(),
             allow_cidrs: vec![],
         }
     }
@@ -1281,7 +1281,7 @@ mod tests {
         let a = h.args.join(" ");
         assert!(a.contains("labMode=false") && a.contains("service.type=LoadBalancer"));
         assert!(
-            a.contains("image.repository=ghcr.io/zyvorai/zorvia") && a.contains("image.tag=0.9.0")
+            a.contains("image.repository=ghcr.io/zyvorai/zorvia") && a.contains("image.tag=0.10.0")
         );
         assert!(a.contains("auth.existingSecret=zorvia-auth") && a.contains("--wait"));
         assert!(

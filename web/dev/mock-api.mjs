@@ -49,7 +49,7 @@ createServer((req, res) => {
       return send(res, 401, { error: { message: 'Invalid username or password' } })
     }
     if (path === '/api/instance') {
-      return send(res, 200, { product: 'Zorvia', product_id: 'zorvia', version: '0.9.0', hostname: 'lab-01', deploy_mode: 'kubernetes', deploy_label: 'Kubernetes · NodePort 30152', kubernetes: true, kubernetes_namespace: 'zorvia-system' })
+      return send(res, 200, { product: 'Zorvia', product_id: 'zorvia', version: '0.10.0', hostname: 'lab-01', deploy_mode: 'kubernetes', deploy_label: 'Kubernetes · NodePort 30152', kubernetes: true, kubernetes_namespace: 'zorvia-system' })
     }
     if (path === '/api/auth/me') return send(res, 200, USER)
     if (path === '/api/assistant/status') return send(res, 200, { enabled: true, model: 'claude-sonnet-5-5' })

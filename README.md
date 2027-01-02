@@ -29,7 +29,7 @@ git clone https://github.com/zyvorai/zyvor-zorvia.git && cd zyvor-zorvia
 ./scripts/create-auth-secret.sh                       # prints the admin password
 helm upgrade --install zorvia charts/zorvia -n zorvia-system --create-namespace \
   -f charts/zorvia/values-lab.yaml --set auth.existingSecret=zorvia-auth \
-  --set image.repository=ghcr.io/zyvorai/zorvia --set image.tag=0.9.0 --set image.pullPolicy=IfNotPresent
+  --set image.repository=ghcr.io/zyvorai/zorvia --set image.tag=0.10.0 --set image.pullPolicy=IfNotPresent
 ```
 
 The console is at `https://<HOST>:30152/app` (self-signed certificate); sign in as `admin`. The CLI, a fresh-host deploy script and a first VM: [Install](docs/INSTALL.md).

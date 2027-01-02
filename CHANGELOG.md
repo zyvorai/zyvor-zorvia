@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-02
+
 ### Added
 - AI explanations for alerts, background tasks and sizing advice (off until a model provider is configured; Helm `ai.*`). See docs/AI.md.
 - The assistant works with any OpenAI-compatible endpoint as well as Anthropic, and gains host, sizing-advice and task lookups and a confirmed `resize_vm` action (`POST /api/vms/{name}/resize`).
@@ -1184,6 +1186,7 @@ Found while browser-testing VM creation and day-2 ops end-to-end against a real 
 - Library API for programmatic usage
 - CI/CD with GitHub Actions
 
-[Unreleased]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/zyvorai/zyvor-zorvia/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/zyvorai/zyvor-zorvia/releases/tag/v0.8.0
