@@ -5,7 +5,7 @@ sidebar_position: 2
 
 # REST API reference
 
-All routes are served under `/api` on the same address as the console. This table is generated from the server's router (`build_router` in `src/api/http_server.rs`) for **444 route registrations** in 60 groups, so it lists what exists; it does not describe request or response bodies. Regenerate it with `scripts/gen-reference-docs.py rest`; CI fails when it is stale. Bodies are JSON. `GET /api/openapi.json` serves an OpenAPI document built by `src/api/openapi.rs`; it describes VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route in the table below.
+All routes are served under `/api` on the same address as the console. This table is generated from the server's router (`build_router` in `src/api/http_server.rs`) for **449 route registrations** in 61 groups, so it lists what exists; it does not describe request or response bodies. Regenerate it with `scripts/gen-reference-docs.py rest`; CI fails when it is stale. Bodies are JSON. `GET /api/openapi.json` serves an OpenAPI document built by `src/api/openapi.rs`; it describes VMs, templates, profiles, blueprints, snapshots, events, health and RDP, not every route in the table below.
 
 ## Authentication
 
@@ -87,6 +87,7 @@ WebSocket routes (outside `/api`, same authentication): `/ws/console/{name}`, `/
 | GET | `/api/alerts` |  |
 | GET, POST | `/api/alerts/rules` |  |
 | DELETE | `/api/alerts/rules/{id}` |  |
+| POST | `/api/alerts/{id}/ai/explain` |  |
 | POST | `/api/alerts/{id}/resolve` |  |
 | POST | `/api/alerts/{id}/silence` |  |
 
@@ -421,6 +422,12 @@ WebSocket routes (outside `/api`, same authentication): `/ws/console/{name}`, `/
 | GET | `/api/health` | public |
 | GET | `/api/v1/health` | public |
 
+### hosts
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/api/hosts` |  |
+
 ### images
 
 | Method | Path | Access |
@@ -552,12 +559,14 @@ WebSocket routes (outside `/api`, same authentication): `/ws/console/{name}`, `/
 |---|---|---|
 | GET | `/api/operations` |  |
 | GET | `/api/operations/{id}` |  |
+| POST | `/api/operations/{id}/ai/explain` |  |
 | POST | `/api/operations/{id}/cancel` |  |
 
 ### optimization
 
 | Method | Path | Access |
 |---|---|---|
+| POST | `/api/optimization/ai/explain` |  |
 | GET | `/api/optimization/recommendations` |  |
 
 ### placement
@@ -753,6 +762,7 @@ WebSocket routes (outside `/api`, same authentication): `/ws/console/{name}`, `/
 | DELETE | `/api/vms/{name}/port-forwards/{host_port}` |  |
 | POST | `/api/vms/{name}/rescue` |  |
 | DELETE, GET | `/api/vms/{name}/rescue/{job_name}` |  |
+| POST | `/api/vms/{name}/resize` |  |
 | POST | `/api/vms/{name}/restart` |  |
 | POST | `/api/vms/{name}/resume` |  |
 | GET, POST | `/api/vms/{name}/serials` |  |
