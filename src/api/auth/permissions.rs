@@ -312,8 +312,13 @@ pub fn required_permission(method: &str, path: &str) -> Option<ApiPermission> {
         return Some(ApiPermission::ClusterAdmin);
     }
     // AI diagnosis feeds launcher logs to a model, so it is gated like them.
-    if path.starts_with("/vms/") && path.contains("/ai/") {
+    // Explaining an alert reads the same VM evidence.
+    if (path.starts_with("/vms/") || path.starts_with("/alerts/")) && path.contains("/ai/") {
         return Some(ApiPermission::VmPower);
+    }
+    // Explaining the advice changes nothing and tells no more than reading it.
+    if path == "/optimization/ai/explain" {
+        return Some(ApiPermission::VmRead);
     }
     if path.starts_with("/vms/") && path.ends_with("/logs") {
         return Some(ApiPermission::VmPower);
@@ -419,6 +424,19 @@ pub fn required_permission(method: &str, path: &str) -> Option<ApiPermission> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ai_explain_and_resize_routes_are_gated() {
+        use ApiPermission::*;
+        for (path, want) in [
+            ("/alerts/a1/ai/explain", VmPower),
+            ("/operations/o1/ai/explain", ClusterAdmin),
+            ("/optimization/ai/explain", VmRead),
+            ("/vms/a/resize", VmCreate),
+        ] {
+            assert_eq!(required_permission("POST", path), Some(want), "{path}");
+        }
+    }
 
     #[test]
     fn sensitive_reads_and_recovery_point_deletes_are_gated() {

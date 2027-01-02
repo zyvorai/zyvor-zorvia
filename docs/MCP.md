@@ -88,6 +88,11 @@ Claude Desktop (`claude_desktop_config.json`):
 | `delete_snapshot` | `DELETE /vms/{name}/snapshots/{id}` | `vm.delete` |
 | `list_events` | `GET /events` | any authenticated |
 | `get_vm_metrics` | `GET /vms/{name}/metrics` | any authenticated |
+| `list_hosts` | `GET /hosts` | any authenticated |
+| `get_resource_advice` | `GET /optimization/recommendations` | any authenticated |
+| `list_tasks` | `GET /operations` | `cluster.admin` |
+| `get_task` | `GET /operations/{id}` | `cluster.admin` |
+| `resize_vm` | `POST /vms/{name}/resize` | `vm.create` |
 | `list_disks` | `GET /vms/{name}/disks` | any authenticated |
 | `list_vm_interfaces` | `GET /vms/{name}/interfaces` | any authenticated |
 | `list_templates` | `GET /templates` | any authenticated |

@@ -163,6 +163,18 @@ mcp:
   # Tools to withhold even when MCP is on, e.g. [delete_vm, delete_snapshot, revert_snapshot].
   disableTools: []
 
+# Model provider for the AI explain features (see docs/AI.md), and for the assistant when it has
+# no key of its own. Off by default.
+ai:
+  enabled: false
+  # anthropic, or openai for any OpenAI-compatible endpoint (Ollama: http://<host>:11434/v1).
+  provider: anthropic
+  # Required for openai.
+  baseUrl: ""
+  model: ""
+  # Existing Secret holding the API key, e.g. {name: zorvia-ai, key: api-key}. Optional for openai.
+  apiKeySecret: {}
+
 # In-console AI assistant (see docs/ASSISTANT.md). Off by default. It calls an Anthropic-compatible
 # Messages API from the server with the key below; the key never reaches the browser. Tools run with the
 # signed-in user's own permissions, and anything that changes state needs the user's confirmation.

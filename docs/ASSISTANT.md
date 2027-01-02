@@ -9,16 +9,20 @@ It is built on the same tool table as the [MCP server](MCP.md) (`list_vms`, `get
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `ZORVIA_ASSISTANT_ENABLED` | off | `1`, `true` or `yes` turns the feature on. |
-| `ZORVIA_ASSISTANT_API_KEY` | none | Key for the model provider. Required: with no key the endpoints stay off. |
+| `ZORVIA_ASSISTANT_API_KEY` | none | Anthropic key for the assistant alone. Without it the assistant uses the [`ZORVIA_AI_*` provider](AI.md#configuration); with neither, the endpoints stay off. |
 | `ZORVIA_ASSISTANT_MODEL` | `claude-sonnet-5-5` | Model name sent to the provider. |
 | `ZORVIA_ASSISTANT_BASE_URL` | `https://api.anthropic.com` | Anthropic Messages API base URL. Use it for a compatible gateway or a test stub. Must start with `http://` or `https://`. |
 | `ZORVIA_ASSISTANT_MAX_TURNS` | `8` | Most model round trips per question (1 to 20). |
 
-The provider is the Anthropic Messages API with tool use (`POST {base}/v1/messages`). Prompts and tool results (VM names, events, metrics, audit rows the caller may read) are sent to that provider, so enable it only if that is acceptable for your data.
+The provider is either the Anthropic Messages API or, through `ZORVIA_AI_PROVIDER=openai`, any OpenAI-compatible chat completions endpoint with tool calls (such as Ollama). Chat text and tool results are redacted before they are sent. Prompts and tool results (VM names, events, metrics, audit rows the caller may read) are sent to that provider, so enable it only if that is acceptable for your data.
 
 Helm: set `assistant.enabled=true` and point `assistant.apiKeySecret` at an existing Secret (`{name: ..., key: api-key}`). The key is read from the Secret by the pod; it is not a chart value. Without Helm, set the environment variables on the server process.
 
 When it is off, `GET /api/v1/assistant/status`, `POST .../chat` and `POST .../approve` answer `404` and the console hides the button.
+
+## What it can do
+
+Read: VMs, hosts, events, metrics, disks, interfaces, snapshots, templates, sizing advice, and (for `cluster.admin`) tasks and the audit trail. Change, only after you confirm the plan: create, start, stop, restart, resize, delete, and snapshot actions. Namespace-restricted users cannot use the assistant.
 
 ## Endpoints
 
@@ -57,5 +61,4 @@ All three sit behind the normal API authentication and the API-wide rate limiter
 - No streaming; the answer arrives when the loop ends.
 - No server-side conversation storage or per-user spend limits (only the rate limits above).
 - Single-use tokens are tracked per process, so with several replicas a token is single-use per replica.
-- Only the Anthropic Messages API format is supported.
 - The panel was checked against the mock API and unit tests, not against a live model. No real model call has been made in development; tests use a stubbed upstream.

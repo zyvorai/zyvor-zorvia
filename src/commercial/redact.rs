@@ -51,7 +51,7 @@ static JWT: Lazy<Regex> = Lazy::new(|| {
 });
 static KEY_VALUE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
-        r#"(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|client-key-data|client-certificate-data|certificate-authority-data)[A-Za-z0-9_.-]*)(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)"#,
+        r#"(?i)\b([A-Za-z0-9_.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|client-key-data|client-certificate-data|certificate-authority-data)[A-Za-z0-9_.-]*)(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)"#,
     )
     .expect("kv regex")
 });
@@ -60,12 +60,17 @@ static URL_CREDS: Lazy<Regex> = Lazy::new(|| {
 });
 static AWS_KEY: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b").expect("aws regex"));
+// A cloud-init document pasted into a log or event can set passwords in many shapes, so
+// everything from its header on is dropped.
+static CLOUD_CONFIG: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"#cloud-config[\s\S]*").expect("cloud-config regex"));
 static BIG_BLOB: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"[A-Za-z0-9+/]{80,}={0,2}").expect("blob regex"));
 
 /// Redact sensitive values from free-form text such as logs and events.
 pub fn redact_text(input: &str) -> String {
-    let s = PEM.replace_all(input, "[REDACTED PEM BLOCK]");
+    let s = CLOUD_CONFIG.replace_all(input, "[REDACTED CLOUD-INIT]");
+    let s = PEM.replace_all(&s, "[REDACTED PEM BLOCK]");
     let s = AUTH_SCHEME.replace_all(&s, "$1 [REDACTED]");
     let s = JWT.replace_all(&s, "[REDACTED JWT]");
     let s = KEY_VALUE.replace_all(&s, "$1$2[REDACTED]");
@@ -162,6 +167,17 @@ mod tests {
                 assert!(!out.contains(leak), "leaked {leak} from {c}: {out}");
             }
         }
+    }
+
+    #[test]
+    fn quoted_json_keys_and_cloud_init_in_text_are_removed() {
+        let line = redact_text(r#"boot {"password":"hunter2","api_key": "abc123xyz"}"#);
+        assert!(
+            !line.contains("hunter2") && !line.contains("abc123xyz"),
+            "{line}"
+        );
+        let ci = redact_text("userdata:\n#cloud-config\nchpasswd:\n  list: |\n    root:hunter2");
+        assert!(!ci.contains("hunter2"), "{ci}");
     }
 
     #[test]

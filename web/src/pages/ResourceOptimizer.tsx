@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 import { useState, useEffect, useCallback } from 'react'
-import { Lightbulb } from 'lucide-react'
+import { Lightbulb, Loader2, Sparkles } from 'lucide-react'
 import { getOptimizationRecommendations, OptimizationRecommendation } from '../api/optimization'
+import { explainAdvice, type AiExplanation } from '../api/ai'
+import AiExplanationCard from '../components/AiExplanationCard'
 import ErrorBanner from '../components/ErrorBanner'
 import { PageHeader, EmptyState } from '../components/ui'
 import { formatUserError } from '../utils/apiError'
@@ -25,6 +27,10 @@ export default function ResourceOptimizer() {
   const [recommendations, setRecommendations] = useState<OptimizationRecommendation[]>([])
   const [unmeasured, setUnmeasured] = useState(0)
   const [note, setNote] = useState('')
+  const [collecting, setCollecting] = useState(0)
+  const [minHours, setMinHours] = useState(24)
+  const [explanation, setExplanation] = useState<AiExplanation | null>(null)
+  const [explaining, setExplaining] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -36,6 +42,9 @@ export default function ResourceOptimizer() {
       setRecommendations(result.recommendations)
       setUnmeasured(result.unmeasured_vms)
       setNote(result.cost_basis.note)
+      setCollecting(result.collecting_vms)
+      setMinHours(result.min_hours)
+      setExplanation(null)
     } catch (err) {
       setLoadError(formatUserError(err))
       toastFailure(toast, 'Failed to load recommendations', err)
@@ -45,6 +54,17 @@ export default function ResourceOptimizer() {
   }, [toast])
 
   useEffect(() => { fetchRecs() }, [fetchRecs])
+
+  const explain = async () => {
+    setExplaining(true)
+    try {
+      setExplanation(await explainAdvice())
+    } catch (err) {
+      toastFailure(toast, 'Could not explain the recommendations', err)
+    } finally {
+      setExplaining(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -65,13 +85,28 @@ export default function ResourceOptimizer() {
         </p>
       )}
 
+      {!loading && !loadError && collecting > 0 && (
+        <p className="text-sm text-[var(--zf-muted)]" role="status">
+          Still measuring {collecting} VM{collecting === 1 ? '' : 's'}: advice needs {minHours} hours of usage.
+        </p>
+      )}
+
+      {!loading && !loadError && recommendations.length > 0 && (
+        <button type="button" onClick={() => void explain()} disabled={explaining} className="zf-btn zf-btn-ghost zf-btn-sm">
+          {explaining ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+          Explain with AI
+        </button>
+      )}
+
+      {explanation && <AiExplanationCard result={explanation} onClose={() => setExplanation(null)} />}
+
       {loading && !loadError ? (
         <div className="flex items-center justify-center h-64 text-[var(--zf-muted)]">
           <div className="animate-spin w-6 h-6 border-2 border-[var(--zf-ink)] border-t-transparent rounded-full mr-3" />
           Analyzing…
         </div>
       ) : !loadError && recommendations.length === 0 ? (
-        <EmptyState icon={<Lightbulb className="w-8 h-8" />} title="No recommendations" description={unmeasured > 0 ? 'No measured VM needs resizing right now.' : 'Every VM looks appropriately sized right now.'} />
+        <EmptyState icon={<Lightbulb className="w-8 h-8" />} title="No recommendations" description={unmeasured + collecting > 0 ? 'No VM with enough history needs resizing right now.' : 'Every VM looks appropriately sized.'} />
       ) : !loadError ? (
         <>
           <p className="text-xs text-[var(--zf-muted)]">{note}</p>
